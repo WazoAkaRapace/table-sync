@@ -46,7 +46,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "better-sqlite3": "^13.1.1",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "drizzle-orm": "^0.45.3",
     "jscpd": "^5.4.3",
     "oxfmt": "^0.80.0",
