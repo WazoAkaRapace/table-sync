@@ -11,7 +11,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@fastify/compress": "^9.3.0",
+    "@fastify/compress": "^9.3.1",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.8",
