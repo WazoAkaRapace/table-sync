@@ -34,6 +34,14 @@ updates:
           - "@types/*"
           - "eslint"
           - "eslint-*"
+    ignore:
+      # Le bloc npm racine voit aussi les dépendances des workspaces (c'est lui
+      # qui a produit #345 sur apps/web/package.json, lockfile compris).
+      # Même tenue que le bloc /apps/web : axios 1.21.x et 1.22.0 cassent la
+      # synchro temps réel (WS → invalidation react-query), 1.20.0 reste
+      # épinglé exact. Une 1.23+ sera reproposée pour re-test.
+      - dependency-name: "axios"
+        versions: [">= 1.21.0, < 1.23.0"]
 
   # API workspace
   - package-ecosystem: "npm"
