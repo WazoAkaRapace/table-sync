@@ -2256,6 +2256,7 @@
   "calendrier.ma.note": "Ma note",
   "calendrier.ma.note.placeholder": "Privé — visible de toi seul (et du MD).",
   "calendrier.ma.note.enregistree": "Ma note enregistrée.",
+  "calendrier.ma.note.err.chargement": "Impossible de lire ta note privée (connexion interrompue ?)",
   "calendrier.zone.md": "Zone du MD",
   "calendrier.note.md": "Note du MD",
   "tuto.calendar.semaine.titre": "L'horloge de la table",

@@ -143,6 +143,41 @@ playerTest.describe('Calendrier partagé (#159)', () => {
     await expect(page.getByLabel('Ma note')).toBeVisible();
   });
 
+  // Un échec de lecture ne doit JAMAIS produire un champ vide éditable : son
+  // blur enverrait note:'' et le serveur supprimerait la note stockée.
+  playerTest(
+    '« Ma note » : un échec de chargement bloque l’écriture et se répare',
+    async ({ page }) => {
+      const s = seed();
+      // Une note privée EXISTANTE sur le jour 1 du clerc — elle doit survivre.
+      const put = await page.request.put(`/api/parties/${s.partyId}/campaign/day-note`, {
+        data: { characterId: s.clerc.id, day: 1, note: 'Ne PAS faire confiance au marchand.' },
+        headers: { Authorization: `Bearer ${s.gm.token}` },
+      });
+      if (!put.ok()) throw new Error(`E2E : semis de la note privée → ${put.status()}`);
+
+      await page.route('**/api/parties/*/campaign/day-note*', (route) => {
+        if (route.request().method() === 'GET') return route.fulfill({ status: 500, body: '{}' });
+        return route.continue();
+      });
+      await page.getByRole('button', { name: 'Jour 1 — détails et notes' }).click();
+      await expect(page.getByText('Impossible de lire ta note privée')).toBeVisible();
+      await expect(page.getByLabel('Ma note')).toHaveCount(0);
+
+      // Réessayer : la route revient au passage-through, la note stockée revient.
+      await page.unroute('**/api/parties/*/campaign/day-note*');
+      await page.getByRole('button', { name: 'Réessayer' }).click();
+      await expect(page.getByLabel('Ma note')).toHaveValue('Ne PAS faire confiance au marchand.');
+
+      // La note survit côté serveur (aucun PUT n'a pu la vider).
+      const get = await page.request.get(`/api/parties/${s.partyId}/campaign/day-note`, {
+        params: { characterId: s.clerc.id, day: 1 },
+        headers: { Authorization: `Bearer ${s.gm.token}` },
+      });
+      expect((await get.json()).note).toBe('Ne PAS faire confiance au marchand.');
+    },
+  );
+
   gmTest('zone MD : météo et note MD depuis le carnet reconstruit', async ({ page }) => {
     await setDay(1);
     await page.goto(`${WEB_BASE}/party/${seed().partyId}/carnet?tab=calendar`);

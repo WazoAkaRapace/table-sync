@@ -3,10 +3,8 @@
     "version": null,
     "sha": null,
     "date": "2026-12-10",
-    "title": "Ma note du calendrier réparée",
-    "items": [
-      "Dans le calendrier, le champ « Ma note » redevient cliquable et s'ouvre normalement — même quand le serveur met un instant à répondre."
-    ]
+    "title": "note privée du calendrier",
+    "items": ["L'ouverture du champ « Ma note » dans le calendrier est corrigée."]
   },
   {
     "version": null,
