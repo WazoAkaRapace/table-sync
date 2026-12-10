@@ -180,7 +180,6 @@ function CalendarDayRow({
   const { t } = useTranslation();
   const [tableDraft, setTableDraft] = useState(row.tableNote ?? '');
   const [privateDraft, setPrivateDraft] = useState<string | null>(null);
-  const [privateLoaded, setPrivateLoaded] = useState(false);
   const [dmDraft, setDmDraft] = useState(row.dmNote ?? '');
   const [weatherDraft, setWeatherDraft] = useState(row.weather ?? '');
 
@@ -197,25 +196,39 @@ function CalendarDayRow({
   }, [row.weather, row.day]);
 
   // Note privée : chargée à la première ouverture de la rangée (une requête
-  // par jour/personnage, pas sept au montage).
+  // par jour/personnage, pas sept au montage). Le garde « déjà demandé » est
+  // un REF, jamais un état : un état ici serait une dépendance de SON PROPRE
+  // effet — le re-render qu'il déclenche exécute le cleanup (alive = false)
+  // avant la réponse, qui est alors jetée ; le squelette pulse pour toujours
+  // et le champ reste inclickable (#355 : mort en prod dès que l'API répond
+  // moins vite que le re-render — localhost la gagnait toujours, d'où des
+  // e2e verts). Sans cleanup : une réponse post-dépliage se pose quand même
+  // (setPrivateDraft après démontage est un no-op React 18+), et le ref
+  // empêche tout doublon si la rangée se replie/rouvre pendant le vol. Un
+  // échec de lecture pose privateError (bannière + Réessayer) : « Réessayer »
+  // réarme le ref et re-tire via privateRetry.
+  const privateRequested = useRef(false);
+  const [privateError, setPrivateError] = useState(false);
+  const [privateRetry, setPrivateRetry] = useState(0);
   useEffect(() => {
-    if (!expanded || privateLoaded || charId === null) return;
-    let alive = true;
-    setPrivateLoaded(true);
+    if (!expanded || privateRequested.current || charId === null) return;
+    privateRequested.current = true;
     api
       .get(`/api/parties/${partyId}/campaign/day-note`, {
         params: { characterId: charId, day: row.day },
       })
       .then((res) => {
-        if (alive) setPrivateDraft(typeof res.data?.note === 'string' ? res.data.note : '');
+        setPrivateError(false);
+        setPrivateDraft(typeof res.data?.note === 'string' ? res.data.note : '');
       })
       .catch(() => {
-        if (alive) setPrivateDraft('');
+        // Un échec de lecture ne doit JAMAIS produire un champ vide éditable :
+        // son blur enverrait note:'' et le serveur SUPPRIMERAIT la note
+        // stockée (journal.ts). État d'erreur distinct + bouton Réessayer —
+        // le champ ne se rend qu'après une lecture réussie (valeur = '' OK).
+        setPrivateError(true);
       });
-    return () => {
-      alive = false;
-    };
-  }, [expanded, privateLoaded, charId, row.day, partyId]);
+  }, [expanded, charId, row.day, partyId, privateRetry]);
 
   async function commitTableNote() {
     const note = tableDraft.trim();
@@ -336,7 +349,18 @@ function CalendarDayRow({
               <label className="label" htmlFor={`cal-privee-${row.day}`}>
                 {t('calendrier.ma.note')}
               </label>
-              {privateDraft === null ? (
+              {privateError ? (
+                <div className="mt-1">
+                  <ErrorMsg
+                    message={t('calendrier.ma.note.err.chargement')}
+                    onRetry={() => {
+                      privateRequested.current = false;
+                      setPrivateDraft(null);
+                      setPrivateRetry((n) => n + 1);
+                    }}
+                  />
+                </div>
+              ) : privateDraft === null ? (
                 <div className="input mt-1 min-h-[44px] animate-pulse" aria-hidden="true" />
               ) : (
                 <AutoTextarea
@@ -629,7 +653,10 @@ export default function WeekCalendar({
       <ul className="list-none space-y-2">
         {rows.map((row) => (
           <CalendarDayRow
-            key={row.day}
+            // charId dans la clé : un changement de personnage DÉMONTE les
+            // rangées — la réponse tardive de l'ancien personnage ne peut pas
+            // remplir (et écraser au blur) la note privée du nouveau.
+            key={`${charId}-${row.day}`}
             row={row}
             isGM={isGM && data.isGM}
             charId={charId}

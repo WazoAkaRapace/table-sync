@@ -2257,6 +2257,7 @@
   "calendrier.ma.note": "My note",
   "calendrier.ma.note.placeholder": "Private — only you (and the GM) can see it.",
   "calendrier.ma.note.enregistree": "My note saved.",
+  "calendrier.ma.note.err.chargement": "Could not read your private note (connection dropped?)",
   "calendrier.zone.md": "GM's zone",
   "calendrier.note.md": "GM's note",
   "tuto.calendar.semaine.titre": "The table's clock",

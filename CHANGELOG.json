@@ -2,6 +2,13 @@
   {
     "version": null,
     "sha": null,
+    "date": "2026-12-10",
+    "title": "note privée du calendrier",
+    "items": ["L'ouverture du champ « Ma note » dans le calendrier est corrigée."]
+  },
+  {
+    "version": null,
+    "sha": null,
     "date": "2026-11-17",
     "title": "mise à jour technique des dépendances",
     "items": [
