@@ -129,6 +129,20 @@ playerTest.describe('Calendrier partagé (#159)', () => {
     await expect(otherMine).toHaveValue('');
   });
 
+  // Issue #355 : « Ma note » inclickable en prod. Le chargement de la note
+  // privée perdait la course re-render/réponse dès que l'API répond
+  // lentement (serveur distant) — le squelette pulsait pour toujours et la
+  // réponse 200 était jetée. Le délai artificiel reproduit ces conditions :
+  // sur localhost nu, la réponse gagnait toujours et le bug restait vert.
+  playerTest('« Ma note » apparaît même quand l’API répond lentement', async ({ page }) => {
+    await page.route('**/api/**/day-note*', async (route) => {
+      await new Promise((r) => setTimeout(r, 300));
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Jour 1 — détails et notes' }).click();
+    await expect(page.getByLabel('Ma note')).toBeVisible();
+  });
+
   gmTest('zone MD : météo et note MD depuis le carnet reconstruit', async ({ page }) => {
     await setDay(1);
     await page.goto(`${WEB_BASE}/party/${seed().partyId}/carnet?tab=calendar`);

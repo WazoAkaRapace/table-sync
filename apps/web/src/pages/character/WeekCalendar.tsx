@@ -180,7 +180,6 @@ function CalendarDayRow({
   const { t } = useTranslation();
   const [tableDraft, setTableDraft] = useState(row.tableNote ?? '');
   const [privateDraft, setPrivateDraft] = useState<string | null>(null);
-  const [privateLoaded, setPrivateLoaded] = useState(false);
   const [dmDraft, setDmDraft] = useState(row.dmNote ?? '');
   const [weatherDraft, setWeatherDraft] = useState(row.weather ?? '');
 
@@ -197,25 +196,30 @@ function CalendarDayRow({
   }, [row.weather, row.day]);
 
   // Note privée : chargée à la première ouverture de la rangée (une requête
-  // par jour/personnage, pas sept au montage).
+  // par jour/personnage, pas sept au montage). Le garde « déjà demandé » est
+  // un REF, jamais un état : un état ici serait une dépendance de SON PROPRE
+  // effet — le re-render qu'il déclenche exécute le cleanup (alive = false)
+  // avant la réponse, qui est alors jetée ; le squelette pulse pour toujours
+  // et le champ reste inclickable (#355 : mort en prod dès que l'API répond
+  // moins vite que le re-render — localhost la gagnait toujours, d'où des
+  // e2e verts). Sans cleanup : une réponse post-dépliage se pose quand même
+  // (setPrivateDraft après démontage est un no-op React 18+), et le ref
+  // empêche tout doublon si la rangée se replie/rouvre pendant le vol.
+  const privateRequested = useRef(false);
   useEffect(() => {
-    if (!expanded || privateLoaded || charId === null) return;
-    let alive = true;
-    setPrivateLoaded(true);
+    if (!expanded || privateRequested.current || charId === null) return;
+    privateRequested.current = true;
     api
       .get(`/api/parties/${partyId}/campaign/day-note`, {
         params: { characterId: charId, day: row.day },
       })
       .then((res) => {
-        if (alive) setPrivateDraft(typeof res.data?.note === 'string' ? res.data.note : '');
+        setPrivateDraft(typeof res.data?.note === 'string' ? res.data.note : '');
       })
       .catch(() => {
-        if (alive) setPrivateDraft('');
+        setPrivateDraft('');
       });
-    return () => {
-      alive = false;
-    };
-  }, [expanded, privateLoaded, charId, row.day, partyId]);
+  }, [expanded, charId, row.day, partyId]);
 
   async function commitTableNote() {
     const note = tableDraft.trim();
