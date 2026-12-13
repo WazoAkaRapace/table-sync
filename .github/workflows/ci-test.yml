@@ -1,6 +1,7 @@
 # Validation: lint + typecheck + rules suites + API integration tests.
 # Runs on every PR and every push to main. The Docker build/push workflow
-# (ci.yml) stays separate — it only fires on main pushes and releases.
+# (ci.yml) stays separate — a push to main builds nothing: images are built
+# only for a published release (or a manual workflow_dispatch).
 
 name: Validate (lint, types, tests)
 
@@ -63,7 +64,11 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # Liste des fichiers de la PR → exemption outillage dans le script.
+          # Liste des fichiers de la PR → c'est elle qui fixe le périmètre du
+          # gate : l'entrée en attente n'est exigée que si un fichier LIVRÉ se
+          # trouve sous apps/, packages/ ou data/ (logique + selftest dans
+          # scripts/check-changelog.ts ; contrat dans
+          # .github/skills/changelog/SKILL.md).
           # (github.event.pull_request.files n'existe pas dans le payload des
           # événements — sous-ressource REST : on la récupère via gh, PAGINÉE
           # — gh pr view --json files tronque à 100 fichiers sans pagination.)

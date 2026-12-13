@@ -2,16 +2,17 @@
   "name": "table-sync",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Table Sync — compagnon de campagne partagé pour MDs et joueurs (fiches, inventaire, combat D&D 5e ; kg/SI, mobile-first)",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,green \"npm -w api run dev\" \"npm -w web run dev\"",
-    "dev:api": "npm -w api run dev",
-    "dev:web": "npm -w web run dev",
-    "build": "npm -w api run build && npm -w web run build",
+    "dev": "concurrently -n api,web -c blue,green \"npm -w @table-sync/api run dev\" \"npm -w @table-sync/web run dev\"",
+    "dev:api": "npm -w @table-sync/api run dev",
+    "dev:web": "npm -w @table-sync/web run dev",
+    "build": "npm -w @table-sync/api run build --if-present && npm -w @table-sync/web run build",
     "import-items": "tsx scripts/import-items.ts",
     "migrate": "tsx apps/api/src/db/migrate.ts",
     "seed": "tsx apps/api/src/db/seed.ts",

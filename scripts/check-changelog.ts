@@ -2,14 +2,17 @@
 /**
  * Gate changelog — modes :
  *   --check-format    : schéma, phrases, unicité versions/sha, ordre antichronologique
- *   --check-version V : une entrée porte la version V (mode PR obligatoire)
+ *   --check-pending   : une entrée en attente (version:null) est exigée SI la PR
+ *                       change l'application — au moins un fichier sous apps/,
+ *                       packages/ ou data/. Liste des fichiers : env PR_FILES
+ *                       (posée par ci-test.yml), sinon le commit HEAD.
+ *   --check-version V : une entrée porte la version V
  *   --selftest        : fixtures internes (tourne en CI)
  *
  * Le contrat complet vit dans .github/skills/changelog/SKILL.md.
  * Versionnement calver YYYY.MM.DD (suffixe -2, -3… si plusieurs versions le
- * même jour) : la version est déclarée PAR L'AUTEUR dans son entrée — pas de
- * course au SHA. La CI crée la release <version> au merge, le build déploie
- * sur release: published.
+ * même jour) : l'auteur pose "version": null, le workflow Release (tag) pose
+ * le numéro sur tout le lot en attente. Fusionner une PR ne release rien.
  */
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -202,6 +205,71 @@ function selftest(): number {
     if (!pass) fail++;
     console.log(`${pass ? '✓' : '✗'} selftest ${c.name}${errs.length ? ` (${errs[0]})` : ''}`);
   }
+  // Périmètre du gate PR : l'entrée n'est exigée que pour un changement de
+  // l'APPLICATION (apps/, packages/, data/) — voir scopeOf().
+  const scopeCases: { name: string; files: string[]; expect: Scope }[] = [
+    {
+      name: 'un fichier de apps/ exige une entrée',
+      files: ['apps/web/src/App.tsx'],
+      expect: 'app-change',
+    },
+    {
+      name: 'un fichier de packages/ exige une entrée',
+      files: ['packages/shared/src/index.ts'],
+      expect: 'app-change',
+    },
+    {
+      name: 'une donnée du jeu (data/) exige une entrée',
+      files: ['data/monsters-seed.json'],
+      expect: 'app-change',
+    },
+    {
+      name: 'l’application aux côtés de fichiers hors application : entrée exigée',
+      files: ['README.md', 'docs/plan.md', 'apps/api/src/server.ts'],
+      expect: 'app-change',
+    },
+    {
+      name: 'documentation Markdown dans apps/ : pas d’entrée',
+      files: ['apps/web/ARCHITECTURE.md', 'apps/web/DESIGN.md', 'README.md'],
+      expect: 'no-app-change',
+    },
+    {
+      name: 'outillage, CI, docs, site, e2e, racine : pas d’entrée',
+      files: [
+        '.github/workflows/ci-test.yml',
+        'scripts/check-changelog.ts',
+        'docs/push-notifications.md',
+        'site/index.html',
+        'e2e/inventory.spec.ts',
+        'README.md',
+        'CONTRIBUTING.md',
+        'AGENTS.md',
+        'LICENSE',
+        'CREDITS.md',
+        'Dockerfile.api',
+        'nginx.conf',
+        'package.json',
+        'package-lock.json',
+        'CHANGELOG.json',
+      ],
+      expect: 'no-app-change',
+    },
+    {
+      name: 'préfixe ressemblant (appstore/, database/, packages-lock.json) : hors application',
+      files: ['appstore/x.ts', 'database/x.json', 'packages-lock.json'],
+      expect: 'no-app-change',
+    },
+    {
+      name: 'liste vide : périmètre indéterminé (rien n’est exempté)',
+      files: [],
+      expect: 'unknown',
+    },
+  ];
+  for (const c of scopeCases) {
+    const pass = scopeOf(c.files) === c.expect;
+    if (!pass) fail++;
+    console.log(`${pass ? '✓' : '✗'} selftest périmètre ${c.name}`);
+  }
   return fail;
 }
 
@@ -215,41 +283,72 @@ function botCommitted(): boolean {
   return false;
 }
 
-/** PR purement outillage (exception documentée du SKILL.md) : sujet `chore`
- * ET fichiers tous hors code produit (.github/, scripts/, docs/, site/,
- * CHANGELOG.json). Le lecteur du journal est un joueur — l'outillage n'a
- * rien à y dire.
+/** Fichiers dont la modification est un changement de L'APPLICATION : le code
+ * des deux apps, le moteur de règles partagé, les données du jeu. Tout le
+ * reste (outillage, CI, documentation, site de présentation, e2e, config et
+ * dépendances à la racine) n'a rien à dire à un joueur — le lecteur du journal
+ * en est un. La documentation Markdown n'en fait jamais partie, où qu'elle
+ * vive (apps/web/ARCHITECTURE.md, apps/web/DESIGN.md…). Le contrat :
+ * .github/skills/changelog/SKILL.md. */
+const APP_PATH_RE = /^(apps|packages|data)\//;
+const DOC_RE = /\.md$/i;
+
+function appFiles(files: string[]): string[] {
+  return files.filter((f) => APP_PATH_RE.test(f) && !DOC_RE.test(f));
+}
+
+type Scope = 'app-change' | 'no-app-change' | 'unknown';
+
+/** Périmètre d'une liste de fichiers : `'app-change'` (entrée exigée),
+ * `'no-app-change'` (exemptée) ou `'unknown'` (liste vide : on ne sait pas ce
+ * que contient la PR — rien n'est exempté). */
+function scopeOf(files: string[]): Scope {
+  if (files.length === 0) return 'unknown';
+  return appFiles(files).length > 0 ? 'app-change' : 'no-app-change';
+}
+
+/** Périmètre de la PR : `'app-change'` (entrée exigée), `'no-app-change'`
+ * (exemptée) ou `'unknown'` (liste des fichiers illisible ou vide — le gate ne
+ * doit alors rien exempter).
  *
- * En CI, HEAD est le commit de merge test de GitHub (sujet « Merge … ») :
- * l'heuristique sur le commit local ne s'applique pas — la liste des
- * fichiers de la PR arrive alors par env PR_FILES (tableau JSON des chemins,
- * posé par ci-test.yml depuis github.event.pull_request.files). */
-function choreOnlyCommit(): boolean {
-  const CHORE_RE = /^(\.github\/|scripts\/|docs\/|site\/|CHANGELOG\.json$)/;
+ * En CI, HEAD est le commit de merge test de GitHub : la liste des fichiers de
+ * la PR arrive par env PR_FILES (tableau JSON des chemins, posé par ci-test.yml
+ * depuis l'API, paginée). Hors CI, on regarde les fichiers du commit HEAD. */
+function prScope(): Scope {
   const envFiles = process.env.PR_FILES;
+  let files: string[];
+  let source: string;
   if (envFiles) {
+    let parsed: unknown = null;
     try {
-      const files = JSON.parse(envFiles) as string[];
-      const exempt = files.length > 0 && files.every((f) => CHORE_RE.test(f));
-      if (exempt) {
-        console.log('✓ PR outillage exemptée (fichiers hors code produit, liste de la PR).');
-      }
-      return exempt;
+      parsed = JSON.parse(envFiles);
     } catch {
-      return false; // env illisible → pas d'exemption
+      /* JSON invalide : traité comme illisible ci-dessous */
     }
+    if (!Array.isArray(parsed) || !parsed.every((f) => typeof f === 'string')) {
+      console.error('✗ PR_FILES illisible (tableau JSON de chemins attendu).');
+      return 'unknown';
+    }
+    files = parsed as string[];
+    source = 'liste des fichiers de la PR';
+  } else {
+    files = execSync('git show --name-only --format= HEAD', { cwd: ROOT })
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    source = 'fichiers du commit HEAD';
   }
-  const subject = execSync('git log -1 --format=%s', { cwd: ROOT }).toString().trim();
-  if (!/^chore/i.test(subject)) return false;
-  const files = execSync('git show --name-only --format= HEAD', { cwd: ROOT })
-    .toString()
-    .trim()
-    .split('\n')
-    .filter(Boolean);
-  const exempt = files.length > 0 && files.every((f) => CHORE_RE.test(f));
-  if (exempt)
-    console.log(`✓ Commit outillage « ${subject} » exempté (fichiers hors code produit).`);
-  return exempt;
+  const scope = scopeOf(files);
+  if (scope === 'unknown') {
+    console.error(`✗ Aucun fichier lu (${source}) — périmètre indéterminé.`);
+    return 'unknown';
+  }
+  if (scope === 'app-change') return scope;
+  console.log(
+    `✓ Aucun fichier de l’application (${source} : ${files.length} fichier(s), rien de livré sous apps/, packages/ ni data/) — entrée non requise.`,
+  );
+  return 'no-app-change';
 }
 
 function main(): number {
@@ -273,13 +372,22 @@ function main(): number {
   const pIdx = args.indexOf('--check-pending');
   if (pIdx !== -1) {
     // Mode PR (flow par tag) : le tip de la PR doit ajouter AU MOINS une
-    // entrée en attente (version:null). Exemptés : commits du bot et PR
-    // purement outillage (chore hors code produit).
-    if (botCommitted() || choreOnlyCommit()) return 0;
+    // entrée en attente (version:null) dès que la PR change l'application
+    // (apps/, packages/, data/ — hors documentation Markdown). Exemptés : les
+    // commits du bot et les PR sans fichier de l'application.
+    if (botCommitted()) return 0;
+    const scope = prScope();
+    if (scope === 'unknown') {
+      console.error(
+        '✗ Périmètre de la PR indéterminé — rien n’est exempté, une entrée en attente est exigée.',
+      );
+      return 1;
+    }
+    if (scope === 'no-app-change') return 0;
     const pending = (Array.isArray(raw) ? (raw as Entry[]) : []).filter((e) => e.version === null);
     if (pending.length === 0) {
       console.error(
-        '✗ Aucune entrée changelog en attente — ajoute une entrée "version": null en tête de CHANGELOG.json (voir .github/skills/changelog/SKILL.md).',
+        '✗ Aucune entrée changelog en attente alors que la PR change l’application (fichiers sous apps/, packages/ ou data/) — ajoute une entrée "version": null en tête de CHANGELOG.json (voir .github/skills/changelog/SKILL.md).',
       );
       return 1;
     }
