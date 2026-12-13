@@ -1,0 +1,54 @@
+name: Rapport de bug
+description: Quelque chose ne fonctionne pas comme prévu.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de décrire le problème le plus précisément possible. Trois informations font gagner un aller-retour : le navigateur et l'appareil, les étapes pour reproduire, ce qui s'est passé et ce qui était attendu.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description du problème
+      description: Ce qui s'est passé, et ce qui était attendu à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Ouvrir…
+        2. Cliquer sur…
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Navigateur et appareil
+      description: "Par exemple : iPad sous Safari 17 ; iPhone avec l'application installée à l'écran d'accueil ; Chrome sur ordinateur."
+      placeholder: iPad, Safari 17
+    validations:
+      required: true
+  - type: dropdown
+    id: screens
+    attributes:
+      label: Plusieurs écrans étaient-ils connectés au même groupe ?
+      description: "L'application synchronise toute la table en direct : ce détail aide à distinguer un défaut d'affichage d'un défaut de synchronisation."
+      options:
+        - Oui
+        - Non
+        - Je ne sais pas
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Captures d'écran ou enregistrement
+      description: "Glisser-déposer les images ici, en mode clair comme en mode bougie si le défaut est visuel."
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte additionnel

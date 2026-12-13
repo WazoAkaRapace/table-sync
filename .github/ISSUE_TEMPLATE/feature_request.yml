@@ -1,0 +1,29 @@
+name: Proposition d'amélioration
+description: Une idée de fonctionnalité ou d'amélioration.
+title: "[Proposition] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Table Sync sert pendant la partie : chaque idée se juge au temps gagné autour de la table. Décrire d'abord le problème rencontré, la solution ensuite.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Le problème à résoudre
+      description: "Ce qui fait perdre du temps, ce qui provoque une erreur de règle, ce qui manque pendant la partie."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: La solution imaginée
+      description: "Facultatif : parfois le problème suffit, et la solution se trouve en discussion."
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Autres pistes envisagées
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte additionnel
