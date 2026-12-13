@@ -8,7 +8,8 @@ description: Use when committing or opening a PR on table-sync. Every user-facin
 Chaque PR qui change ce que voit un utilisateur (UI, règles, données,
 corrections) DOIT ajouter une entrée dans `CHANGELOG.json` à la racine du
 repo, **avant d'ouvrir la PR**. La CI du workflow `validate` rejette la PR
-sans elle.
+sans elle. Elle juge sur la liste des fichiers de la PR, jamais sur son
+titre : voir « Périmètre du gate » ci-dessous.
 
 **La version n'est plus choisie par l'auteur** : pose `"version": null`.
 Les releases sont pilotées par TAG — quand on veut sortir, on pousse
@@ -62,13 +63,26 @@ release tout ce qui a été mergé.
     table, pas un développeur. Décris l'EFFET : « L'application démarre
     plus vite. » et non « Le bundle est splité ».
 
-### Exceptions (gate toléré sans entrée)
+### Périmètre du gate (ce que la CI exige vraiment)
 
-- commits de merge/squash générés par GitHub
-- les commits du bot (`changelog:`, `changelog-release:`, `[skip ci]` —
-  versionnement par tag, création de release)
-- `chore:` touchant SEULEMENT : `.github/`, `scripts/` hors `apps/`,
-  `docs/` hors captures, `site/`, le changelog lui-même
+Une entrée est exigée dès qu'**au moins un fichier livré** de la PR se
+trouve sous `apps/`, `packages/` ou `data/` : le code des deux apps, le
+moteur de règles partagé, les données du jeu. Une PR qui n'en contient aucun
+passe sans entrée — outillage (`scripts/`, `e2e/`), CI (`.github/`),
+documentation (`docs/`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`… y
+compris la documentation Markdown qui vit dans une app :
+`apps/web/ARCHITECTURE.md`, `apps/web/DESIGN.md`), site de présentation
+(`site/`), configuration et dépendances à la racine (`package.json`,
+`package-lock.json`, Dockerfiles, `nginx.conf`). La règle se lit : « la PR
+touche-t-elle ce que la table voit ? »
+
+Sont aussi exemptés les commits du bot (`changelog:`,
+`changelog-release:`, `[skip ci]` — versionnement par tag, création de
+release).
+
+Rien n'interdit d'ajouter une entrée à une PR exemptée : le gate est un
+plancher, pas un plafond. Une liste de fichiers illisible ou vide n'exempte
+rien.
 
 ### Continuité des numéros (gate automatique)
 
@@ -95,7 +109,9 @@ portent donc la **version la plus haute du lot** (sortie `LOT_VERSION=` de
 # valider le format + l'ordre (toujours avant de pousser)
 npm run changelog:check -- --check-format
 
-# valider qu'une entrée en attente existe (mode CI, PR)
+# valider qu'une entrée en attente existe (mode CI, PR) — exigée seulement si
+# la PR touche apps/, packages/ ou data/ ; liste des fichiers : env PR_FILES
+# en CI, le commit HEAD sinon
 npm run changelog:check -- --check-pending
 
 # auto-test interne (fixtures)
@@ -105,8 +121,8 @@ npm run changelog:check -- --selftest
 ## Workflow d'une PR
 
 1. Code + tests.
-2. Ajoute l'entrée en TÊTE de `CHANGELOG.json` : `version: null`,
-   `sha: null`, la date du jour.
+2. Si la PR touche `apps/`, `packages/` ou `data/` : ajoute l'entrée EN TÊTE
+   de `CHANGELOG.json` — `version: null`, `sha: null`, la date du jour.
 3. `npm run changelog:check -- --check-format` → vert.
 4. Pousse, ouvre la PR. La CI vérifie la présence d'une entrée en attente.
 5. Au merge : RIEN ne sort — le code s'accumule sur main.
