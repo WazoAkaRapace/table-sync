@@ -33,6 +33,10 @@ COPY --from=builder /app/tsconfig.base.json ./
 COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/apps/api ./apps/api
 COPY --from=builder /app/data ./data
+# Licence du code + attributions des données de jeu : la notice MIT doit
+# accompagner le logiciel distribué (LICENSE porte sur le code seul — CREDITS.md
+# dit ce qui, dans data/ et packages/, reste la propriété de ses auteurs).
+COPY LICENSE CREDITS.md ./
 
 ENV NODE_ENV=production
 ENV PORT=4000
