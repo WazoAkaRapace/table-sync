@@ -69,17 +69,25 @@ playerTest.describe('Fin de tour joueur', () => {
       const s = seed();
       // Combat DÉDIÉ, la bande DEVANT Kael ; l'embuscade seedée passe en
       // préparation le temps de la spec (la fiche ne suit qu'un combat : le
-      // sien) et revient telle quelle aux specs suivantes.
-      const suspended = (await partyEncounters())
-        .filter((e) => e.status === 'active')
-        .map((e) => e.id);
-      for (const id of suspended) await gm('PATCH', `/api/encounters/${id}`, { status: 'setup' });
-      const mine = (
-        await gm<{ encounter: { id: number } }>('POST', `/api/parties/${s.partyId}/encounters`, {
-          name: 'Embuscade renversée',
-        })
-      ).encounter.id;
+      // sien) et revient telle quelle aux specs suivantes. Le montage ENTIER
+      // vit sous le `try` : un échec en cours de route (une suspension, la
+      // création du combat) laissait sinon l'embuscade en préparation aux
+      // specs suivantes — et une relance ne la retrouverait pas, qui ne
+      // retient que les rencontres actives.
+      let created: number | null = null;
+      const suspended: number[] = [];
       try {
+        for (const e of await partyEncounters()) {
+          if (e.status !== 'active') continue;
+          await gm('PATCH', `/api/encounters/${e.id}`, { status: 'setup' });
+          suspended.push(e.id);
+        }
+        const mine = (
+          await gm<{ encounter: { id: number } }>('POST', `/api/parties/${s.partyId}/encounters`, {
+            name: 'Embuscade renversée',
+          })
+        ).encounter.id;
+        created = mine;
         const goblins = (
           await gm<{ combatants: Array<{ id: number }> }>(
             'POST',
@@ -145,9 +153,12 @@ playerTest.describe('Fin de tour joueur', () => {
           })
           .toBe(`2:${goblins[1].id}`);
       } finally {
-        await gm('DELETE', `/api/encounters/${mine}`);
-        for (const id of suspended)
-          await gm('PATCH', `/api/encounters/${id}`, { status: 'active' });
+        // Chacun rend son état, quoi qu'il arrive aux autres : un combat qui
+        // refuse de partir ne doit pas laisser l'embuscade en préparation.
+        if (created !== null) await gm('DELETE', `/api/encounters/${created}`).catch(() => {});
+        for (const id of suspended) {
+          await gm('PATCH', `/api/encounters/${id}`, { status: 'active' }).catch(() => {});
+        }
       }
     },
   );

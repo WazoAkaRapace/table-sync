@@ -205,8 +205,10 @@ export async function encounterRoutes(app: FastifyInstance) {
         .all();
       let combatants = sortCombatants(rows.map(mapCombatant));
       // L'ordre a pu bouger depuis la dernière avance (un monstre tombé, un
-      // renfort) : le tour se ressource sur SON combattant avant d'être servi.
-      const turn = settleTurn(drizzle, enc.id, combatants);
+      // renfort, un combattant relevé par sa fiche) : le tour se ressource sur
+      // SON combattant avant d'être servi — et la réparation, s'il y en a une,
+      // est annoncée aux écrans qui n'ont pas encore relu.
+      const turn = settleTurn(drizzle, enc.id, combatants, userId ?? undefined);
 
       // Privacy: non-GM players can only see HP/AC for their own combatants.
       // For everyone else (monsters + other players), redact those fields —

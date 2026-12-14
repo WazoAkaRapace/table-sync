@@ -27,12 +27,20 @@
  * cascades. Une ligne héritée (sans identité) est épinglée sur place à sa
  * première lecture. La LISTE des rencontres sert le rang tel quel : il est
  * cohérent au repos, et rien ne l'y lit.
+ *
+ * Une réparation est une écriture de combat : elle s'annonce. Les LECTURES
+ * passent l'acteur à `settleTurn` — un rang ressourcé part en
+ * `combat:change`, et les écrans qui n'avaient pas encore relu se rallient
+ * au lieu d'attendre leur sonde ; la lecture suivante ne réécrit rien, donc
+ * n'annonce plus. Les écritures du domaine combat omettent l'acteur : elles
+ * émettent leur propre événement juste après.
  */
 
 import type { CombatantCondition } from '@table-sync/shared';
 import { eq } from 'drizzle-orm';
 import { getDrizzle } from '../../db/drizzle.ts';
 import { combatants as combatantsTable, encounters as encountersTable } from '../../db/schema.ts';
+import { bus } from '../../sync/bus.ts';
 
 type Drizzle = ReturnType<typeof getDrizzle>;
 
@@ -154,15 +162,18 @@ export function parseTurnSnapshot(raw: string | null): TurnSnapshot | null {
  * Ressource le tour d'une rencontre et son cran d'annulation sur l'ordre
  * courant, écrit ce qui a bougé, et renvoie l'état résolu. `order` : l'ordre
  * déjà chargé par l'appelant quand il en a un (le détail, les routes de
- * tour) — sinon il est lu ici.
+ * tour) — sinon il est lu ici. `actorUserId` : posé par les lectures — une
+ * réparation est alors annoncée au groupe (`combat:change`).
  */
 export function settleTurn(
   drizzle: Drizzle,
   encounterId: number,
   order?: TurnOrderFields[],
+  actorUserId?: number,
 ): { turnIndex: number; turnCombatantId: number | null; snapshot: TurnSnapshot | null } {
   const enc = drizzle
     .select({
+      partyId: encountersTable.partyId,
       turnIndex: encountersTable.turnIndex,
       turnCombatantId: encountersTable.turnCombatantId,
       turnSnapshot: encountersTable.turnSnapshot,
@@ -170,7 +181,12 @@ export function settleTurn(
     .from(encountersTable)
     .where(eq(encountersTable.id, encounterId))
     .get() as
-    | { turnIndex: number; turnCombatantId: number | null; turnSnapshot: string | null }
+    | {
+        partyId: number;
+        turnIndex: number;
+        turnCombatantId: number | null;
+        turnSnapshot: string | null;
+      }
     | undefined;
   if (!enc) return { turnIndex: 0, turnCombatantId: null, snapshot: null };
 
@@ -209,6 +225,18 @@ export function settleTurn(
       })
       .where(eq(encountersTable.id, encounterId))
       .run();
+    // L'écriture est faite : les écrans qui n'ont pas encore relu sont
+    // prévenus. Sans acteur, silence — les écritures du domaine combat
+    // émettent leur propre événement juste après.
+    if (actorUserId !== undefined) {
+      bus.emitChange({
+        type: 'combat:change',
+        partyId: enc.partyId,
+        encounterId,
+        action: 'turn',
+        actorUserId,
+      });
+    }
   }
   return { turnIndex: turn.turnIndex, turnCombatantId: turn.turnCombatantId, snapshot };
 }

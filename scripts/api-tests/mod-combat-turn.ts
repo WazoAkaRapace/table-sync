@@ -331,6 +331,78 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       await stays(s, before, 'une écriture hors domaine combat déplace les rangs');
     }
 
+    // ---------- 12. Une réparation faite par une LECTURE s'annonce — une seule fois ----------
+    {
+      const s = await stage('Le tour suit son combattant — annonce');
+      await turnOf(s, 3);
+      // Un écran écoute le groupe — le direct du traqueur et de l'écran de table.
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/ws?token=${encodeURIComponent(GM)}`);
+      const events: any[] = [];
+      ws.addEventListener('message', (ev: MessageEvent) => {
+        try {
+          events.push(JSON.parse(String(ev.data)));
+        } catch {
+          /* ignore */
+        }
+      });
+      const until = async (pred: () => boolean, what: string) => {
+        for (let i = 0; i < 80 && !pred(); i++) await new Promise((r) => setTimeout(r, 25));
+        ok(pred(), what);
+      };
+      await until(
+        () => events.some((m) => m.type === 'connected'),
+        "l'écran est connecté au direct",
+      );
+      /** Les annonces « tour » de CETTE rencontre, faites par le MD. */
+      const repairs = () =>
+        events.filter(
+          (m) =>
+            m.type === 'combat:change' &&
+            m.encounterId === s.encId &&
+            m.action === 'turn' &&
+            m.actorUserId === fx.gm.userId,
+        ).length;
+      try {
+        // Une écriture hors domaine combat déplace les rangs sans un bruit côté
+        // combat : la fiche relève un vaincu placé avant le courant.
+        await api(base, 'PATCH', `/api/combatants/${s.byRank(1).id}`, {
+          token: GM,
+          body: { defeated: true },
+        });
+        await api(base, 'PATCH', `/api/characters/${heroes[0].id}`, {
+          token: GM,
+          body: { currentHp: 30 },
+        });
+        eq(repairs(), 0, "l'écriture de fiche n'annonce rien au combat");
+
+        // La lecture ressource : la réparation est annoncée au groupe…
+        await detail(s.encId);
+        await until(() => repairs() === 1, 'une réparation faite par la lecture est annoncée');
+        // …une seule fois : la lecture suivante ne réécrit rien.
+        await detail(s.encId);
+        await new Promise((r) => setTimeout(r, 300));
+        eq(repairs(), 1, 'une lecture qui ne répare rien ne annonce rien');
+
+        // Même avant un refus : « Tour précédent » sans historique ressource
+        // d'abord — et l'annonce part quand même. (Le premier rend le tour de
+        // Tempête 2 et consomme le cran : c'est SON annonce, la deuxième.)
+        await api(base, 'POST', `/api/encounters/${s.encId}/prev-turn`, { token: GM });
+        await api(base, 'PATCH', `/api/combatants/${s.byRank(2).id}`, {
+          token: GM,
+          body: { defeated: true },
+        });
+        await api(base, 'PATCH', `/api/characters/${heroes[1].id}`, {
+          token: GM,
+          body: { currentHp: 30 },
+        });
+        const r = await api(base, 'POST', `/api/encounters/${s.encId}/prev-turn`, { token: GM });
+        eq(r.status, 400, "plus d'historique de tour");
+        await until(() => repairs() === 3, 'la réparation qui précède un refus est annoncée aussi');
+      } finally {
+        ws.close();
+      }
+    }
+
     // ---------- 13. Une ligne héritée (sans épingle) est rangée à sa première lecture ----------
     {
       const s = await stage('Le tour suit son combattant — héritage');

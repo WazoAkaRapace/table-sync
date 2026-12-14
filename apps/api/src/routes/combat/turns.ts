@@ -116,7 +116,7 @@ export async function turnRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: apiMsg(req, 'Aucun combattant actif') });
       }
 
-      const turn = settleTurn(drizzle, enc.id, sorted);
+      const turn = settleTurn(drizzle, enc.id, sorted, userId);
       const currentIdx = Math.min(turn.turnIndex, sorted.length - 1);
       const current = sorted[currentIdx];
       if (!current) return reply.code(400).send({ error: apiMsg(req, 'Aucun combattant actif') });
@@ -172,7 +172,7 @@ export async function turnRoutes(app: FastifyInstance) {
 
       // Le cran est un pointeur comme le tour : il suit le combattant dont le
       // tour vient de finir — un monstre tombé depuis ne le décale pas.
-      const snapshot = settleTurn(drizzle, enc.id).snapshot;
+      const snapshot = settleTurn(drizzle, enc.id, undefined, userId).snapshot;
       if (!snapshot)
         return reply.code(400).send({ error: apiMsg(req, "Plus d'historique de tour") });
 

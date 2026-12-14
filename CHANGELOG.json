@@ -5,8 +5,8 @@
     "date": "2026-12-14",
     "title": "tour de combat",
     "items": [
-      "Un monstre tué pendant le tour d'un joueur ne lui vole plus son tour.",
-      "Le bouton « Tour précédent » rend le tour au bon combattant après une mort."
+      "La perte du tour d'un joueur quand il tue un monstre est corrigée.",
+      "Le bouton « Tour précédent » après la mort d'un monstre est corrigé."
     ]
   },
   {
