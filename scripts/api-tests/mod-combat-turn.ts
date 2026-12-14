@@ -432,7 +432,56 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
         'le placé garde son tour à son nouveau rang',
       );
     }
-    // ---------- 15. Le filet : une cascade SQL (suppression du personnage) ----------
+    // ---------- 15. Le cran garde le combattant du tour fini, tombé puis relevé ----------
+    {
+      const s = await stage('Le tour suit son combattant — cran relevé');
+      const done = s.byRank(3); // son tour vient de finir : le cran est le sien
+      await turnOf(s, 4);
+      const step = (): { combatantId?: number | null } =>
+        JSON.parse(
+          srv.query('SELECT turn_snapshot AS snap FROM encounters WHERE id = ?', s.encId).snap,
+        );
+      eq(step().combatantId, done.id, 'pré-requis : le cran retient le combattant du tour fini');
+
+      // Il tombe. Le cran garde SON identité : l'annulation servirait
+      // l'héritier du créneau, mais il doit retrouver son tour une fois relevé.
+      await api(base, 'PATCH', `/api/combatants/${done.id}`, {
+        token: GM,
+        body: { defeated: true },
+      });
+      eq(step().combatantId, done.id, 'le cran garde le combattant tombé');
+      eq(holder(await detail(s.encId))?.name, 'Tempête 4', "le courant n'a pas bougé");
+
+      // Relevé : son cran l'attendait.
+      await api(base, 'PATCH', `/api/combatants/${done.id}`, {
+        token: GM,
+        body: { defeated: false },
+      });
+      const r = await api(base, 'POST', `/api/encounters/${s.encId}/prev-turn`, { token: GM });
+      eq(r.status, 200, '« Tour précédent » après le relevé');
+      eq(
+        holder(await detail(s.encId))?.name,
+        'Tempête 3',
+        "l'annulation rend son tour au combattant relevé",
+      );
+      eq(pin(s.encId), done.id, 'le tour lui est épinglé');
+    }
+    {
+      // Tant qu'il est à terre, l'annulation sert l'héritier du créneau.
+      const s = await stage('Le tour suit son combattant — cran tombé');
+      const done = s.byRank(3);
+      await turnOf(s, 4);
+      await api(base, 'PATCH', `/api/combatants/${done.id}`, {
+        token: GM,
+        body: { defeated: true },
+      });
+      const r = await api(base, 'POST', `/api/encounters/${s.encId}/prev-turn`, { token: GM });
+      eq(r.status, 200, '« Tour précédent » tandis que le combattant du cran est tombé');
+      const back = await detail(s.encId);
+      eq(holder(back)?.name, 'Tempête 4', "l'annulation sert l'héritier du créneau");
+      eq(holder(back)?.defeated, false, 'jamais un vaincu');
+    }
+    // ---------- 16. Le filet : une cascade SQL (suppression du personnage) ----------
     // Elle emporte un personnage de la fixture : cette passe ferme la marche.
     {
       const s = await stage('Le tour suit son combattant — cascade');

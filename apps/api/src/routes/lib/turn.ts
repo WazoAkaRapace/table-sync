@@ -22,6 +22,12 @@
  *    suivant prend le créneau, un mob qui tombe sur SON tour passe la main au
  *    suivant de sa bande.
  *
+ * Le cran d'annulation garde en plus l'identité HISTORIQUE du tour fini,
+ * même tombé : le rang suit, elle reste. L'annulation sert l'héritier du
+ * créneau tant qu'il est à terre — et le combattant lui-même dès qu'il est
+ * relevé. Seul un retrait définitif (ou un cran écrit avant la règle, sans
+ * identité) la cède à l'héritier.
+ *
  * Une écriture qui oublie de ressource ne survit pas à la lecture suivante —
  * le filet tient pour les miroirs de fiche, le repos, la forme sauvage et les
  * cascades. Une ligne héritée (sans identité) est épinglée sur place à sa
@@ -202,12 +208,19 @@ export function settleTurn(
       turnIndex: parsed.turnIndex,
       turnCombatantId: parsed.combatantId ?? null,
     });
-    if (
-      back.turnIndex !== parsed.turnIndex ||
-      back.turnCombatantId !== (parsed.combatantId ?? null)
-    ) {
-      snapshot = { ...parsed, turnIndex: back.turnIndex, combatantId: back.turnCombatantId };
-      snapshotJson = JSON.stringify(snapshot);
+    // Rendu aux routes : le cran RÉSOLU — son rang, et le combattant que
+    // l'annulation va servir (l'héritier du créneau quand le tour fini a
+    // quitté la rotation).
+    snapshot = { ...parsed, turnIndex: back.turnIndex, combatantId: back.turnCombatantId };
+    // Persisté : le rang suit, l'identité HISTORIQUE reste. Un combattant
+    // tombé garde son cran — relevé, il le retrouve ; elle ne cède la place à
+    // l'héritier que s'il a quitté la rencontre (retiré), ou si le cran,
+    // écrit avant la règle, n'en portait pas.
+    const gone = parsed.combatantId !== undefined && !list.some((c) => c.id === parsed.combatantId);
+    const kept =
+      parsed.combatantId === undefined || gone ? back.turnCombatantId : parsed.combatantId;
+    if (back.turnIndex !== parsed.turnIndex || kept !== parsed.combatantId) {
+      snapshotJson = JSON.stringify({ ...parsed, turnIndex: back.turnIndex, combatantId: kept });
     }
   }
 
