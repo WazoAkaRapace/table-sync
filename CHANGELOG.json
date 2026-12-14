@@ -1,14 +1,14 @@
 [
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.14-2",
+    "sha": "98e9aaad",
     "date": "2026-12-14",
     "title": "synchronisation au chargement",
     "items": ["La mise à jour en direct après un chargement de l'application est corrigée."]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.14",
+    "sha": "98e9aaad",
     "date": "2026-12-14",
     "title": "écran de table",
     "items": ["L'écran de table affiche le combat sur une tablette posée face aux joueurs."]
