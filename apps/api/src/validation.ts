@@ -23,6 +23,9 @@
  *  - Les champs à vérification typeof stricte (playersCreateItems) sont
  *    déclarés Type.Unknown() : la validation de type resterait dans la
  *    route, message métier à l'appui.
+ *  - Les chaînes annulables passent par NullableString() — un `type`
+ *    multiple, JAMAIS un Type.Union (voir son commentaire) : l'union
+ *    tournait le `null` d'effacement en chaîne vide.
  *  - NoBody (Type.Unknown) : routes en écriture SANS corps (logout,
  *    refresh, open, resend, DELETE) — Fastify valide AUSSI les corps
  *    absents contre un schéma objet (« must be object »), un
@@ -35,11 +38,25 @@
  * que les checks manuels qu'ils doublonnent.
  */
 import { Type } from '@sinclair/typebox';
+import type { TUnsafe } from '@sinclair/typebox';
 
 // ---------- Schémas : auth ----------
 
 /** Route en écriture sans corps — permissif à dessein (voir l'en-tête). */
 export const NoBody = Type.Unknown();
+
+/**
+ * Une chaîne, ou `null` pour effacer — un `type` multiple, PAS
+ * `Type.Union([Type.String(), Type.Null()])` : l'union émet un `anyOf`, et
+ * l'ajv de Fastify (coercion) accepte un `null` par sa PREMIÈRE branche, en
+ * chaîne vide. Mesuré (sonde du 2026-12-15) : « effacer la prose » d'un
+ * objet écrivait '' en base, et le `classSource: null` de l'apprentissage
+ * d'un sort se voyait refuser. Le `type` multiple laisse le `null` intact,
+ * coercit les autres scalaires en chaîne (comme les handlers le faisaient
+ * via String()) et rejette les objets.
+ */
+const NullableString = (): TUnsafe<string | null> =>
+  Type.Unsafe<string | null>({ type: ['string', 'null'] });
 
 /** POST /api/auth/login — AuthBody (username + password requis). */
 export const LoginBody = Type.Object({
@@ -81,12 +98,12 @@ export const ChangePasswordBody = Type.Object({
  * optionnel (« aucun champ à mettre à jour » reste un 400 de la route) ;
  * les valeurs valides mais étranges (displayName numérique coercé,
  * tutorialSeenAt en epoch ms) passaient via String()/new Date() avant —
- * les unions les laissent passer, seuls les objets non coercibles
+ * le schéma les laisse passer, seuls les objets non coercibles
  * deviennent des 400 métier.
  */
 export const UpdateProfileBody = Type.Object({
   displayName: Type.Optional(Type.String()),
-  email: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  email: Type.Optional(NullableString()),
   // Attention : TOUT type ici subit la coercion ajv (null → '' pour une
   // chaîne) et `tutorialSeenAt: null` (réarmement du tutoriel) doit
   // atteindre la route TEL QUEL — seul Type.Unknown() le garantit ; les
@@ -142,23 +159,23 @@ export const CustomItemBody = Type.Object({
   rarity: Type.Optional(Type.String()),
   weightKg: Type.Optional(Type.Unknown()),
   costQty: Type.Optional(Type.Unknown()),
-  costUnit: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  // null = effacer la prose (PATCH du pupitre) — l'union évite la coercion
-  // ajv null → '' qui écraserait un « effacer » en « chaîne vide ».
-  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  costUnit: Type.Optional(NullableString()),
+  // null = effacer la prose (PATCH du pupitre) — le null atteint la route
+  // TEL QUEL (voir NullableString).
+  description: Type.Optional(NullableString()),
   // ----- champs d'arme (category 'weapon') -----
-  damageDice: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  damageType: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  twoHandedDice: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  damageDice: Type.Optional(NullableString()),
+  damageType: Type.Optional(NullableString()),
+  twoHandedDice: Type.Optional(NullableString()),
   magicBonus: Type.Optional(Type.Unknown()),
-  baseWeapon: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  baseWeapon: Type.Optional(NullableString()),
   properties: Type.Optional(Type.Unknown()),
   // ----- champs d'armure (category 'armor') -----
-  armorFamily: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  armorFamily: Type.Optional(NullableString()),
   acBase: Type.Optional(Type.Unknown()),
   strMin: Type.Optional(Type.Unknown()),
   stealthDisadvantage: Type.Optional(Type.Unknown()),
-  baseArmor: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  baseArmor: Type.Optional(NullableString()),
 });
 
 /** PATCH /api/items/:id — même contrat, champs tous partiels. */
@@ -180,11 +197,11 @@ export const CustomMonsterBody = Type.Object({
   nameFr: Type.Optional(Type.String()),
   type: Type.Optional(Type.String()),
   size: Type.Optional(Type.String()),
-  alignment: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  alignment: Type.Optional(NullableString()),
   armorClass: Type.Optional(Type.Unknown()),
-  armorDesc: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  armorDesc: Type.Optional(NullableString()),
   hitPoints: Type.Optional(Type.Unknown()),
-  hitDice: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  hitDice: Type.Optional(NullableString()),
   speed: Type.Optional(Type.Unknown()),
   abilities: Type.Optional(Type.Unknown()),
   challengeRating: Type.Optional(Type.Unknown()),
@@ -193,8 +210,8 @@ export const CustomMonsterBody = Type.Object({
   damageResistances: Type.Optional(Type.Unknown()),
   damageImmunities: Type.Optional(Type.Unknown()),
   conditionImmunities: Type.Optional(Type.Unknown()),
-  senses: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  languages: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  senses: Type.Optional(NullableString()),
+  languages: Type.Optional(NullableString()),
 });
 
 /** PATCH /api/monsters/:slug — même contrat, champs tous partiels. */
@@ -216,22 +233,22 @@ export const CustomSpellBody = Type.Object({
   name: Type.Optional(Type.String()),
   level: Type.Optional(Type.Unknown()),
   school: Type.Optional(Type.String()),
-  castingTime: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  rangeText: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  duration: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  castingTime: Type.Optional(NullableString()),
+  rangeText: Type.Optional(NullableString()),
+  duration: Type.Optional(NullableString()),
   components: Type.Optional(Type.Unknown()),
-  material: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  material: Type.Optional(NullableString()),
   concentration: Type.Optional(Type.Unknown()),
   ritual: Type.Optional(Type.Unknown()),
   classes: Type.Optional(Type.Unknown()),
-  attackType: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  damageType: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  attackType: Type.Optional(NullableString()),
+  damageType: Type.Optional(NullableString()),
   damage: Type.Optional(Type.Unknown()),
   heal: Type.Optional(Type.Unknown()),
   healAddsModifier: Type.Optional(Type.Unknown()),
   dc: Type.Optional(Type.Unknown()),
-  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  higherLevel: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  description: Type.Optional(NullableString()),
+  higherLevel: Type.Optional(NullableString()),
 });
 
 /** PATCH /api/spells/:id — même contrat, champs tous partiels. */
@@ -240,14 +257,16 @@ export const UpdateSpellBody = CustomSpellBody;
 /**
  * POST /api/characters/:id/spells — apprentissage (route modifiée par la PR3
  * sorts : garde de périmètre inter-groupes). spellId reste vérifié par la
- * route (« spellId is required »), les booléens/chaînes passent par Unknown
- * pour ne pas changer le comportement coercé d'avant.
+ * route (« spellId is required »), le booléen passe par Unknown pour ne pas
+ * changer le comportement coercé d'avant. `classSource: null` signifie « la
+ * classe d'origine par défaut » pour la route : le null doit y arriver tel
+ * quel (voir NullableString).
  */
 export const AddCharacterSpellBody = Type.Object({
   spellId: Type.Optional(Type.Unknown()),
   prepared: Type.Optional(Type.Unknown()),
-  classSource: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  source: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  classSource: Type.Optional(NullableString()),
+  source: Type.Optional(NullableString()),
 });
 
 // ---------- Schémas : combat ----------
@@ -260,9 +279,9 @@ export const AddCharacterSpellBody = Type.Object({
  *  - round / turnIndex : la route vérifie `Number.isInteger`, et une chaîne
  *    '2' doit rester un 400 (épinglé par mod-combat-audit) — l'ajv la
  *    coercerait en 2 ;
- *  - duration (d'une condition) et cardColor : réinitialisables par `null`
- *    (« jusqu'à dissipation », couleur par défaut) — l'ajv coercerait ce
- *    null en 0 ou ''.
+ *  - duration (d'une condition) : réinitialisable par `null` (« jusqu'à
+ *    dissipation ») — un type nombre coercerait ce null en 0 ;
+ *  - cardColor : une couleur ou `null` (couleur par défaut) — NullableString.
  * Les nombres ne portent AUCUNE borne : des PV négatifs sont légitimes
  * (excédent de dégâts en forme sauvage), les bornes vivent dans les routes.
  * Routes sans corps (tours, suppressions) : NoBody.
@@ -312,7 +331,7 @@ export const UpdateCombatantBody = Type.Object({
     Type.Array(Type.Object({ name: Type.String(), duration: Type.Optional(Type.Unknown()) })),
   ),
   defeated: Type.Optional(Type.Boolean()),
-  cardColor: Type.Optional(Type.Unknown()),
+  cardColor: Type.Optional(NullableString()),
   nameHidden: Type.Optional(Type.Boolean()),
 });
 

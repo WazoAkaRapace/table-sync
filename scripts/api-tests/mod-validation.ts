@@ -17,6 +17,9 @@
  *  4. Les routes en écriture SANS corps (logout, refresh, open, resend — et
  *     les tours et suppressions du combat) acceptent toujours une requête
  *     sans body — leur schéma est délibérément permissif (NoBody).
+ *  5. Le `null` d'une chaîne annulable atteint la route TEL QUEL (effacer
+ *     la prose d'un objet, apprendre un sort sans classe d'origine) — un
+ *     Type.Union le coercissait en chaîne vide ; les objets restent refusés.
  */
 import { api, eq, type Fixtures, ok, registerUser, type ServerHandle } from './harness.ts';
 
@@ -371,7 +374,7 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       'condition sans nom',
     );
     await refused('PATCH', mob, undefined, 'no fields to update', 'patch combattant sans corps');
-    // Les champs réinitialisables gardent leur null, les PV négatifs passent.
+    // Les champs annulables gardent leur null, les PV négatifs passent.
     r = await api(base, 'PATCH', mob, {
       token: fx.gm.token,
       body: { conditions: [{ name: 'Étourdi', duration: null }], cardColor: null, hitPoints: -2 },
@@ -402,4 +405,86 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   } finally {
     await api(base, 'DELETE', `/api/encounters/${enc.id}`, { token: fx.gm.token });
   }
+
+  // ---------- chaînes annulables : le null d'effacement atteint la route ----------
+  // Mesuré (2026-12-15) : un Type.Union([String, Null]) coercit le null en
+  // chaîne vide — « effacer la prose » d'un objet écrivait '' et le
+  // `classSource: null` de l'apprentissage d'un sort se voyait refuser.
+  const item = (
+    await api(base, 'POST', `/api/parties/${fx.partyId}/items`, {
+      token: fx.gm.token,
+      body: { name: 'Validation prose', category: 'custom', description: 'Une prose.' },
+    })
+  ).data.item;
+  try {
+    r = await api(base, 'PATCH', `/api/items/${item.id}`, {
+      token: fx.gm.token,
+      body: { description: null },
+    });
+    eq(r.status, 200, 'effacer la prose : PATCH description null');
+    eq(
+      srv.query('SELECT description AS d FROM items WHERE id = ?', item.id).d,
+      null,
+      '« effacer la prose » écrit NULL, plus une chaîne vide',
+    );
+    r = await api(base, 'GET', `/api/items/${item.id}`, { token: fx.gm.token });
+    eq(r.data.item.description, null, 'la prose effacée est servie null');
+    // Les scalaires sont coercés, pas les objets : ceux-ci restent refusés.
+    await refused(
+      'PATCH',
+      `/api/items/${item.id}`,
+      { description: { piège: 1 } },
+      'requête invalide',
+      'description objet',
+    );
+  } finally {
+    await api(base, 'DELETE', `/api/items/${item.id}`, { token: fx.gm.token });
+  }
+
+  // `classSource: null` vaut la classe d'origine par défaut, comme une clé absente.
+  const cantrips: Array<{ id: number }> = srv.queryAll(
+    'SELECT id FROM spells WHERE level = 0 AND party_id IS NULL ORDER BY id LIMIT 2',
+  );
+  const learned: number[] = [];
+  const originOf = (spellId: number) =>
+    srv.query(
+      'SELECT class_source AS c FROM character_spells WHERE character_id = ? AND spell_id = ?',
+      fx.charAlya.id,
+      spellId,
+    ).c;
+  try {
+    r = await api(base, 'POST', `/api/characters/${fx.charAlya.id}/spells`, {
+      token: fx.gm.token,
+      body: { spellId: cantrips[0].id },
+    });
+    eq(r.status, 201, 'apprentissage sans classe d’origine');
+    learned.push(cantrips[0].id);
+    r = await api(base, 'POST', `/api/characters/${fx.charAlya.id}/spells`, {
+      token: fx.gm.token,
+      body: { spellId: cantrips[1].id, classSource: null },
+    });
+    eq(r.status, 201, 'apprentissage avec classSource null');
+    learned.push(cantrips[1].id);
+    eq(
+      originOf(cantrips[1].id),
+      originOf(cantrips[0].id),
+      'classSource null vaut la classe d’origine par défaut',
+    );
+  } finally {
+    for (const spellId of learned) {
+      const link = srv.query(
+        'SELECT id FROM character_spells WHERE character_id = ? AND spell_id = ?',
+        fx.charAlya.id,
+        spellId,
+      );
+      if (link) {
+        await api(base, 'DELETE', `/api/character-spells/${link.id}`, { token: fx.gm.token });
+      }
+    }
+  }
+
+  // L'adresse e-mail ne se retire pas : le null des vieux bundles reste refusé.
+  r = await api(base, 'PATCH', '/api/auth/me', { token: fx.gm.token, body: { email: null } });
+  eq(r.status, 400, 'PATCH me email null → 400');
+  eq(r.data.error, 'l’adresse e-mail ne peut pas être retirée', 'email null : message FR inchangé');
 }
