@@ -736,7 +736,18 @@ export default function CharacterInventoryPage() {
           },
         });
         applyEntryChange({ entry: res.data.entry });
-        flashEntry(entry.id);
+        // #359 : le serveur a supprimé (déménagement complet) ou réduit
+        // (moveQuantity partiel) la ligne d'ORIGINE, souvent au profit d'une
+        // ligne d'id différent à l'arrivée. Sans ces deux champs, l'entrée
+        // restait dans le cache sous son ancien contenant → objet affiché
+        // en double jusqu'au rechargement (l'écho WS de l'acteur est
+        // supprimé par markLocalMutation).
+        if (res.data.removedSourceId !== undefined) {
+          applyEntryChange({ removedId: res.data.removedSourceId });
+        } else if (res.data.sourceEntry) {
+          applyEntryChange({ entry: res.data.sourceEntry });
+        }
+        flashEntry(res.data.entry.id);
         const target = data?.locations.find((l) => l.id === locationId);
         pushToast(
           qty < entry.quantity

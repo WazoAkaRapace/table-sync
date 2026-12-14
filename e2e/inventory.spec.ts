@@ -137,4 +137,65 @@ playerTest.describe('Inventaire (guerrier)', () => {
     // invalidation → refetch : preuve du aller-retour, pas d'un état local.
     await expect(qtyInput).toHaveValue(String(before + 1));
   });
+
+  playerTest(
+    'déplacer un objet vers un contenant l’affiche UNE seule fois (#359)',
+    async ({ page }) => {
+      const charId = seed().guerrier.id;
+      const auth = { authorization: `Bearer ${seed().player.token}` };
+
+      // Contenant dédié créé par API (le test ne compte pas sur un conteneur
+      // du seed) — la suppression finale renvoie le contenu au porté, donc un
+      // re-jeu du spec repart toujours d'une Potion sur le porté.
+      const created = await page.request.post(`/api/characters/${charId}/locations`, {
+        headers: auth,
+        data: { name: 'Coffre #359', type: 'container', capacityKg: 50, ownWeightKg: 5 },
+      });
+      expect(created.status()).toBe(201);
+      const chestId = (await created.json()).location.id as number;
+
+      await page.goto(sheetUrl(charId));
+      await openTab(page, 'Inventaire');
+      await expect(page.getByRole('button', { name: /Bourse/ })).toBeVisible();
+
+      // Déplier la rangée Potion de soin et viser le conteneur. La quantité
+      // est lue DANS l'UI : la spec « bouton + » ci-dessus peut l'avoir
+      // incrémentée (un seul monde seedé pour toute la campagne de specs).
+      await expandCategory(page, 'Objet magique');
+      const qtyBefore = Number(
+        await page.getByLabel('Quantité de Potion de soin').filter({ visible: true }).inputValue(),
+      );
+      await page.getByRole('button', { name: `Potion de soin, ${qtyBefore} exemplaires` }).click();
+      const moveSelect = page.getByLabel('Déplacer Potion de soin vers un autre emplacement');
+      await moveSelect.selectOption({ label: 'Coffre #359' });
+
+      // Déménagement COMPLET (toutes les unités) → la ligne source disparaît
+      // côté serveur. Sans removedSourceId dans la réponse, l'entrée restait
+      // dans le cache sous le porté : objet affiché en double jusqu'au
+      // rechargement (l'écho WS de l'acteur est supprimé).
+      const qtyInput = page.getByLabel(`Quantité à déplacer (max ${qtyBefore})`);
+      await qtyInput.fill(String(qtyBefore));
+      await page.getByRole('button', { name: 'Déplacer', exact: true }).click();
+
+      // Onglet Porté : plus aucune Potion (la ligne d'origine a bien été
+      // retirée du cache, pas seulement cachée par le filtre d'onglet).
+      await expect(
+        page.getByRole('button', { name: /Potion de soin, \d+ exemplaires?/ }),
+      ).toHaveCount(0);
+
+      // Onglet du conteneur : exactement UNE pile rassemblant toutes les unités.
+      await page
+        .getByRole('button', { name: /Coffre #359/ })
+        .first()
+        .click();
+      await expandCategory(page, 'Objet magique');
+      await expect(
+        page.getByRole('button', { name: `Potion de soin, ${qtyBefore} exemplaires` }),
+      ).toHaveCount(1);
+
+      // Ménage pour les specs suivantes : le conteneur (et sa pile) retourne
+      // au porté — le seed de la Potion reste intact.
+      await page.request.delete(`/api/locations/${chestId}`, { headers: auth });
+    },
+  );
 });
