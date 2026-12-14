@@ -3,6 +3,16 @@
     "version": null,
     "sha": null,
     "date": "2026-12-14",
+    "title": "tour de combat",
+    "items": [
+      "Un monstre tué pendant le tour d'un joueur ne lui vole plus son tour.",
+      "Le bouton « Tour précédent » rend le tour au bon combattant après une mort."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-14",
     "title": "déplacement vers un contenant",
     "items": [
       "Déplacer un objet vers un contenant ne l'affiche plus en double : l'objet quitte bien son emplacement d'origine, sans rechargement."
