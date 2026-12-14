@@ -3,22 +3,15 @@
     "version": null,
     "sha": null,
     "date": "2026-12-14",
-    "title": "mise à jour en direct au chargement",
-    "items": [
-      "Après un chargement de l'app, la mise à jour en direct ne peut plus se figer en silence jusqu'au rechargement de la page."
-    ]
+    "title": "synchronisation au chargement",
+    "items": ["La mise à jour en direct après un chargement de l'application est corrigée."]
   },
   {
     "version": null,
     "sha": null,
     "date": "2026-12-14",
     "title": "écran de table",
-    "items": [
-      "L'écran de table arrive : le combat s'affiche sur une tablette posée face aux joueurs.",
-      "L'écran suit chaque combat tout seul, sans jamais y toucher.",
-      "Il montre en grand à qui est le tour quand la place le permet, qui vient ensuite et l'état de chaque combattant.",
-      "Entre deux combats, l'écran se repose sur le logo."
-    ]
+    "items": ["L'écran de table affiche le combat sur une tablette posée face aux joueurs."]
   },
   {
     "version": "2026.12.10-2",

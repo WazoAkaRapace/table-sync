@@ -14,12 +14,17 @@ const POLL_MS = 30_000;
 
 /** Ce qu'une fiche peut changer que la table voit : la vie, un état, un repos. */
 const SHEET_ACTIONS = new Set(['hp', 'condition', 'rest', 'stats']);
+/** Erreur sur le détail : on le relit à ce rythme, sans attendre un événement. */
+const ERROR_RETRY_MS = 5_000;
 
 const listKey = (partyId: number) => ['table-encounters', partyId] as const;
 const DETAIL_PREFIX = ['table-encounter'] as const;
 
 async function fetchList(partyId: number): Promise<EncounterSummary[]> {
-  const res = await api.get(`/api/parties/${partyId}/encounters`);
+  // Vue « table » : la liste arrive SANS son roster. La liste ordinaire du MD
+  // y porte le vrai nom d'un monstre masqué — et l'écran n'y lit que
+  // l'identité, le statut et le nom de la rencontre.
+  const res = await api.get(`/api/parties/${partyId}/encounters?view=table`);
   return (res.data.encounters ?? []) as EncounterSummary[];
 }
 
@@ -69,6 +74,11 @@ export function useTableFight(partyId: number, enabled: boolean) {
     enabled: enabled && shownId !== null,
     staleTime: 2_000,
     retry: 1,
+    // Erreur (deux échecs) : l'écran reste sur sa couverture tant que le
+    // combat n'est pas là — on le relit, sans attendre un événement ni un
+    // retour au premier plan. Comme la sonde de la liste, cette relecture se
+    // tait en arrière-plan.
+    refetchInterval: (query) => (query.state.error ? ERROR_RETRY_MS : false),
     queryFn: () => fetchDetail(shownId as number),
   });
 

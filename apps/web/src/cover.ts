@@ -237,14 +237,18 @@ export async function reverseCover(): Promise<void> {
 }
 
 /**
- * La page quitte l'écran de table : la couverture se retire comme au boot
- * (elle ne doit couvrir aucune autre page).
+ * La couverture se retire comme au boot : elle ne doit couvrir aucune autre
+ * page. La page qui quitte l'écran de table l'appelle à son démontage ; une
+ * frontière d'erreur aussi (RouteBoundary, ErrorBoundary) — une carte de
+ * secours (« Réessayer ») ne reste jamais sous la gravure, que l'écran de
+ * table l'ait réclamée (il a planté à son rendu) ou seulement retenue (son
+ * module n'est jamais arrivé : le nœud du boot est alors toujours là).
  */
 export function releaseSplash(): void {
   generation += 1;
   claimed = false;
   stopHold();
-  const el = live;
+  const el = live?.isConnected ? live : document.getElementById(ROOT_ID);
   live = null;
   if (!el?.isConnected) return;
   el.classList.remove(COVER_CLASS, REVERSE_CLASS);

@@ -86,8 +86,11 @@ export function useSceneGlide(ref: RefObject<HTMLElement | null>, settle?: () =>
       const running = el.getAnimations().filter((a) => a.playState === 'running');
       let from = before;
       if (running.length > 0) {
-        // Un glissement interrompu repart de là où l'œil le voit.
-        from = top + new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+        // Un glissement interrompu repart de là où l'œil le voit : l'ANCIENNE
+        // place de mise en page (celle de l'animation en cours) portant sa
+        // translation restante — jamais `top` : la nouvelle place est déjà
+        // posée par ce rendu, et le bloc sautait d'un demi-déplacement.
+        from = before + new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
         running.forEach((a) => a.cancel());
       }
       if (!reduce) glide(el, from - top);

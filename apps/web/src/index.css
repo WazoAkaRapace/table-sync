@@ -1249,8 +1249,11 @@ html.ts-dark .card {
    gravure, elle, reste autonome dans index.html. */
 
 /* Rafraîchissement en session : html.ts-calm masque le splash de boot. La
-   couverture, elle, se montre quand l'écran de table la pose. */
-html.ts-calm #ts-splash.ts-splash--cover {
+   couverture, elle, se montre quand l'écran de table la pose — et pendant
+   son retrait : l'inversion retire la classe de couverture, la gravure doit
+   rester peinte jusqu'au bout de cover-lift. */
+html.ts-calm #ts-splash.ts-splash--cover,
+html.ts-calm #ts-splash.ts-splash--reverse {
   display: flex;
 }
 /* La ligne d'écran lecteur du boot (« Chargement… ») n'a pas de sens au repos. */

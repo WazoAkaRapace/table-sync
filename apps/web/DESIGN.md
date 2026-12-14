@@ -694,11 +694,14 @@ En portrait (colonnes empilées), il reste en tête du combat.
 
 **Rédaction.** Le MD y lit SA rencontre comme la table : le détail arrive
 en `?view=table` (monstres rédigés côté serveur — nom masqué, vie → état
-apparent —, personnages entiers). Un nom masqué ne quitte jamais le
-serveur vers l'écran tourné vers les joueurs ; dans une interface en
-anglais, l'écran le dit dans sa langue (« Unknown creature »,
-`useCombatantName`), les états aussi (`conditionLabel`). Joueur simple :
-état calme « réservé au MD », jamais de couverture.
+apparent —, personnages entiers), et la liste que l'écran sonde arrive
+sans son roster. Un nom masqué ne quitte jamais le serveur vers l'écran
+tourné vers les joueurs ; à l'écrit, un groupe se lit « Créature inconnue
+×2 », à l'oreille le créneau dit son effectif (« groupe de 2 »,
+`useSlotName`). Dans une interface en anglais, l'écran le dit dans sa
+langue (« Unknown creature », `useCombatantName`), les états aussi
+(`conditionLabel`). Joueur simple : état calme « réservé au MD », jamais
+de couverture.
 
 **L'écran reste allumé** tant qu'il est visible (Wake Lock API,
 `useWakeLock`), redemandé au retour du premier plan — en silence, sans

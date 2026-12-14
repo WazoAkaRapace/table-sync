@@ -382,6 +382,42 @@ check('groupe à moitié tombé, déjà servi : UN créneau, sous le filet, en e
   assert.equal(board.spine[5].nameHidden, true);
 });
 
+// Même initiative, départage par le BONUS : un groupe masqué à 16 (bonus 2)
+// dont un membre est tombé, un héros à 16 (bonus 0) qui joue après lui. Le
+// serveur range le vaincu en fin de liste, derrière le héros — lues à
+// initiative seule, les lignes gardaient l'ordre du serveur : la rotation
+// ouvrait sur le mort du groupe (un créneau à part, « tombé ») et repoussait
+// ses vivants après le filet, qu'ils traversaient sans y laisser de créneau.
+check(
+  'initiatives égales : le bonus du serveur garde le groupe contigu, le filet à sa place',
+  () => {
+    const enc: any = {
+      id: 1,
+      partyId: 1,
+      name: 'Le guet',
+      round: 1,
+      turnIndex: 2,
+      status: 'active',
+      createdAt: '2026-12-14',
+      combatants: [
+        fighter(21, 'Spectre', 16, { groupId: 7, nameHidden: true, initiativeBonus: 2 }),
+        fighter(22, 'Spectre', 16, { groupId: 7, nameHidden: true, initiativeBonus: 2 }),
+        fighter(5, 'Kael', 16, { type: 'player', initiativeBonus: 0 }),
+        fighter(6, 'Mira', 14, { type: 'player', initiativeBonus: 0 }),
+        fighter(20, 'Spectre', 16, {
+          groupId: 7,
+          nameHidden: true,
+          initiativeBonus: 2,
+          defeated: true,
+        }),
+      ],
+    };
+    const board = buildTableBoard(enc);
+    assert.deepEqual(spineOf(board), ['Kael:C', 'Mira:N', 'R2', 'Spectre×2:S']);
+    assert.equal(board.currentSlot?.label, 'Kael');
+  },
+);
+
 check('un vaincu seul garde son rang : servi après le filet quand il avait joué', () => {
   const enc: any = {
     id: 1,

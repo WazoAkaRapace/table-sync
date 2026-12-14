@@ -17,14 +17,20 @@ export function useWakeLock(enabled: boolean): void {
     const wakeLock = navigator.wakeLock;
     if (!wakeLock) return;
     let sentinel: WakeLockSentinel | null = null;
+    /** Une demande en cours : il n'y en a jamais deux à la fois — un second
+     *  verrou accordé dans le dos du premier ne serait jamais libéré (le
+     *  verrou plateforme ne lâche que quand TOUS les handles lâchent). */
+    let pending = false;
     let disposed = false;
 
     const acquire = async () => {
-      if (disposed || document.visibilityState !== 'visible') return;
+      if (disposed || pending || document.visibilityState !== 'visible') return;
       if (sentinel && !sentinel.released) return;
+      pending = true;
       try {
         const lock = await wakeLock.request('screen');
-        if (disposed) {
+        // Accordé trop tard (démontage) ou en doublon d'un verrou tenu : on le rend.
+        if (disposed || (sentinel && !sentinel.released)) {
           void lock.release();
           return;
         }
@@ -36,8 +42,10 @@ export function useWakeLock(enabled: boolean): void {
         });
       } catch {
         // Refus : une limite du navigateur, pas une panne de l'écran — on
-        // garde le silence (une nouvelle demande partira au retour au premier plan).
-        sentinel = null;
+        // garde le silence (une nouvelle demande partira au retour au premier
+        // plan). Un verrou déjà tenu reste tenu.
+      } finally {
+        pending = false;
       }
     };
 

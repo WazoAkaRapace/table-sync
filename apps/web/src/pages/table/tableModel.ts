@@ -113,20 +113,32 @@ export function pickTableEncounter(
  * L'ordre du serveur, où chaque vaincu reprend son rang d'initiative. Le
  * serveur envoie les vaincus en FIN de liste (c'est l'ordre canonique du
  * traqueur) : un groupe à moitié tombé y serait coupé en deux, et son
- * créneau se poserait du mauvais côté du filet de manche. Tri STABLE sur la
- * seule initiative — les membres d'un groupe (même initiative) restent
- * voisins, les vivants d'abord (ils précèdent déjà les vaincus chez le
- * serveur) : le créneau d'un groupe parle pour un vivant dès qu'il en reste.
+ * créneau se poserait du mauvais côté du filet de manche.
+ *
+ * Tri STABLE sur l'initiative, puis sur les départages du serveur
+ * (`sortCombatants`) : bonus d'initiative, groupe. Soit un groupe masqué à
+ * 16 (bonus 2) dont un membre est tombé, et un adversaire à 16 (bonus 0) qui
+ * joue après lui — le serveur range le vaincu en fin de liste, derrière cet
+ * adversaire ; l'initiative seule laissait le mort du groupe après lui : la
+ * rotation coupait le groupe en deux et posait un filet orphelin. Par le
+ * bonus, le groupe redevient contigu. Le rang du serveur clôture le reste :
+ * un vaincu y revient derrière les vivants de son groupe.
+ *
+ * Jamais le nom : la vue table le rédigera (« Créature inconnue »).
  */
 function byInitiative(combatants: Combatant[]): Combatant[] {
   return combatants
     .map((c, rank) => ({ c, rank }))
     .sort((a, b) => {
-      const ia = a.c.initiative;
-      const ib = b.c.initiative;
-      if (ia !== null && ib !== null && ia !== ib) return ib - ia;
-      if (ia === null && ib !== null) return 1;
-      if (ia !== null && ib === null) return -1;
+      // Initiative non lancée : en fin.
+      const ia = a.c.initiative ?? -1;
+      const ib = b.c.initiative ?? -1;
+      if (ia !== ib) return ib - ia;
+      if (a.c.initiativeBonus !== b.c.initiativeBonus)
+        return b.c.initiativeBonus - a.c.initiativeBonus;
+      const ga = a.c.groupId ?? -1;
+      const gb = b.c.groupId ?? -1;
+      if (ga !== gb) return ga - gb;
       return a.rank - b.rank;
     })
     .map((x) => x.c);

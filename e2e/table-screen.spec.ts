@@ -167,19 +167,41 @@ async function stageFight(): Promise<{ id: number; miraHp: string; maskedId: num
 
 /**
  * Force l'ordre qui tuait le direct en silence. Au boot par cookie, l'objet
- * `user` est remplacé (cache → /me) juste après l'accusé `connected` du
- * premier socket ; ce remplacement rejoue l'effet de connexion, dont le
- * cleanup vidait le minuteur du debounce SANS le remettre à zéro — plus
- * aucun événement n'était distribué jusqu'au rechargement. Retarder /me de
- * 150 ms rend l'ordre déterministe : l'accusé arrive, puis le remplacement,
- * bien avant les 300 ms du debounce.
+ * `user` est remplacé (cache → /me) ; si ça tombe moins de 300 ms après
+ * l'accusé `connected` du premier socket, ce remplacement rejoue l'effet de
+ * connexion, dont le cleanup vidait le minuteur du debounce SANS le remettre
+ * à zéro — plus aucun événement n'était distribué jusqu'au rechargement.
+ *
+ * L'ordre est FORCÉ, pas espéré : la réponse de /me est tenue jusqu'à ce que
+ * la page ait reçu son premier accusé `connected` (un témoin posé sur le
+ * constructeur de sockets). Un délai fixe ne garantissait rien — un socket qui
+ * s'ouvre plus tard que lui inversait l'ordre, et la régression n'était plus
+ * exercée.
  */
 async function delaySessionWake(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __tsConnected: boolean }).__tsConnected = false;
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct(target, args) {
+        const socket = new target(...(args as [string | URL, string | string[]]));
+        socket.addEventListener('message', (event: MessageEvent) => {
+          if (typeof event.data === 'string' && event.data.includes('"connected"')) {
+            (window as unknown as { __tsConnected: boolean }).__tsConnected = true;
+          }
+        });
+        return socket;
+      },
+    });
+  });
   await page.route('**/api/auth/me', async (route) => {
-    if (route.request().method() === 'GET') {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
-    await route.continue();
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    await page.waitForFunction(
+      () => (window as unknown as { __tsConnected: boolean }).__tsConnected,
+      null,
+      { timeout: 15_000 },
+    );
+    await route.fulfill({ response });
   });
 }
 
@@ -220,9 +242,13 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
 
     // Une rencontre en PRÉPARATION ne se montre jamais (l'embuscade reste une
     // embuscade) — même une fois que l'écran l'a vue passer dans la liste.
+    // L'attente s'arme AVANT la mise en place : un PATCH émet son événement
+    // avant de répondre, la relecture peut passer pendant que `stageFight`
+    // tourne encore — armée après, elle attendrait la sonde (30 s) pour rien.
+    const relist = nextListRead(page);
     const staged = await stageFight();
     encounterId = staged.id;
-    await nextListRead(page);
+    await relist;
     await expect(cover(page)).toBeVisible();
     await expect(page.getByText('Garde du trône')).toHaveCount(0);
 
@@ -320,6 +346,59 @@ gmTest('écran de table : le direct survit au réveil de session du boot', async
     await resumeEncounters(suspended);
   }
 });
+
+gmTest('écran de table : page jamais chargée, le secours reste accessible', async ({ page }) => {
+  await stubWakeLock(page);
+  // Le module de l'écran ne se télécharge jamais (réseau coupé à mi-page,
+  // version changée entre-temps). Sur un accès direct, la gravure de
+  // démarrage est retenue jusqu'à ce que la page la réclame — elle ne viendra
+  // pas : le secours de la route doit se montrer, découvert.
+  let blocked = true;
+  await page.route(/\/pages\/table\/TableCombatScreen\.tsx/, (route) =>
+    blocked ? route.abort('failed') : route.continue(),
+  );
+  try {
+    await page.goto(kioskUrl());
+    const retry = page.getByRole('button', { name: 'Réessayer' });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#ts-splash')).toHaveCount(0, { timeout: 15_000 });
+    // Le réseau revient : « Recharger la page » rend l'écran, couverture comprise.
+    // (Un module paresseux qui a échoué garde son échec — seul un rechargement
+    // le reprend.)
+    blocked = false;
+    await page.getByRole('button', { name: 'Recharger la page' }).click();
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await page.unroute(/\/pages\/table\/TableCombatScreen\.tsx/);
+  }
+});
+
+gmTest(
+  'écran de table : après un rechargement, la couverture reste peinte pendant son retrait',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    // Un rechargement dans la session : le splash du boot est masqué d'avance
+    // (html.ts-calm). La couverture ne vit plus que par sa classe — l'inversion
+    // la retire, la gravure doit rester affichée jusqu'au bout de son retrait.
+    await page.addInitScript(() => sessionStorage.setItem('ts-splash-played', '1'));
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = (await stageFight()).id;
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+      await expect(page.locator('#ts-splash.ts-splash--reverse')).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.locator('header.table-band')).toContainText('Garde du trône');
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
 
 playerTest('écran de table : réservé au MD, jamais de couverture', async ({ page }) => {
   await page.goto(kioskUrl());

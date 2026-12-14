@@ -40,7 +40,7 @@ import { claimSplash, presentCover, releaseSplash, reverseCover, setCoverNote } 
 import { useSync } from '../../sync';
 import { useSceneGlide } from './motion';
 import TableSpine from './TableSpine';
-import { AdversaryCard, HeroCard, useCombatantName } from './TableParts';
+import { AdversaryCard, HeroCard, useCombatantName, useSlotName } from './TableParts';
 import { buildTableBoard, tableCamps, tableDensity } from './tableModel';
 import { useTableFight } from './useTableFight';
 import { useWakeLock } from './useWakeLock';
@@ -102,6 +102,8 @@ export default function TableCombatScreen() {
   const partyId = Number(rawPartyId);
   const { status } = useSync();
   const nameOf = useCombatantName();
+  // Le résumé du bandeau, lui, dit l'effectif d'un groupe (« ×2 » à l'écrit).
+  const spoken = useSlotName();
   // Hors réseau vu par le navigateur, ou socket tombé : l'écran peut ne
   // plus être à jour — il le dit (bande de nuit, ou trait d'encre de la couverture).
   const offline = !useIsOnline() || status === 'disconnected';
@@ -120,15 +122,19 @@ export default function TableCombatScreen() {
   const fight = useTableFight(partyId, access.isSuccess && isGm);
   const { encounter, summary } = fight;
 
+  // La couverture ne se lève que sur un combat RANGÉ dessous : la liste
+  // décide de QUI est affiché, le détail (vue table) doit être en main.
+  // L'écran ne montre jamais un bandeau sur un plateau vide — en attendant,
+  // la couverture reste posée.
   const phase: Phase = access.isPending
     ? 'loading'
     : access.isError
       ? 'error'
       : !isGm
         ? 'forbidden'
-        : fight.shownId === null
-          ? 'cover'
-          : 'fight';
+        : encounter
+          ? 'fight'
+          : 'cover';
 
   // ---------- La couverture ----------
   // Prise en main au montage : le splash du boot reste, tel quel. Chaque
@@ -227,7 +233,6 @@ export default function TableCombatScreen() {
   const current = board?.currentSlot ?? null;
   const next = board?.nextSlot ?? null;
   const nowName = current ? nameOf({ name: current.label, nameHidden: current.nameHidden }) : '';
-  const nextName = next ? nameOf({ name: next.label, nameHidden: next.nameHidden }) : '';
   /** De quoi dimensionner le nom pour qu'il tienne sur UNE ligne : ses
    * caractères, le compte d'un groupe (« ×3 ») compris. */
   const nowChars = nowName.length + (current && current.count > 1 ? 3 : 0);
@@ -235,12 +240,12 @@ export default function TableCombatScreen() {
     current && encounter
       ? next
         ? t('table.resume.avec.suivant', {
-            name: nowName,
-            next: nextName,
+            name: spoken(current),
+            next: spoken(next),
             round: encounter.round,
           })
         : t('table.resume.seul', {
-            name: nowName,
+            name: spoken(current),
             round: encounter.round,
           })
       : '';

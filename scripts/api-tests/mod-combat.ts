@@ -783,6 +783,36 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   ok(maskEntry && maskEntry.count === 2, 'roster masks the group');
   ok(!JSON.stringify(maskSummary.roster).includes('Ombre'), 'roster leaks nothing');
 
+  // Écran de table (?view=table) : la liste lui arrive SANS roster — la
+  // projection MD y porte le vrai nom du monstre masqué. La liste ordinaire
+  // du MD le garde, et le drapeau ne change rien pour un joueur (roster déjà
+  // rédigé). Le compte de combattants voyage toujours.
+  r = await api(base, 'GET', `/api/parties/${P}/encounters?view=table`, { token: fx.gm.token });
+  eq(r.status, 200, 'table view: GM list');
+  const tableSummary = r.data.encounters.find((e: any) => e.id === encMask.id);
+  eq(tableSummary.roster.length, 0, 'table view: the list carries no roster');
+  eq(tableSummary.combatantCount, 4, 'table view: the combatant count still travels');
+  ok(
+    !JSON.stringify(r.data).includes('Ombre'),
+    'table view: real name absent from the list payload',
+  );
+  r = await api(base, 'GET', `/api/parties/${P}/encounters`, { token: fx.gm.token });
+  ok(
+    JSON.stringify(r.data.encounters.find((e: any) => e.id === encMask.id).roster).includes(
+      'Ombre',
+    ),
+    'GM list still reads the real name in the roster',
+  );
+  r = await api(base, 'GET', `/api/parties/${P}/encounters?view=table`, {
+    token: fx.player.token,
+  });
+  const playerTable = r.data.encounters.find((e: any) => e.id === encMask.id);
+  ok(playerTable && playerTable.roster.length > 0, 'table view flag: player roster still served');
+  ok(
+    !JSON.stringify(playerTable.roster).includes('Ombre'),
+    'table view flag: player roster redacted',
+  );
+
   // joining the masked group without the flag → whole group stays coherent
   r = await api(base, 'POST', `/api/encounters/${encMask.id}/combatants/monster`, {
     token: fx.gm.token,

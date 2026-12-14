@@ -42,7 +42,13 @@ export async function encounterRoutes(app: FastifyInstance) {
   // ===== List encounters for a party =====
   app.get(
     '/parties/:partyId/encounters',
-    async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
+    async (
+      req: FastifyRequest<{
+        Params: { partyId: string };
+        Querystring: { view?: string };
+      }>,
+      reply: FastifyReply,
+    ) => {
       const userId = requireUser(req, reply);
       if (userId === null) return;
       const partyId = Number(req.params.partyId);
@@ -94,16 +100,26 @@ export async function encounterRoutes(app: FastifyInstance) {
           .all();
       }
 
-      const rosters = buildRosters(
-        rows.map((r) => r.id),
-        gm,
-      );
+      // Écran de table (?view=table, MD seulement) : la liste arrive SANS son
+      // roster — la projection MD y porte le vrai nom d'un monstre masqué, et
+      // l'écran tourné vers les joueurs n'y lit que l'identité, le statut et
+      // le nom de la rencontre. Même règle que le détail (voir plus bas) : le
+      // vrai nom ne quitte jamais le serveur vers l'écran. Pour un joueur, le
+      // drapeau ne change rien (son roster est déjà rédigé).
+      const tableView = gm && req.query?.view === 'table';
+      const rosters = tableView
+        ? null
+        : buildRosters(
+            rows.map((r) => r.id),
+            gm,
+          );
       // ETag : le CombatWidget de CHAQUE joueur sonde cette liste toutes les
       // 30 s — hors combat, le corps est stable et la sonde repart en 304.
       // Le hash couvre le corps SERVI (GM vs joueur diffèrent : masquage de
-      // noms, PV redressés) — un 304 ne peut jamais fuiter entre lecteurs.
+      // noms, PV redressés ; la vue table n'a pas de roster) — un 304 ne peut
+      // jamais fuiter entre lecteurs.
       return sendCachedJson(req, reply, {
-        encounters: rows.map((r) => mapEncounterSummary(r, rosters.get(r.id) ?? [])),
+        encounters: rows.map((r) => mapEncounterSummary(r, rosters?.get(r.id) ?? [])),
       });
     },
   );

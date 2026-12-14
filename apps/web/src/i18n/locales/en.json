@@ -2335,5 +2335,6 @@
   "table.reserve.texte": "Only the dungeon master can open it.",
   "table.hors.ligne": "Offline — the fight on screen may be out of date",
   "table.creature.inconnue": "Unknown creature",
-  "table.impossible.de.charger": "The table screen could not load the party."
+  "table.impossible.de.charger": "The table screen could not load the party.",
+  "table.groupe.de": "group of {{n}}"
 }

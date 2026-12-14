@@ -32,7 +32,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cardColorDisplay } from '../../combatDisplay';
 import { glide, reducedMotion } from './motion';
-import { RowMark, useCombatantName } from './TableParts';
+import { RowMark, useCombatantName, useSlotName } from './TableParts';
 import type { TableSpineItem, TableSpineSlot } from './tableModel';
 
 /** La relève : le vol du créneau voyageur, tête → queue. */
@@ -126,6 +126,8 @@ function TableSpine({
 }) {
   const { t } = useTranslation();
   const nameOf = useCombatantName();
+  // Le créneau dit son effectif : le « ×2 » de l'étiquette est muet.
+  const spoken = useSlotName();
   const listRef = useRef<HTMLOListElement>(null);
   /** Chaque élément de la file, créneau ou filet de manche — tous glissent ensemble. */
   const rowEls = useRef(new Map<string, HTMLElement>());
@@ -210,15 +212,20 @@ function TableSpine({
     let pos = 0;
     for (const shift of sliding) {
       const { key, el, to } = shift;
-      // Départ : là où l'œil voit le créneau — en vol interrompu compris.
+      // Départ : là où l'œil voit le créneau — l'ANCIENNE mise en page (celle
+      // de l'animation en cours) portant sa translation restante. Lu sur le
+      // rect, on lirait la NOUVELLE mise en page, déjà posée par ce rendu : le
+      // créneau sautait d'un cran (286 px mesurés sur une relève interrompue)
+      // avant de glisser. Un fondu d'arrivée ne porte pas de transform : il
+      // se poursuit, et le créneau part de son ancienne place.
       const previous = animating.current.get(key);
       if (previous) {
-        shift.from =
-          el.getBoundingClientRect().top -
-          list.getBoundingClientRect().top -
-          list.clientTop +
-          list.scrollTop;
-        previous.cancel();
+        const transform = getComputedStyle(el).transform;
+        if (transform !== 'none') {
+          // `shift.from` vaut encore `laid`, l'ancienne place de mise en page.
+          shift.from += new DOMMatrixReadOnly(transform).m42;
+          previous.cancel();
+        }
       }
       const landed = flights.current.has(key) ? land(key) : null;
       if (key === voyager) {
@@ -291,7 +298,7 @@ function TableSpine({
 
   const verbal = (slot: TableSpineSlot): string => {
     const parts = [
-      nameOf({ name: slot.label, nameHidden: slot.nameHidden }),
+      spoken(slot),
       slot.initiative === null
         ? t('combat.initiative.non.lancee')
         : t('combat.initiative.n', { n: slot.initiative }),

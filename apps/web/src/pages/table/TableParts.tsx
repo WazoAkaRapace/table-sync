@@ -76,6 +76,28 @@ export function useCombatantName(): (c: { name: string; nameHidden: boolean }) =
 }
 
 /**
+ * Le nom d'un créneau de l'ordre du tour, comme il se DIT : le nom que la
+ * table lit, puis l'effectif d'un groupe. À l'écrit, il se lit « ×2 » dans un
+ * bloc muet ; à l'oreille, deux créatures masquées à la même initiative ne se
+ * distinguent d'une seule que par lui.
+ */
+export function useSlotName(): (slot: {
+  label: string;
+  nameHidden: boolean;
+  count: number;
+}) => string {
+  const { t } = useTranslation();
+  const nameOf = useCombatantName();
+  return useCallback(
+    (slot: { label: string; nameHidden: boolean; count: number }) => {
+      const name = nameOf({ name: slot.label, nameHidden: slot.nameHidden });
+      return slot.count > 1 ? `${name}, ${t('table.groupe.de', { n: slot.count })}` : name;
+    },
+    [nameOf, t],
+  );
+}
+
+/**
  * Le repère d'une ligne, un seul dialecte pour l'écran : un trait puis le mot
  * en capitales espacées — « En jeu » (sang) sur le combattant courant, dans
  * son camp ; « Ensuite » (encre) sur celui qui jouera après lui, dans la

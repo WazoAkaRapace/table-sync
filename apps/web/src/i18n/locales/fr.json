@@ -2334,5 +2334,6 @@
   "table.reserve.texte": "Seul le maître du donjon peut l'ouvrir.",
   "table.hors.ligne": "Hors ligne — le combat affiché peut ne plus être à jour",
   "table.creature.inconnue": "Créature inconnue",
-  "table.impossible.de.charger": "L'écran de table n'a pas pu charger le groupe."
+  "table.impossible.de.charger": "L'écran de table n'a pas pu charger le groupe.",
+  "table.groupe.de": "groupe de {{n}}"
 }
