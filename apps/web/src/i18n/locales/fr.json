@@ -2320,7 +2320,7 @@
   "inv.armure.apercu.chiffre": "CA calculée : {{ac}}",
   "rangee.ca.calcullee": "CA calculée sur ce personnage",
   "table.ecran.de.table": "Écran de table",
-  "table.ecran.de.table.title": "Le combat tel que la table le lit — s'ouvre dans un nouvel onglet, à poser face aux joueurs",
+  "table.ecran.de.table.title": "Le combat tel que la table le lit — à poser face aux joueurs",
   "table.les.heros": "Les héros",
   "table.les.adversaires": "Les adversaires",
   "table.ordre.du.tour": "Ordre du tour",

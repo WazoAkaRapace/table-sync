@@ -1,7 +1,7 @@
 /**
- * La porte de l'écran de table, sur la page Combat du MD. S'ouuvre dans un
- * NOUVEL onglet : le traqueur du portable reste en main, l'écran de table se
- * pose sur la tablette — une seule adresse à garder ouverte toute la soirée.
+ * La porte de l'écran de table, sur la page Combat du MD. Navigation DANS
+ * l'app (même onglet) : la couverture se repose sur la gravure du boot,
+ * reclonée à la volée — et un retour de navigateur rend le traqueur.
  */
 
 import { useTranslation } from 'react-i18next';
@@ -12,8 +12,6 @@ export default function TableScreenLink({ partyId }: { partyId: number }) {
   return (
     <Link
       to={`/party/${partyId}/combat/table`}
-      target="_blank"
-      rel="noopener noreferrer"
       className="btn-ghost min-h-11 text-ink-500"
       title={t('table.ecran.de.table.title')}
     >

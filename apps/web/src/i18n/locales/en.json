@@ -2321,7 +2321,7 @@
   "inv.armure.apercu.chiffre": "Computed AC: {{ac}}",
   "rangee.ca.calcullee": "AC computed for this character",
   "table.ecran.de.table": "Table screen",
-  "table.ecran.de.table.title": "The fight as the table reads it — opens in a new tab, to set facing the players",
+  "table.ecran.de.table.title": "The fight as the table reads it — to set facing the players",
   "table.les.heros": "The heroes",
   "table.les.adversaires": "The adversaries",
   "table.ordre.du.tour": "Turn order",

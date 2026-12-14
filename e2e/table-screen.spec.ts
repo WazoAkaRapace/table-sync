@@ -329,6 +329,30 @@ playerTest('écran de table : réservé au MD, jamais de couverture', async ({ p
   await expect(page.locator('#ts-splash')).toHaveCount(0);
 });
 
+gmTest('écran de table : la porte du registre reste dans l app', async ({ page }) => {
+  await stubWakeLock(page);
+  let suspended: number[] = [];
+  try {
+    suspended = await suspendActiveEncounters();
+    await page.goto(`${WEB_BASE}/party/${seed().partyId}/combat`);
+    // Le splash du boot est parti : la couverture de l'écran de table devra
+    // se reposer sur le CLONE qu'il en a gardé (le chemin d'une navigation dans l'app).
+    await expect(page.locator('#ts-splash')).toHaveCount(0, { timeout: 15_000 });
+    await page.getByRole('link', { name: 'Écran de table' }).click();
+    // MÊME onglet : l'URL change, aucune page de plus.
+    await expect(page).toHaveURL(/\/combat\/table$/);
+    expect(page.context().pages().length).toBe(1);
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+    // Le retour de navigateur rend le traqueur, couverture retirée.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/combat$/);
+    await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'Écran de table' })).toBeVisible();
+  } finally {
+    await resumeEncounters(suspended);
+  }
+});
+
 /** Ouvre une rencontre dédiée déjà ACTIVE : la couverture s'est levée sur elle. */
 async function openFightOnKiosk(page: Page, name: string): Promise<void> {
   await expect(cover(page)).toHaveCount(0, { timeout: 20_000 });
