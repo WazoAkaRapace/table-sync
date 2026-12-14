@@ -26,6 +26,7 @@ import {
 import { bus } from '../../sync/bus.ts';
 import { trackerAcOf } from '../character-spell-effects.ts';
 import { isPartyGM } from '../lib/membership.ts';
+import { settleTurn } from '../lib/turn.ts';
 import { apiMsg } from '../messages.ts';
 import {
   getCombatant,
@@ -165,6 +166,10 @@ export async function combatantRoutes(app: FastifyInstance) {
           .run();
       }
 
+      // Un renfort qui rejoint sa bande hérite de son initiative et se glisse
+      // dans les rangs : le tour en cours reste à son combattant.
+      settleTurn(drizzle, enc.id);
+
       const rows = drizzle
         .select(cols(combatantsTable))
         .from(combatantsTable)
@@ -275,6 +280,7 @@ export async function combatantRoutes(app: FastifyInstance) {
           createdIds.push(id);
         }
       })();
+      settleTurn(drizzle, enc.id);
 
       const rows = drizzle
         .select(cols(combatantsTable))
@@ -376,6 +382,8 @@ export async function combatantRoutes(app: FastifyInstance) {
           .where(eq(combatantsTable.id, combatant.id))
           .run();
       }
+      // Une initiative corrigée déplace des rangs : le tour suit son combattant.
+      settleTurn(drizzle, enc.id);
 
       bus.emitChange({
         type: 'combat:change',
@@ -410,6 +418,9 @@ export async function combatantRoutes(app: FastifyInstance) {
       } else {
         drizzle.delete(combatantsTable).where(eq(combatantsTable.id, combatant.id)).run();
       }
+      // Un retrait décale tout le monde d'un cran : le tour suit son combattant
+      // — ou passe au suivant quand c'était le sien.
+      settleTurn(drizzle, enc.id);
       bus.emitChange({
         type: 'combat:change',
         partyId: enc.party_id,

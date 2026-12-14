@@ -103,9 +103,10 @@ async function expectSpine(order: Locator, expected: string[]): Promise<void> {
  * Monte une rencontre dédiée : un groupe masqué, un kobold marqué, deux
  * héroïnes. Le second bloc prend un AUTRE slug : une nouvelle fournée du même
  * monstre rejoint le groupe existant (et hérite de son masque et de son
- * initiative) — les deux blocs ne feraient qu'un.
+ * initiative) — les deux blocs ne feraient qu'un. `maskedIds` : les deux
+ * spectres, dans l'ordre d'insertion.
  */
-async function stageFight(): Promise<{ id: number; miraHp: string; maskedId: number }> {
+async function stageFight(): Promise<{ id: number; miraHp: string; maskedIds: number[] }> {
   const s = seed();
   const { encounter } = await gm<{ encounter: { id: number } }>(
     'POST',
@@ -162,7 +163,12 @@ async function stageFight(): Promise<{ id: number; miraHp: string; maskedId: num
     conditions: [{ name: 'Étourdi', duration: 2 }],
   });
   await gm('PATCH', `/api/combatants/${plain.id}`, { cardColor: '#dcfce7' });
-  return { id, miraHp: `${mira.hitPoints}/${mira.maxHitPoints}`, maskedId: masked.id };
+  const maskedIds = full.combatants.filter((c) => c.name === 'Spectre encapuchonné');
+  return {
+    id,
+    miraHp: `${mira.hitPoints}/${mira.maxHitPoints}`,
+    maskedIds: maskedIds.map((c) => c.id),
+  };
 }
 
 /**
@@ -283,11 +289,9 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
     await expect(next).toContainText(s.clerc.name);
 
     // Le groupe masqué tombe à moitié PENDANT son tour : il reste UN créneau,
-    // toujours courant — ni second créneau ni filet. (On le tue ici, tant que
-    // le groupe ouvre la liste : le pointeur de tour du serveur est une POSITION
-    // dans la liste triée — vaincus en fin —, tuer un combattant placé AVANT le
-    // courant décalerait le tour sur son successeur.)
-    await gm('PATCH', `/api/combatants/${staged.maskedId}`, { hitPoints: 0 });
+    // toujours courant — ni second créneau ni filet. Le spectre qui tenait le
+    // tour est tombé : son suivant de bande a pris le créneau.
+    await gm('PATCH', `/api/combatants/${staged.maskedIds[0]}`, { hitPoints: 0 });
     await expect(foes).toContainText('1 · vaincu');
     await expect(foes.locator('.table-name', { hasText: 'Créature inconnue' })).not.toContainText(
       '×2',
@@ -316,6 +320,25 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
       'served:Créature inconnue',
     ]);
     await expect(order.locator('.table-spine-row--served')).not.toContainText('×2');
+
+    // ---------- Un monstre placé AVANT le courant tombe : le tour ne bouge pas ----------
+    // Soirée du 2026-12-14 (9 gobelins, 6 PJ) : le rang du tour est une POSITION
+    // dans une liste qui se re-trie à chaque mort — lu seul, il glissait d'un
+    // cran, et la bande s'emparait du tour du joueur. La rencontre retient
+    // désormais le combattant du tour (routes/lib/turn.ts) : le second
+    // spectre tombe pendant le tour de Mira, Mira le garde — colonne et nom
+    // en grand ne changent pas d'un poil.
+    await gm('PATCH', `/api/combatants/${staged.maskedIds[1]}`, { hitPoints: 0 });
+    await expect(foes).toContainText('2 · vaincu');
+    await expectSpine(order, [
+      `now:${s.clerc.name}`,
+      'next:Kobold',
+      `:${s.occultiste.name}`,
+      'round:Tour 2',
+      'served:Créature inconnue',
+    ]);
+    await expect(order.locator("[aria-current='true']")).toContainText(s.clerc.name);
+    await expect(page.locator('.table-turn')).toContainText(s.clerc.name);
 
     // ---------- Le combat se termine : la couverture se repose ----------
     await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });

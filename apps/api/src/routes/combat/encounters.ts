@@ -24,6 +24,7 @@ import {
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import { getUserId, isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
+import { settleTurn, sortCombatants } from '../lib/turn.ts';
 import { sendCachedJson } from '../httpCache.ts';
 import { apiMsg } from '../messages.ts';
 import {
@@ -35,7 +36,6 @@ import {
   mapEncounter,
   mapEncounterSummary,
   redactMonster,
-  sortCombatants,
 } from './shared.ts';
 
 export async function encounterRoutes(app: FastifyInstance) {
@@ -204,6 +204,11 @@ export async function encounterRoutes(app: FastifyInstance) {
         .where(eq(combatantsTable.encounterId, enc.id))
         .all();
       let combatants = sortCombatants(rows.map(mapCombatant));
+      // L'ordre a pu bouger depuis la dernière avance (un monstre tombé, un
+      // renfort, un combattant relevé par sa fiche) : le tour se ressource sur
+      // SON combattant avant d'être servi — et la réparation, s'il y en a une,
+      // est annoncée aux écrans qui n'ont pas encore relu.
+      const turn = settleTurn(drizzle, enc.id, combatants, userId ?? undefined);
 
       // Privacy: non-GM players can only see HP/AC for their own combatants.
       // For everyone else (monsters + other players), redact those fields —
@@ -245,7 +250,11 @@ export async function encounterRoutes(app: FastifyInstance) {
         });
       }
 
-      const detail: EncounterDetail = { ...mapEncounter(enc), combatants };
+      const detail: EncounterDetail = {
+        ...mapEncounter(enc),
+        turnIndex: turn.turnIndex,
+        combatants,
+      };
       // ETag : la fiche polle le détail de SA rencontre active ; hors tour et
       // hors coup, le corps est stable → 304. Même garantie anti-fuite
       // inter-lecteurs que la liste (le hash couvre le corps servi).
@@ -284,12 +293,16 @@ export async function encounterRoutes(app: FastifyInstance) {
         if (!Number.isInteger(body.turnIndex) || body.turnIndex < 0)
           return reply.code(400).send({ error: apiMsg(req, 'turnIndex doit être un entier ≥ 0') });
         values.turnIndex = body.turnIndex;
+        // Le MD place le tour À LA MAIN : le rang décidé fait foi, l'épingle
+        // d'avant ne doit pas le ramener à son combattant.
+        values.turnCombatantId = null;
       }
 
       if (Object.keys(values).length === 0) {
         return reply.code(400).send({ error: apiMsg(req, 'no fields to update') });
       }
       drizzle.update(encountersTable).set(values).where(eq(encountersTable.id, enc.id)).run();
+      settleTurn(drizzle, enc.id);
 
       const row = getEncounter(drizzle, enc.id);
       bus.emitChange({
