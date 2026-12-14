@@ -178,6 +178,16 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   });
   eq(r.status, 200, 'entry moved to mount');
   eq(r.data.entry.storageLocationId, mount.id, 'storage updated');
+  // #359 : déménagement complet → la ligne source disparaît (souvent
+  // remplacée par une ligne d'id différent à l'arrivée) ; le client acteur
+  // a besoin de removedSourceId pour la retirer de son cache (son écho WS
+  // est supprimé). Vérité DB : plus UNE seule ligne pour cet objet.
+  eq(r.data.removedSourceId, entry.id, 'moved source id reported (removedSourceId)');
+  eq(
+    srv.query('SELECT COUNT(*) AS c FROM inventory WHERE id = ?', entry.id).c,
+    0,
+    'source row deleted on full move',
+  );
 
   // delete mount → items fall back to carried (merge branch: same item already? no — entry is the only one, move branch)
   r = await api(base, 'DELETE', `/api/locations/${carried.id}`, { token: fx.gm.token });

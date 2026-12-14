@@ -1,5 +1,14 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-14",
+    "title": "déplacement vers un contenant",
+    "items": [
+      "Déplacer un objet vers un contenant ne l'affiche plus en double : l'objet quitte bien son emplacement d'origine, sans rechargement."
+    ]
+  },
+  {
     "version": "2026.12.14-2",
     "sha": "98e9aaad",
     "date": "2026-12-14",

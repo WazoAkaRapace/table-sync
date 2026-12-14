@@ -51,6 +51,10 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.status, 200, 'move onto duplicate → 200 (was 500 UNIQUE constraint)');
   eq(r.data.entry.storageLocationId, box.id, 'entry landed in the box');
   eq(r.data.entry.quantity, 7, 'quantities merged at destination (4 + 3)');
+  // #359 : le client acteur n'écoute pas son propre écho WS — la réponse
+  // doit nommer la ligne source supprimée pour qu'il la retire du cache
+  // (sinon l'objet s'affiche en double jusqu'au rechargement).
+  eq(r.data.removedSourceId, src.id, 'removedSourceId names the deleted source row');
   eq(
     srv.query('SELECT COUNT(*) AS c FROM inventory WHERE id = ?', src.id).c,
     0,
@@ -69,6 +73,12 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   });
   eq(r.status, 200, 'partial move accepted');
   eq(r.data.entry.quantity, 9, 'destination merged (7 + 2)');
+  // #359 : move partiel → la source SURVIT ; la réponse transporte
+  // sourceEntry (à jour, même id) et surtout PAS removedSourceId.
+  eq(r.data.removedSourceId, undefined, 'no removedSourceId on a partial move');
+  ok(r.data.sourceEntry, 'sourceEntry carries the up-to-date source row');
+  eq(r.data.sourceEntry.id, partialSrc.id, 'source keeps its id');
+  eq(r.data.sourceEntry.quantity, 3, 'source carries the remainder (5 - 2)');
   eq(
     srv.query('SELECT quantity AS q FROM inventory WHERE id = ?', partialSrc.id).q,
     3,

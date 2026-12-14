@@ -64,6 +64,7 @@ export async function entriesRoutes(app: FastifyInstance) {
           return reply.code(400).send({ error: apiMsg(req, 'invalid storage location') });
         }
         const moveQty = Math.max(1, Math.min(body.moveQuantity ?? inv.quantity, inv.quantity));
+        const remaining = inv.quantity - moveQty;
         getDb().transaction(() => {
           // Destination : somme (upsert, même dialecte que POST /inventory).
           drizzle
@@ -86,7 +87,6 @@ export async function entriesRoutes(app: FastifyInstance) {
             })
             .run();
           // Source : garde le reste, ou disparaît si tout est parti.
-          const remaining = inv.quantity - moveQty;
           if (remaining > 0) {
             drizzle
               .update(inventory)
@@ -119,7 +119,29 @@ export async function entriesRoutes(app: FastifyInstance) {
             ),
           )
           .get();
-        return reply.send({ entry: mapInventoryEntry(movedRow, langFromReq(req)) });
+        // #359 : le client acteur applique la réponse au cache SANS
+        // re-télécharger la fiche (son écho WS est supprimé). La ligne
+        // SOURCE a soit disparu (déménagement complet — souvent remplacée
+        // par une ligne d'id différent à l'arrivée), soit perdu des unités
+        // (moveQuantity partiel) : on la transporte dans la réponse pour
+        // qu'il retire/rafraîchisse l'entrée d'origine au lieu de la
+        // garder affichée dans le contenant de départ (objet en double).
+        if (remaining > 0) {
+          const sourceRow = drizzle
+            .select(INVENTORY_WITH_ITEM)
+            .from(inventory)
+            .innerJoin(items, eq(items.id, inventory.itemId))
+            .where(eq(inventory.id, inv.id))
+            .get();
+          return reply.send({
+            entry: mapInventoryEntry(movedRow, langFromReq(req)),
+            sourceEntry: mapInventoryEntry(sourceRow, langFromReq(req)),
+          });
+        }
+        return reply.send({
+          entry: mapInventoryEntry(movedRow, langFromReq(req)),
+          removedSourceId: inv.id,
+        });
       }
 
       const values: Record<string, unknown> = {};
