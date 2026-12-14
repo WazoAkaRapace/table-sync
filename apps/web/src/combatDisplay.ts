@@ -2,11 +2,63 @@ import type { Combatant } from '@table-sync/shared';
 
 /**
  * Helpers d'affichage du combat, partagés entre l'échelle d'initiative de la
- * page Combat (outil du MD) et le rail d'initiative de la fiche joueur
- * (InitiativeStrip) : un seul dialecte pour les dents — visibilité des PV,
- * état apparent des monstres masqués, pastilles de couleur, compte de
- * conditions, numérotation des groupes.
+ * page Combat (outil du MD), le rail d'initiative de la fiche joueur
+ * (InitiativeStrip) et l'écran de table (TableCombatScreen) : un seul dialecte
+ * — visibilité des PV, état apparent des monstres masqués, pastilles de
+ * couleur, compte de conditions, numérotation des groupes et ordre circulaire
+ * du tour.
  */
+
+export type CircularOrderItem = { kind: 'dent'; c: Combatant; idx: number } | { kind: 'round' };
+
+/**
+ * Un combattant appartient-il au tour courant ? Les groupes de monstres
+ * jouent ensemble : toute la bande est courante en même temps.
+ */
+export function isCurrentTurnMember(
+  combatants: Combatant[],
+  turnIndex: number,
+  active: boolean,
+  c: Combatant,
+): boolean {
+  if (!active) return false;
+  const cur = combatants[turnIndex];
+  if (!cur) return false;
+  return cur.groupId !== null ? c.groupId === cur.groupId : c.id === cur.id;
+}
+
+/**
+ * Ordre circulaire : le combattant courant (son GROUPE entier) ouvre la
+ * marche, les suivants dans l'ordre du tour, le filet de manche (`kind: 'round'`)
+ * au point où l'ordre s'enroule — suivi des combattants déjà servis ce tour-ci
+ * (ils joueront au tour suivant). Préparation/terminée : ordre d'initiative
+ * tel quel.
+ */
+export function circularTurnOrder(
+  combatants: Combatant[],
+  turnIndex: number,
+  active: boolean,
+): CircularOrderItem[] {
+  const plain = (): CircularOrderItem[] => combatants.map((c, idx) => ({ kind: 'dent', c, idx }));
+  if (!active || combatants.length === 0) return plain();
+  const cur = combatants[turnIndex];
+  if (!cur) return plain();
+  const start = combatants.findIndex((c) =>
+    cur.groupId !== null ? c.groupId === cur.groupId : c.id === cur.id,
+  );
+  if (start < 0) return plain();
+  const items: CircularOrderItem[] = [];
+  for (let i = 0; i < combatants.length; i++) {
+    const idx = (start + i) % combatants.length;
+    items.push({ kind: 'dent', c: combatants[idx], idx });
+    // Fin de l'ordre d'origine : le tour s'enroule — un filet si la suite
+    // existe (des joués plus tôt ce tour-ci attendent le suivant).
+    if (idx === combatants.length - 1 && i < combatants.length - 1) {
+      items.push({ kind: 'round' });
+    }
+  }
+  return items;
+}
 
 /** SQLite HP visibility: non-GM viewers get null HP/AC for combatants they don't own. */
 export function hpVisible(c: Combatant): boolean {

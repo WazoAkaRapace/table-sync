@@ -54,7 +54,12 @@ for (const file of walk(ROOT)) {
     // Accès au CHAMP combatant.initiative : une clé de donnée SRD/API (le
     // lecteur du rail et l'échelle du MD la lisent partout), pas du texte
     // affiché — le libellé UI « Initiative » nu, lui, continue de compter.
+    // Même clé en POSITION de clé d'objet ou de membre de type
+    // (`initiative: c.initiative`, `initiative: number | null`) : le modèle
+    // de l'écran de table (pages/table/tableModel.ts) projette le champ sous
+    // cette forme — identifiant de donnée, jamais du texte affiché.
     .replace(/\.initiative\b/g, '.')
+    .replace(/\binitiative\s*:/g, ':')
     // Sorts personnalisés (PR3) : `concentration` est la CLÉ du contrat API
     // Spell (payload POST/PATCH, colonne spells, champ embarqué des listes) —
     // identifiant de donnée comme .initiative, et mot identique en anglais.

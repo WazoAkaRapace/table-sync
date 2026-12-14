@@ -43,10 +43,12 @@ import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   cardColorDisplay,
+  circularTurnOrder,
   conditionsTitle,
   feelingDot,
   feelingPhraseKey,
   hpVisible,
+  isCurrentTurnMember,
   numberedCombatantLabels,
 } from '../combatDisplay';
 import { Glyph } from './Glyph';
@@ -80,36 +82,6 @@ const SHADOW_FLIGHT = '0 12px 22px -6px rgb(29 26 22 / 0.28)';
 /** Rentry — la carte se pose en queue, plain-pied du rang. */
 const SHADOW_LANDED = '0 0px 0px 0 rgb(29 26 22 / 0)';
 
-type RailItem = { kind: 'dent'; c: Combatant; idx: number } | { kind: 'round' };
-
-/**
- * Ordre circulaire : la dent courante (son GROUPE entier) ouvre la marche,
- * les suivants dans l'ordre du tour, le filet de manche au point où l'ordre
- * s'enroule — suivi des combattants déjà servis ce tour-ci (ils joueront au
- * tour suivant). Préparation/terminée : ordre d'initiative tel quel.
- */
-function railItems(combatants: Combatant[], turnIndex: number, active: boolean): RailItem[] {
-  const plain = (): RailItem[] => combatants.map((c, idx) => ({ kind: 'dent', c, idx }));
-  if (!active || combatants.length === 0) return plain();
-  const cur = combatants[turnIndex];
-  if (!cur) return plain();
-  const inTurn = (c: Combatant) =>
-    cur.groupId !== null ? c.groupId === cur.groupId : c.id === cur.id;
-  const start = combatants.findIndex(inTurn);
-  if (start < 0) return plain();
-  const items: RailItem[] = [];
-  for (let i = 0; i < combatants.length; i++) {
-    const idx = (start + i) % combatants.length;
-    items.push({ kind: 'dent', c: combatants[idx], idx });
-    // Fin de l'ordre d'origine : le tour s'enroule — un filet si la suite
-    // existe (des joués plus tôt ce tour-ci attendent le suivant).
-    if (idx === combatants.length - 1 && i < combatants.length - 1) {
-      items.push({ kind: 'round' });
-    }
-  }
-  return items;
-}
-
 /** Un item mesurable du rail : le <li> (la place, en rect relatif à l'ol)
  *  et la carte qui vole (la dent interne ; le filet EST sa propre carte). */
 type FlipEntry = { li: HTMLElement; card: HTMLElement };
@@ -129,14 +101,13 @@ export default function InitiativeStrip({
   const { t } = useTranslation();
   const combatants = encounter.combatants;
   const labels = useMemo(() => numberedCombatantLabels(combatants), [combatants]);
-  const current = encounter.status === 'active' ? combatants[encounter.turnIndex] : undefined;
-  // Les groupes de monstres jouent ensemble : toute la bande est courante.
+  const isActive = encounter.status === 'active';
   const isCurrentDent = (c: Combatant) =>
-    !!current && (current.groupId !== null ? c.groupId === current.groupId : c.id === current.id);
+    isCurrentTurnMember(combatants, encounter.turnIndex, isActive, c);
 
   const items = useMemo(
-    () => railItems(combatants, encounter.turnIndex, encounter.status === 'active'),
-    [combatants, encounter.turnIndex, encounter.status],
+    () => circularTurnOrder(combatants, encounter.turnIndex, isActive),
+    [combatants, encounter.turnIndex, isActive],
   );
 
   const statusLine =

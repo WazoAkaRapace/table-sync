@@ -39,7 +39,11 @@
          Seules des propriétés compositor (transform/opacity) bougent —
          vieille tablette oblige. main.tsx retire le nœud (fondu ts-splash--
          --out) après le premier rendu React ; la garde navigateur et le
-         noscript le retirent sur leurs chemins propres. */
+         noscript le retirent sur leurs chemins propres.
+         L'écran de table (/party/:id/combat/table) garde ce splash comme
+         couverture de repos et le joue à l'envers quand un combat démarre :
+         la prise en main vit dans src/cover.ts, les règles de la couverture
+         dans src/index.css — la gravure, elle, reste ici, une seule fois. */
       @property --ts-ink-x {
         syntax: '<percentage>';
         inherits: false;
@@ -454,8 +458,9 @@
                 <circle class="ts-ring2" cx="256" cy="268" r="176" fill="none" stroke="#f3c56a" stroke-width="2" opacity=".28"/>
                 <!-- Comète de braise : LE signal de chargement -->
                 <circle class="ts-comet" pathLength="1" cx="256" cy="268" r="198" fill="none" stroke="#ff9a4a" stroke-width="10" stroke-linecap="round" stroke-dasharray="0.12 0.88"/>
-                <!-- Runes -->
-                <g fill="#f3c56a" opacity=".55" font-family="Georgia, serif" font-size="22">
+                <!-- Runes (la classe ts-runes porte leur fondu quand l'écran de
+                     table lève sa couverture — index.css, cover.ts) -->
+                <g class="ts-runes" fill="#f3c56a" opacity=".55" font-family="Georgia, serif" font-size="22">
                   <text class="ts-rune1" x="118" y="118">ᚠ</text>
                   <text class="ts-rune2" x="372" y="126">ᚱ</text>
                   <text class="ts-rune3" x="92" y="392">ᚦ</text>

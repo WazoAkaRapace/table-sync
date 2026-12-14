@@ -1,5 +1,6 @@
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
+import { releaseSplash } from '../cover';
 import i18next from '../i18n';
 import { Glyph } from './Glyph';
 
@@ -25,6 +26,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[ErrorBoundary] Erreur de rendu interceptée :', error, info.componentStack);
+    // La carte de secours ne reste jamais sous la couverture de l'écran de table.
+    releaseSplash();
   }
 
   handleRetry = () => {

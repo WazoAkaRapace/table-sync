@@ -1,0 +1,619 @@
+/**
+ * Écran de table (/party/:id/combat/table) — la boucle « repos → combat →
+ * repos », SANS toucher à l'écran.
+ *
+ * La tablette du MD (viewport paysage 1180×820) repose sur le splash de
+ * l'app. Un combat démarre côté API (le MD pilote depuis son portable) → la
+ * couverture se lève et le combat apparaît, rédigé pour la table : les
+ * monstres au nom masqué lisent « Créature inconnue », le vrai nom ne figure
+ * nulle part dans la page ; les personnages gardent leurs PV. Le tour
+ * avance → l'ordre se réordonne tout seul. Le combat se termine → la
+ * couverture se repose.
+ *
+ * La rencontre de chaque spec est créée puis supprimée : rien de l'état
+ * seedé (Embuscade gobeline en attente) n'est touché.
+ */
+import { expect, type Locator, type Page } from 'playwright/test';
+import { gm } from './combat-state';
+import { WEB_BASE } from './env';
+import { gmTest, playerTest, seed } from './fixtures';
+
+gmTest.use({ viewport: { width: 1180, height: 820 } });
+
+const kioskUrl = () => `${WEB_BASE}/party/${seed().partyId}/combat/table`;
+const cover = (page: Page) => page.locator('#ts-splash.ts-splash--cover');
+
+/** La liste des rencontres du groupe, telle que l'écran la relit. */
+const isEncounterList = (url: string, method: string): boolean =>
+  method === 'GET' && /\/api\/parties\/\d+\/encounters(\?|$)/.test(url);
+
+/**
+ * La vraie API de veille dépend du matériel et du mode du navigateur : on la
+ * remplace par un témoin qui compte les demandes — l'écran le demande en
+ * silence, sans jamais afficher de note s'il est refusé.
+ */
+async function stubWakeLock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    (window as unknown as { __wakeCalls: string[] }).__wakeCalls = calls;
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: (type: string) => {
+          calls.push(type);
+          return Promise.resolve({
+            released: false,
+            release: () => Promise.resolve(),
+            addEventListener() {},
+            removeEventListener() {},
+          });
+        },
+      },
+    });
+  });
+}
+
+/** Ouvre l'écran au repos : session éveillée, liste lue une fois, couverture posée. */
+async function openKiosk(page: Page): Promise<void> {
+  const listRead = page.waitForResponse((r) => isEncounterList(r.url(), r.request().method()), {
+    timeout: 15_000,
+  });
+  await page.goto(kioskUrl());
+  await listRead;
+  await expect(cover(page)).toBeVisible();
+}
+
+/** Attend que l'écran ait RELU la liste (un événement qu'il vient de recevoir). */
+function nextListRead(page: Page): Promise<void> {
+  return page
+    .waitForResponse((r) => isEncounterList(r.url(), r.request().method()), {
+      timeout: 10_000,
+    })
+    .then(() => undefined);
+}
+
+const SPINE_CLASS = {
+  '': null,
+  now: 'table-spine-row--now',
+  next: 'table-spine-row--next',
+  served: 'table-spine-row--served',
+  round: 'table-spine-round',
+} as const;
+
+/**
+ * La colonne du tour, DANS L'ORDRE DU DOM : un item par créneau ou filet,
+ * « état:texte » — « now:Mira », « next:Kobold », « :Vesper » (à jouer, ni
+ * courant ni suivant), « round:Tour 2 », « served:Créature inconnue ». C'est
+ * la vérité de l'écran : qui joue, qui vient ensuite, qui a servi.
+ */
+async function expectSpine(order: Locator, expected: string[]): Promise<void> {
+  const rows = order.locator('.table-spine-row, .table-spine-round');
+  await expect(rows).toHaveCount(expected.length);
+  for (const [i, item] of expected.entries()) {
+    const [state, text] = item.split(':');
+    const row = rows.nth(i);
+    const cls = SPINE_CLASS[state as keyof typeof SPINE_CLASS];
+    if (cls) await expect(row).toHaveClass(new RegExp(cls));
+    if (state === 'served') await expect(row).not.toHaveClass(/table-spine-row--(?:now|next)/);
+    await expect(row).toContainText(text);
+  }
+}
+
+/**
+ * Monte une rencontre dédiée : un groupe masqué, un kobold marqué, deux
+ * héroïnes. Le second bloc prend un AUTRE slug : une nouvelle fournée du même
+ * monstre rejoint le groupe existant (et hérite de son masque et de son
+ * initiative) — les deux blocs ne feraient qu'un.
+ */
+async function stageFight(): Promise<{ id: number; miraHp: string; maskedId: number }> {
+  const s = seed();
+  const { encounter } = await gm<{ encounter: { id: number } }>(
+    'POST',
+    `/api/parties/${s.partyId}/encounters`,
+    { name: 'Garde du trône' },
+  );
+  const id = encounter.id;
+  await gm('POST', `/api/encounters/${id}/combatants/monster`, {
+    monsterSlug: 'gobelin',
+    count: 2,
+    name: 'Spectre encapuchonné',
+    nameHidden: true,
+  });
+  await gm('POST', `/api/encounters/${id}/combatants/monster`, {
+    monsterSlug: 'kobold',
+    count: 1,
+  });
+  await gm('POST', `/api/encounters/${id}/combatants/player`, {
+    characterIds: [s.clerc.id, s.occultiste.id],
+  });
+  type Row = {
+    id: number;
+    name: string;
+    characterId: number | null;
+    monsterSlug: string | null;
+    hitPoints: number | null;
+    maxHitPoints: number | null;
+  };
+  const { encounter: full } = await gm<{ encounter: { combatants: Row[] } }>(
+    'GET',
+    `/api/encounters/${id}`,
+  );
+  const byName = (name: string) => full.combatants.find((c) => c.name === name);
+  const byChar = (charId: number) => full.combatants.find((c) => c.characterId === charId);
+  const masked = byName('Spectre encapuchonné');
+  const plain = full.combatants.find((c) => c.monsterSlug === 'kobold');
+  const mira = byChar(s.clerc.id);
+  const vesper = byChar(s.occultiste.id);
+  if (!masked || !plain || !mira || !vesper)
+    throw new Error('Écran de table : combattants absents');
+  await gm('PATCH', `/api/encounters/${id}/combatants/${masked.id}/initiative`, {
+    initiative: 16,
+  });
+  await gm('PATCH', `/api/encounters/${id}/combatants/${mira.id}/initiative`, {
+    initiative: 14,
+  });
+  await gm('PATCH', `/api/encounters/${id}/combatants/${plain.id}/initiative`, {
+    initiative: 12,
+  });
+  await gm('PATCH', `/api/encounters/${id}/combatants/${vesper.id}/initiative`, {
+    initiative: 10,
+  });
+  await gm('PATCH', `/api/combatants/${masked.id}`, {
+    conditions: [{ name: 'Étourdi', duration: 2 }],
+  });
+  await gm('PATCH', `/api/combatants/${plain.id}`, { cardColor: '#dcfce7' });
+  return { id, miraHp: `${mira.hitPoints}/${mira.maxHitPoints}`, maskedId: masked.id };
+}
+
+/**
+ * Force l'ordre qui tuait le direct en silence. Au boot par cookie, l'objet
+ * `user` est remplacé (cache → /me) ; si ça tombe moins de 300 ms après
+ * l'accusé `connected` du premier socket, ce remplacement rejoue l'effet de
+ * connexion, dont le cleanup vidait le minuteur du debounce SANS le remettre
+ * à zéro — plus aucun événement n'était distribué jusqu'au rechargement.
+ *
+ * L'ordre est FORCÉ, pas espéré : la réponse de /me est tenue jusqu'à ce que
+ * la page ait reçu son premier accusé `connected` (un témoin posé sur le
+ * constructeur de sockets). Un délai fixe ne garantissait rien — un socket qui
+ * s'ouvre plus tard que lui inversait l'ordre, et la régression n'était plus
+ * exercée.
+ */
+async function delaySessionWake(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __tsConnected: boolean }).__tsConnected = false;
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct(target, args) {
+        const socket = new target(...(args as [string | URL, string | string[]]));
+        socket.addEventListener('message', (event: MessageEvent) => {
+          if (typeof event.data === 'string' && event.data.includes('"connected"')) {
+            (window as unknown as { __tsConnected: boolean }).__tsConnected = true;
+          }
+        });
+        return socket;
+      },
+    });
+  });
+  await page.route('**/api/auth/me', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    await page.waitForFunction(
+      () => (window as unknown as { __tsConnected: boolean }).__tsConnected,
+      null,
+      { timeout: 15_000 },
+    );
+    await route.fulfill({ response });
+  });
+}
+
+/**
+ * La suite partage UNE base : combat.spec, end-turn.spec, initiative-strip.spec
+ * et sync.spec laissent l'embuscade seedée ACTIVE — et l'écran de table, lui,
+ * suivrait ce combat au lieu de reposer sur sa couverture. Le temps d'une
+ * spec, on passe ces combats en préparation (le PATCH ne touche qu'au
+ * statut : manche et tour restent), puis on les rend tels quels aux specs
+ * suivantes, qui comptent dessus.
+ */
+async function suspendActiveEncounters(): Promise<number[]> {
+  const { encounters } = await gm<{ encounters: { id: number; status: string }[] }>(
+    'GET',
+    `/api/parties/${seed().partyId}/encounters`,
+  );
+  const active = encounters.filter((e) => e.status === 'active').map((e) => e.id);
+  for (const id of active) await gm('PATCH', `/api/encounters/${id}`, { status: 'setup' });
+  return active;
+}
+
+async function resumeEncounters(ids: number[]): Promise<void> {
+  for (const id of ids) await gm('PATCH', `/api/encounters/${id}`, { status: 'active' });
+}
+
+gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ page }) => {
+  await stubWakeLock(page);
+  let encounterId: number | null = null;
+  let suspended: number[] = [];
+  try {
+    // ---------- Repos : le splash couvre l'écran ----------
+    suspended = await suspendActiveEncounters();
+    await openKiosk(page);
+    await expect(page.locator('.table-root')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as unknown as { __wakeCalls: string[] }).__wakeCalls),
+    ).toContain('screen');
+
+    // Une rencontre en PRÉPARATION ne se montre jamais (l'embuscade reste une
+    // embuscade) — même une fois que l'écran l'a vue passer dans la liste.
+    // L'attente s'arme AVANT la mise en place : un PATCH émet son événement
+    // avant de répondre, la relecture peut passer pendant que `stageFight`
+    // tourne encore — armée après, elle attendrait la sonde (30 s) pour rien.
+    const relist = nextListRead(page);
+    const staged = await stageFight();
+    encounterId = staged.id;
+    await relist;
+    await expect(cover(page)).toBeVisible();
+    await expect(page.getByText('Garde du trône')).toHaveCount(0);
+
+    // ---------- Le combat démarre : la couverture se lève ----------
+    await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+    await expect(cover(page)).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.locator('header.table-band')).toContainText('Garde du trône');
+    await expect(page.locator('.table-band-round')).toHaveText('Tour 1');
+
+    // Rédaction « table » : les héros avec leurs chiffres (tels que la fiche
+    // les porte — la suite partagée a pu les changer), les monstres à l'état apparent.
+    const s = seed();
+    const heroes = page.getByRole('region', { name: 'Les héros' });
+    await expect(heroes).toContainText(s.clerc.name);
+    await expect(heroes).toContainText(staged.miraHp);
+    await expect(heroes).toContainText(s.occultiste.name);
+    const foes = page.getByRole('region', { name: 'Les adversaires' });
+    await expect(foes).toContainText('Créature inconnue');
+    await expect(foes).toContainText('Étourdi');
+    // Le kobold n'est pas masqué : son nom se lit, sa vie reste un état apparent.
+    await expect(foes).toContainText('Kobold');
+    await expect(page.getByText('Spectre encapuchonné')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('Spectre');
+
+    // L'ordre du tour : le groupe masqué joue, Mira vient ensuite.
+    const order = page.getByRole('region', { name: 'Ordre du tour' });
+    const current = order.locator("[aria-current='true']");
+    await expect(current).toContainText('Créature inconnue');
+    await expect(current).toContainText('×2');
+    const next = order.locator('.table-spine-row--next');
+    await expect(next).toContainText('Ensuite');
+    await expect(next).toContainText(s.clerc.name);
+
+    // Le groupe masqué tombe à moitié PENDANT son tour : il reste UN créneau,
+    // toujours courant — ni second créneau ni filet. (On le tue ici, tant que
+    // le groupe ouvre la liste : le pointeur de tour du serveur est une POSITION
+    // dans la liste triée — vaincus en fin —, tuer un combattant placé AVANT le
+    // courant décalerait le tour sur son successeur.)
+    await gm('PATCH', `/api/combatants/${staged.maskedId}`, { hitPoints: 0 });
+    await expect(foes).toContainText('1 · vaincu');
+    await expect(foes.locator('.table-name', { hasText: 'Créature inconnue' })).not.toContainText(
+      '×2',
+    );
+    await expectSpine(order, [
+      'now:Créature inconnue',
+      `next:${s.clerc.name}`,
+      ':Kobold',
+      `:${s.occultiste.name}`,
+    ]);
+
+    // ---------- Le tour avance : l'écran suit ----------
+    await gm('POST', `/api/encounters/${encounterId}/next-turn`);
+    await expect(order.locator("[aria-current='true']")).toContainText(s.clerc.name);
+    await expect(heroes.locator("[aria-current='true']")).toContainText(s.clerc.name);
+    // L'ordre s'enroule : le groupe masqué, déjà servi ce tour-ci, attend le suivant.
+    await expect(page.locator('.table-band-round')).toHaveText('Tour 1');
+    // Le serveur range le vaincu en FIN de liste : lus tels quels, le mort du
+    // groupe devenait son représentant et se posait AVANT le filet — le groupe
+    // lu « à jouer », le filet de manche repoussé (revue de finition).
+    await expectSpine(order, [
+      `now:${s.clerc.name}`,
+      'next:Kobold',
+      `:${s.occultiste.name}`,
+      'round:Tour 2',
+      'served:Créature inconnue',
+    ]);
+    await expect(order.locator('.table-spine-row--served')).not.toContainText('×2');
+
+    // ---------- Le combat se termine : la couverture se repose ----------
+    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.table-root')).toHaveCount(0);
+  } finally {
+    if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+    await resumeEncounters(suspended);
+  }
+});
+
+gmTest('écran de table : le direct survit au réveil de session du boot', async ({ page }) => {
+  await stubWakeLock(page);
+  await delaySessionWake(page);
+  let encounterId: number | null = null;
+  let suspended: number[] = [];
+  try {
+    suspended = await suspendActiveEncounters();
+    await openKiosk(page);
+    encounterId = (await stageFight()).id;
+    await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+    // Par le DIRECT, et vite : la sonde de sécurité ne passe que toutes les
+    // 30 s — un événement avalé laisserait la couverture posée.
+    await expect(cover(page)).toHaveCount(0, { timeout: 8_000 });
+    await expect(page.locator('header.table-band')).toContainText('Garde du trône');
+  } finally {
+    if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+    await resumeEncounters(suspended);
+  }
+});
+
+gmTest('écran de table : page jamais chargée, le secours reste accessible', async ({ page }) => {
+  await stubWakeLock(page);
+  // Le module de l'écran ne se télécharge jamais (réseau coupé à mi-page,
+  // version changée entre-temps). Sur un accès direct, la gravure de
+  // démarrage est retenue jusqu'à ce que la page la réclame — elle ne viendra
+  // pas : le secours de la route doit se montrer, découvert.
+  let blocked = true;
+  await page.route(/\/pages\/table\/TableCombatScreen\.tsx/, (route) =>
+    blocked ? route.abort('failed') : route.continue(),
+  );
+  try {
+    await page.goto(kioskUrl());
+    const retry = page.getByRole('button', { name: 'Réessayer' });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#ts-splash')).toHaveCount(0, { timeout: 15_000 });
+    // Le réseau revient : « Recharger la page » rend l'écran, couverture comprise.
+    // (Un module paresseux qui a échoué garde son échec — seul un rechargement
+    // le reprend.)
+    blocked = false;
+    await page.getByRole('button', { name: 'Recharger la page' }).click();
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await page.unroute(/\/pages\/table\/TableCombatScreen\.tsx/);
+  }
+});
+
+gmTest(
+  'écran de table : après un rechargement, la couverture reste peinte pendant son retrait',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    // Un rechargement dans la session : le splash du boot est masqué d'avance
+    // (html.ts-calm). La couverture ne vit plus que par sa classe — l'inversion
+    // la retire, la gravure doit rester affichée jusqu'au bout de son retrait.
+    await page.addInitScript(() => sessionStorage.setItem('ts-splash-played', '1'));
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = (await stageFight()).id;
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+      await expect(page.locator('#ts-splash.ts-splash--reverse')).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.locator('header.table-band')).toContainText('Garde du trône');
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+playerTest('écran de table : réservé au MD, jamais de couverture', async ({ page }) => {
+  await page.goto(kioskUrl());
+  await expect(
+    page.getByRole('heading', { name: "L'écran de table est réservé au MD" }),
+  ).toBeVisible();
+  await expect(page.locator('#ts-splash')).toHaveCount(0);
+});
+
+gmTest('écran de table : la porte du registre reste dans l app', async ({ page }) => {
+  await stubWakeLock(page);
+  let suspended: number[] = [];
+  try {
+    suspended = await suspendActiveEncounters();
+    await page.goto(`${WEB_BASE}/party/${seed().partyId}/combat`);
+    // Le splash du boot est parti : la couverture de l'écran de table devra
+    // se reposer sur le CLONE qu'il en a gardé (le chemin d'une navigation dans l'app).
+    await expect(page.locator('#ts-splash')).toHaveCount(0, { timeout: 15_000 });
+    await page.getByRole('link', { name: 'Écran de table' }).click();
+    // MÊME onglet : l'URL change, aucune page de plus.
+    await expect(page).toHaveURL(/\/combat\/table$/);
+    expect(page.context().pages().length).toBe(1);
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+    // Le retour de navigateur rend le traqueur, couverture retirée.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/combat$/);
+    await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'Écran de table' })).toBeVisible();
+  } finally {
+    await resumeEncounters(suspended);
+  }
+});
+
+/** Ouvre une rencontre dédiée déjà ACTIVE : la couverture s'est levée sur elle. */
+async function openFightOnKiosk(page: Page, name: string): Promise<void> {
+  await expect(cover(page)).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator('header.table-band')).toContainText(name);
+}
+
+gmTest(
+  'écran de table : paliers de densité, camp vide, nom du tour et hors ligne',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    const s = seed();
+    let created: number[] = [];
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      const staged = await stageFight();
+      created.push(staged.id);
+      await gm('POST', `/api/encounters/${staged.id}/next-turn`); // setup → actif
+      await openFightOnKiosk(page, 'Garde du trône');
+
+      const root = page.locator('.table-root');
+      const cols = page.locator('.table-cols');
+      const band = page.locator('header.table-band');
+      const turn = page.locator('.table-turn');
+      // Cinq combattants : un combat court se lit PLUS GRAND, le nom du tour
+      // s'affiche en grand au-dessus des colonnes, et aucune note de veille.
+      await expect(root).toHaveAttribute('data-density', 'sparse');
+      await expect(cols).toHaveAttribute('data-camps', 'both');
+      await expect(turn).toBeVisible();
+      await expect(turn).not.toHaveAttribute('data-out', '');
+      await expect(turn).toContainText('Créature inconnue');
+      await expect(turn).toContainText('×2');
+      await expect(band.locator('.table-band-status')).toBeEmpty();
+
+      // Un renfort rejoint le groupe des kobolds : six combattants, palier courant.
+      await gm('POST', `/api/encounters/${staged.id}/combatants/monster`, {
+        monsterSlug: 'kobold',
+        count: 1,
+      });
+      await expect(root).toHaveAttribute('data-density', 'normal', { timeout: 10_000 });
+
+      // Cadre trop court pour le combat + le nom : le nom s'efface et laisse la place.
+      await page.setViewportSize({ width: 1024, height: 600 });
+      await expect(turn).toHaveAttribute('data-out', '');
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await expect(turn).not.toHaveAttribute('data-out', '');
+
+      // ---------- Un camp vide ne laisse pas un tiers blanc ----------
+      await gm('PATCH', `/api/encounters/${staged.id}`, { status: 'ended' });
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+
+      // Duel entre personnages : héros et ordre du tour, pas de colonne d'adversaires.
+      const { encounter: duel } = await gm<{ encounter: { id: number } }>(
+        'POST',
+        `/api/parties/${s.partyId}/encounters`,
+        { name: 'Négociation à l’auberge' },
+      );
+      created.push(duel.id);
+      await gm('POST', `/api/encounters/${duel.id}/combatants/player`, {
+        characterIds: [s.clerc.id, s.occultiste.id],
+      });
+      await gm('POST', `/api/encounters/${duel.id}/next-turn`);
+      await openFightOnKiosk(page, 'Négociation à l’auberge');
+      await expect(cols).toHaveAttribute('data-camps', 'heroes');
+      await expect(page.getByRole('region', { name: 'Les adversaires' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Les héros' })).toBeVisible();
+
+      // Embuscade sans héros : le camp des adversaires et l'ordre du tour.
+      await gm('PATCH', `/api/encounters/${duel.id}`, { status: 'ended' });
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+      const { encounter: trap } = await gm<{ encounter: { id: number } }>(
+        'POST',
+        `/api/parties/${s.partyId}/encounters`,
+        { name: 'Piège de la crypte' },
+      );
+      created.push(trap.id);
+      await gm('POST', `/api/encounters/${trap.id}/combatants/monster`, {
+        monsterSlug: 'gobelin',
+        count: 3,
+      });
+      await gm('POST', `/api/encounters/${trap.id}/next-turn`);
+      await openFightOnKiosk(page, 'Piège de la crypte');
+      await expect(cols).toHaveAttribute('data-camps', 'foes');
+      await expect(page.getByRole('region', { name: 'Les héros' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Les adversaires' })).toContainText('Gobelin');
+
+      // ---------- Hors ligne : le bandeau le dit, le combat reste à l'écran ----------
+      await page.context().setOffline(true);
+      await expect(band.locator('.table-band-offline')).toBeVisible();
+      await expect(cols).toHaveAttribute('data-camps', 'foes');
+      await page.context().setOffline(false);
+    } finally {
+      for (const id of created) await gm('DELETE', `/api/encounters/${id}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest('écran de table : en anglais, le masque et les états se disent aussi', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dnd-inv-lang', 'en'));
+  await stubWakeLock(page);
+  let encounterId: number | null = null;
+  let suspended: number[] = [];
+  try {
+    suspended = await suspendActiveEncounters();
+    await openKiosk(page);
+    encounterId = (await stageFight()).id;
+    await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+    await openFightOnKiosk(page, 'Garde du trône');
+
+    // Le nom masqué est une constante serveur en français, l'état une valeur
+    // stockée en français : l'écran les dit dans SA langue, partout à la fois.
+    const foes = page.getByRole('region', { name: 'The adversaries' });
+    await expect(foes).toContainText('Unknown creature');
+    await expect(foes).toContainText('Stunned');
+    await expect(page.locator('body')).not.toContainText('Créature inconnue');
+    const order = page.getByRole('region', { name: 'Turn order' });
+    await expect(order.locator("[aria-current='true']")).toContainText('Unknown creature');
+    await expect(order.locator('.table-spine-row--next')).toContainText('Up next');
+  } finally {
+    if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+    await resumeEncounters(suspended);
+  }
+});
+
+gmTest.describe('écran de table en portrait (820×1180)', () => {
+  gmTest.use({ viewport: { width: 820, height: 1180 } });
+
+  gmTest('les colonnes s’empilent, la page ne défile jamais toute seule', async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = (await stageFight()).id;
+      // Un adversaire de plus, à part : les colonnes empilées dépassent l'écran —
+      // sans quoi la page tiendrait debout et « ne défile pas » ne prouverait rien.
+      await gm('POST', `/api/encounters/${encounterId}/combatants/monster`, {
+        monsterSlug: 'troll',
+        count: 1,
+      });
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+      await openFightOnKiosk(page, 'Garde du trône');
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`); // l'ordre s'enroule
+      await expect(page.locator('.table-spine-round')).toHaveCount(1);
+
+      // La colonne du tour d'abord, puis les camps : la page défile (personne
+      // ne lit un écran posé à plat), mais d'elle-même jamais. Un
+      // `scrollIntoView` naïf y envoyait le bandeau de nuit hors du cadre.
+      const spine = page.getByRole('region', { name: 'Ordre du tour' });
+      await expect(spine.locator("[aria-current='true']")).toContainText(seed().clerc.name);
+      await expect(page.getByRole('region', { name: 'Les adversaires' })).toBeAttached();
+      await page.waitForTimeout(800);
+      const laid = await page.evaluate(() => {
+        const top = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().top;
+        const band = document.querySelector('header.table-band')!.getBoundingClientRect();
+        return {
+          scrollY: window.scrollY,
+          spine: top('.table-spine-col'),
+          heroes: document.querySelector('.table-col')!.getBoundingClientRect().top,
+          scrollable: document.documentElement.scrollHeight > window.innerHeight,
+          bandTop: band.top,
+          bandBottom: band.bottom,
+          vh: window.innerHeight,
+        };
+      });
+      expect(laid.scrollY).toBe(0);
+      expect(laid.scrollable).toBe(true);
+      expect(laid.bandTop).toBeGreaterThanOrEqual(0);
+      expect(laid.bandBottom).toBeLessThanOrEqual(laid.vh);
+      expect(laid.spine).toBeLessThan(laid.heroes);
+
+      // Le tour avance : le courant reste centré dans SA colonne, la page ne bouge pas.
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`);
+      await expect(spine.locator("[aria-current='true']")).toContainText('Kobold');
+      await page.waitForTimeout(800);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  });
+});

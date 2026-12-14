@@ -1,5 +1,6 @@
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
+import { releaseSplash } from '../cover';
 import i18next from '../i18n';
 import { Glyph } from './Glyph';
 
@@ -39,6 +40,11 @@ export class RouteBoundary extends Component<{ children: ReactNode }, RouteBound
     // Sans accent dans la chaîne : le ratchet i18n compte tout caractère
     // accentué hors commentaires, même dans un console.error.
     console.error('[RouteBoundary] Erreur de route :', error, info.componentStack);
+    // Un accès direct à l'écran de table retient la gravure de démarrage
+    // jusqu'à ce que la page la réclame. Module jamais arrivé (réseau coupé
+    // à mi-téléchargement, version déployée entre-temps) : la page ne monte
+    // pas, ce secours doit se montrer — la couverture se retire.
+    releaseSplash();
   }
 
   componentDidUpdate(_prev: unknown, prevState: RouteBoundaryState) {

@@ -502,7 +502,15 @@ export function SyncProvider({ user, children }: { user: User | null; children: 
 
     return () => {
       if (reconnectTimeout.current) clearTimeout(reconnectTimeout.current);
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      // Le handle DOIT retomber à null : `onmessage` ne reprogramme le
+      // debounce que s'il est nul. Un handle vidé mais non remis à zéro
+      // avalait en silence TOUT événement suivant, jusqu'au rechargement —
+      // atteint quand l'objet `user` est remplacé au boot (cache → /me) moins
+      // de 300 ms après l'accusé `connected` du premier socket.
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+        debounceTimer.current = null;
+      }
       if (wsRef.current) {
         wsRef.current.onclose = null;
         wsRef.current.close();
