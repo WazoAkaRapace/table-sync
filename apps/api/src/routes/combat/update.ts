@@ -20,6 +20,7 @@ import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
 import { characters as charactersTable, combatants as combatantsTable } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
+import { UpdateCombatantBody } from '../../validation.ts';
 import { breakConcentrationEffectsOnTracker } from '../character-spell-effects.ts';
 import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { apiMsg } from '../messages.ts';
@@ -99,6 +100,7 @@ export async function combatantUpdateRoutes(app: FastifyInstance) {
   // ===== Update combatant (GM only): HP, conditions, count, etc. =====
   app.patch(
     '/combatants/:cid',
+    { schema: { body: UpdateCombatantBody } },
     async (
       req: FastifyRequest<{ Params: { cid: string }; Body: PatchCombatantPayload }>,
       reply: FastifyReply,

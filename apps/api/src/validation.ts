@@ -250,6 +250,72 @@ export const AddCharacterSpellBody = Type.Object({
   source: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 });
 
+// ---------- Schémas : combat ----------
+
+/**
+ * Routes en écriture du domaine combat (routes/combat/) — même gabarit
+ * « structure seule » : les règles de VALEUR restent dans les handlers, leurs
+ * messages métier FR sont épinglés par les tests (nom vide, statut hors
+ * énumération, entier ≥ 0…). Champs volontairement permissifs :
+ *  - round / turnIndex : la route vérifie `Number.isInteger`, et une chaîne
+ *    '2' doit rester un 400 (épinglé par mod-combat-audit) — l'ajv la
+ *    coercerait en 2 ;
+ *  - duration (d'une condition) et cardColor : réinitialisables par `null`
+ *    (« jusqu'à dissipation », couleur par défaut) — l'ajv coercerait ce
+ *    null en 0 ou ''.
+ * Les nombres ne portent AUCUNE borne : des PV négatifs sont légitimes
+ * (excédent de dégâts en forme sauvage), les bornes vivent dans les routes.
+ * Routes sans corps (tours, suppressions) : NoBody.
+ */
+export const CreateEncounterBody = Type.Object({ name: Type.String() });
+
+/** PATCH /api/encounters/:id — l'énumération des statuts reste un 400 de la route. */
+export const UpdateEncounterBody = Type.Object({
+  name: Type.Optional(Type.String()),
+  status: Type.Optional(Type.String()),
+  round: Type.Optional(Type.Unknown()),
+  turnIndex: Type.Optional(Type.Unknown()),
+});
+
+/** POST /api/encounters/:id/combatants/monster — le nom vide retombe sur le catalogue (route). */
+export const AddMonsterBody = Type.Object({
+  monsterSlug: Type.String(),
+  count: Type.Optional(Type.Number()),
+  name: Type.Optional(Type.String()),
+  nameHidden: Type.Optional(Type.Boolean()),
+});
+
+/**
+ * POST /api/encounters/:id/combatants/player — l'ancêtre `characterId` et le
+ * lot `characterIds` cohabitent, la route tranche (« characterId requis » à
+ * vide). Un nombre passé seul à `characterIds` est enveloppé en tableau d'un
+ * élément par l'ajv (coerceTypes 'array') : lu comme l'ancêtre, sans autre
+ * effet.
+ */
+export const AddPlayerBody = Type.Object({
+  characterId: Type.Optional(Type.Number()),
+  characterIds: Type.Optional(Type.Array(Type.Number())),
+});
+
+/** PATCH /api/encounters/:id/combatants/:cid/initiative — la route bornit ensuite [0, 40]. */
+export const SetInitiativeBody = Type.Object({ initiative: Type.Number() });
+
+/** PATCH /api/combatants/:cid — tout est optionnel (« no fields to update » reste un 400 de la route). */
+export const UpdateCombatantBody = Type.Object({
+  name: Type.Optional(Type.String()),
+  count: Type.Optional(Type.Number()),
+  initiative: Type.Optional(Type.Number()),
+  armorClass: Type.Optional(Type.Number()),
+  hitPoints: Type.Optional(Type.Number()),
+  maxHitPoints: Type.Optional(Type.Number()),
+  conditions: Type.Optional(
+    Type.Array(Type.Object({ name: Type.String(), duration: Type.Optional(Type.Unknown()) })),
+  ),
+  defeated: Type.Optional(Type.Boolean()),
+  cardColor: Type.Optional(Type.Unknown()),
+  nameHidden: Type.Optional(Type.Boolean()),
+});
+
 // ---------- Mapping erreur de validation → message métier i18n ----------
 
 /**
@@ -289,6 +355,35 @@ const VALIDATION_MESSAGES: Record<string, string | Record<string, string>> = {
   // sorts personnalisés
   'POST /api/parties/:partyId/spells': 'nom du sort requis',
   'PATCH /api/spells/:id': 'requête invalide',
+  // combat
+  'POST /api/parties/:partyId/encounters': 'Le nom est requis',
+  'PATCH /api/encounters/:id': {
+    '': 'no fields to update',
+    name: 'requête invalide',
+    status: "Statut invalide ('setup' | 'active' | 'ended')",
+  },
+  'POST /api/encounters/:id/combatants/monster': {
+    '': 'monsterSlug requis',
+    monsterSlug: 'monsterSlug requis',
+    count: 'requête invalide',
+    name: 'requête invalide',
+    nameHidden: 'requête invalide',
+  },
+  'POST /api/encounters/:id/combatants/player': 'characterId requis',
+  'PATCH /api/encounters/:id/combatants/:cid/initiative': 'initiative doit être un nombre',
+  'PATCH /api/combatants/:cid': {
+    '': 'no fields to update',
+    name: 'requête invalide',
+    count: 'requête invalide',
+    initiative: 'initiative doit être un nombre',
+    armorClass: 'CA invalide',
+    hitPoints: 'PV invalides',
+    maxHitPoints: 'PV invalides',
+    conditions: 'requête invalide',
+    defeated: 'requête invalide',
+    cardColor: 'requête invalide',
+    nameHidden: 'requête invalide',
+  },
 };
 
 /** Une entrée de err.validation (ajv) — seul instancePath nous intéresse. */

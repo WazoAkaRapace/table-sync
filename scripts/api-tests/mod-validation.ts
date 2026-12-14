@@ -1,6 +1,6 @@
 /**
  * Validation TypeBox des routes en écriture (phase 3 qualité backend) :
- * pilotes auth.ts + parties.ts.
+ * pilotes auth.ts, parties.ts et routes/combat/.
  *
  * Prouve le contrat INTANGIBLE de la conversion :
  *
@@ -14,13 +14,13 @@
  *     required property »…) ne fuit vers le joueur — les corps mal typés
  *     rendent le message FR de la route (asserts « schéma » : rouges avant
  *     la conversion, verts après).
- *  4. Les routes en écriture SANS corps (logout, refresh, open, resend)
- *     acceptent toujours une requête sans body — leur schéma est
- *     délibérément permissif (NoBody).
+ *  4. Les routes en écriture SANS corps (logout, refresh, open, resend — et
+ *     les tours et suppressions du combat) acceptent toujours une requête
+ *     sans body — leur schéma est délibérément permissif (NoBody).
  */
 import { api, eq, type Fixtures, ok, registerUser, type ServerHandle } from './harness.ts';
 
-export async function run(base: string, fx: Fixtures, _srv: ServerHandle): Promise<void> {
+export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promise<void> {
   // ---------- auth : 400 i18n inchangés (avant ET après conversion) ----------
   let r = await api(base, 'POST', '/api/auth/login', { body: {} });
   eq(r.status, 400, 'login vide → 400');
@@ -190,4 +190,216 @@ export async function run(base: string, fx: Fixtures, _srv: ServerHandle): Promi
     !JSON.stringify(r.data).match(/must be|required property|ajv/i),
     'aucun fragment de message technique ajv dans la réponse',
   );
+
+  // ---------- combat : mêmes 400 métier, zéro fuite ajv ----------
+  // Rencontre DÉDIÉE au module : rien ne survit à la passe.
+  const enc = (
+    await api(base, 'POST', `/api/parties/${fx.partyId}/encounters`, {
+      token: fx.gm.token,
+      body: { name: 'Validation combat' },
+    })
+  ).data.encounter;
+  const slug = srv.query('SELECT slug FROM monsters WHERE hit_dice IS NOT NULL LIMIT 1').slug;
+  /**
+   * Un refus parle comme la route : 400, { error } seul, le message métier
+   * FR — jamais le wording anglais d'ajv. `body` undefined : sans corps.
+   */
+  const refused = async (
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: unknown,
+    message: string,
+    what: string,
+  ): Promise<void> => {
+    const res = await api(base, method, path, { token: fx.gm.token, body });
+    eq(res.status, 400, `${what} → 400`);
+    eq(JSON.stringify(Object.keys(res.data)), '["error"]', `${what} : { error } uniquement`);
+    eq(res.data.error, message, `${what} : message métier FR, zéro fuite ajv`);
+  };
+  try {
+    // Création : nom manquant, corps absent, nom objet (était un 500).
+    const create = `/api/parties/${fx.partyId}/encounters`;
+    await refused('POST', create, {}, 'Le nom est requis', 'create sans nom');
+    await refused('POST', create, undefined, 'Le nom est requis', 'create sans corps');
+    await refused('POST', create, { name: { piège: 1 } }, 'Le nom est requis', 'create nom objet');
+    r = await api(base, 'POST', create, {
+      token: fx.gm.token,
+      body: {},
+      headers: { 'accept-language': 'en' },
+    });
+    eq(r.data.error, 'Name is required', 'create sans nom (EN) : apiMsg EN');
+
+    // PATCH rencontre : « no fields to update » sans corps, le statut mal
+    // typé rend le message de la route — et round, champ permissif, reste
+    // vérifié par elle (la chaîne '2' ne passe pas la coercion).
+    const patchEnc = `/api/encounters/${enc.id}`;
+    await refused(
+      'PATCH',
+      patchEnc,
+      { name: { piège: 1 } },
+      'requête invalide',
+      'patch rencontre nom objet',
+    );
+    await refused(
+      'PATCH',
+      patchEnc,
+      { status: { piège: 1 } },
+      "Statut invalide ('setup' | 'active' | 'ended')",
+      'patch rencontre statut objet',
+    );
+    r = await api(base, 'PATCH', patchEnc, {
+      token: fx.gm.token,
+      body: { status: { piège: 1 } },
+      headers: { 'accept-language': 'en' },
+    });
+    eq(
+      r.data.error,
+      "Invalid status ('setup' | 'active' | 'ended')",
+      'patch rencontre statut objet (EN)',
+    );
+    await refused('PATCH', patchEnc, [], 'no fields to update', 'patch rencontre tableau');
+    await refused(
+      'PATCH',
+      patchEnc,
+      undefined,
+      'no fields to update',
+      'patch rencontre sans corps',
+    );
+    await refused(
+      'PATCH',
+      patchEnc,
+      { round: '2' },
+      'round doit être un entier ≥ 0',
+      'round chaîne',
+    );
+    r = await api(base, 'PATCH', patchEnc, { token: fx.gm.token, body: { round: 3 } });
+    eq(r.status, 200, 'round entier accepté');
+
+    // Ajout de monstres.
+    const addMob = `/api/encounters/${enc.id}/combatants/monster`;
+    await refused('POST', addMob, undefined, 'monsterSlug requis', 'monstre sans corps');
+    await refused(
+      'POST',
+      addMob,
+      { monsterSlug: { piège: 1 } },
+      'monsterSlug requis',
+      'monstre slug objet',
+    );
+    await refused(
+      'POST',
+      addMob,
+      { monsterSlug: slug, count: 'abc' },
+      'requête invalide',
+      'monstre count texte',
+    );
+    await refused(
+      'POST',
+      addMob,
+      { monsterSlug: slug, nameHidden: 'nope' },
+      'requête invalide',
+      'monstre masque texte',
+    );
+    r = await api(base, 'POST', addMob, {
+      token: fx.gm.token,
+      body: { monsterSlug: slug, count: 2, nameHidden: true },
+    });
+    eq(r.status, 201, 'monstre valide accepté');
+    eq(r.data.combatants.length, 2, 'deux monstres');
+    eq(r.data.combatants[0].nameHidden, true, 'le masque passe tel quel');
+    const mobs: Array<{ id: number }> = r.data.combatants;
+
+    // Ajout de joueurs.
+    const addPc = `/api/encounters/${enc.id}/combatants/player`;
+    await refused(
+      'POST',
+      addPc,
+      { characterIds: 'abc' },
+      'characterId requis',
+      'joueurs liste texte',
+    );
+    await refused(
+      'POST',
+      addPc,
+      { characterId: { piège: 1 } },
+      'characterId requis',
+      'joueur id objet',
+    );
+    await refused('POST', addPc, {}, 'characterId requis', 'joueurs à vide');
+
+    // Initiative : un nombre manquant ou texte devient un 400 (la route
+    // écrivait NaN, donc NULL) ; une chaîne numérique passe, comme l'arrondi
+    // de la route l'acceptait.
+    const init = `/api/encounters/${enc.id}/combatants/${mobs[0].id}/initiative`;
+    await refused(
+      'PATCH',
+      init,
+      { initiative: 'abc' },
+      'initiative doit être un nombre',
+      'initiative texte',
+    );
+    await refused(
+      'PATCH',
+      init,
+      undefined,
+      'initiative doit être un nombre',
+      'initiative sans corps',
+    );
+    r = await api(base, 'PATCH', init, {
+      token: fx.gm.token,
+      body: { initiative: 'abc' },
+      headers: { 'accept-language': 'en' },
+    });
+    eq(r.data.error, 'initiative must be a number', 'initiative texte (EN)');
+    r = await api(base, 'PATCH', init, { token: fx.gm.token, body: { initiative: '15' } });
+    eq(r.status, 200, 'initiative chaîne numérique acceptée');
+    eq(
+      srv.query('SELECT initiative AS i FROM combatants WHERE id = ?', mobs[0].id).i,
+      15,
+      'initiative stockée',
+    );
+
+    // PATCH combattant.
+    const mob = `/api/combatants/${mobs[0].id}`;
+    await refused('PATCH', mob, { hitPoints: { piège: 1 } }, 'PV invalides', 'PV objet');
+    await refused('PATCH', mob, { armorClass: 'abc' }, 'CA invalide', 'CA texte');
+    await refused('PATCH', mob, { defeated: 'nope' }, 'requête invalide', 'vaincu texte');
+    await refused(
+      'PATCH',
+      mob,
+      { conditions: [{ duration: 3 }] },
+      'requête invalide',
+      'condition sans nom',
+    );
+    await refused('PATCH', mob, undefined, 'no fields to update', 'patch combattant sans corps');
+    // Les champs réinitialisables gardent leur null, les PV négatifs passent.
+    r = await api(base, 'PATCH', mob, {
+      token: fx.gm.token,
+      body: { conditions: [{ name: 'Étourdi', duration: null }], cardColor: null, hitPoints: -2 },
+    });
+    eq(r.status, 200, 'durée null, couleur null et PV négatifs acceptés');
+    eq(
+      r.data.combatant.conditions[0].duration,
+      null,
+      'une durée null (« jusqu’à dissipation ») reste null',
+    );
+    eq(r.data.combatant.cardColor, null, 'une couleur null reste null');
+    eq(
+      srv.query('SELECT card_color AS c FROM combatants WHERE id = ?', mobs[0].id).c,
+      null,
+      'couleur null en base',
+    );
+
+    // Routes sans corps : la requête atteint toujours la route.
+    r = await api(base, 'POST', `/api/encounters/${enc.id}/next-turn`, { token: fx.gm.token });
+    eq(r.status, 200, 'next-turn sans corps → 200');
+    r = await api(base, 'POST', `/api/encounters/${enc.id}/prev-turn`, { token: fx.gm.token });
+    eq(r.status, 400, 'prev-turn sans corps → 400 de la route');
+    eq(r.data.error, "Plus d'historique de tour", 'prev-turn : le message métier de la route');
+    r = await api(base, 'DELETE', `/api/combatants/${mobs[1].id}`, { token: fx.gm.token });
+    eq(r.status, 204, 'DELETE combattant sans corps → 204');
+    r = await api(base, 'DELETE', `/api/encounters/${enc.id}`, { token: fx.gm.token });
+    eq(r.status, 204, 'DELETE rencontre sans corps → 204');
+  } finally {
+    await api(base, 'DELETE', `/api/encounters/${enc.id}`, { token: fx.gm.token });
+  }
 }

@@ -195,6 +195,7 @@ const EN: Record<string, string> = {
   'gm only': 'gm only',
   'healedHp doit être un nombre positif': 'healedHp must be a positive number',
   'hitDiceSpent doit être un entier': 'hitDiceSpent must be an integer',
+  'initiative doit être un nombre': 'initiative must be a number',
   'identifiants invalides': 'invalid credentials',
   'image field is required': 'image field is required',
   'image must be at most 2 MB': 'image must be at most 2 MB',
