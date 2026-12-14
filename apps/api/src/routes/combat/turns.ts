@@ -28,7 +28,8 @@ import { expireEphemeralEffects, mirrorAcToCombatants } from '../character-spell
 import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { isPartyGM, requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
-import { mapCombatant, mapEncounter, notifyTurnPush, sortCombatants } from './shared.ts';
+import { settleTurn, sortCombatants, type TurnPointer, type TurnSnapshot } from '../lib/turn.ts';
+import { mapCombatant, mapEncounter, notifyTurnPush } from './shared.ts';
 
 export async function turnRoutes(app: FastifyInstance) {
   // ===== Next turn (GM only): advance turnIndex, handle round wrap + condition expiry =====
@@ -63,7 +64,12 @@ export async function turnRoutes(app: FastifyInstance) {
         );
         drizzle
           .update(encountersTable)
-          .set({ status: 'active', round: 1, turnIndex: firstIdx })
+          .set({
+            status: 'active',
+            round: 1,
+            turnIndex: firstIdx,
+            turnCombatantId: sorted[firstIdx]?.id ?? null,
+          })
           .where(eq(encountersTable.id, enc.id))
           .run();
         const started = drizzle
@@ -83,8 +89,9 @@ export async function turnRoutes(app: FastifyInstance) {
         return reply.send({ encounter: mapEncounter(started) });
       }
 
-      const currentIdx = Math.min(enc.turnIndex, sorted.length - 1);
-      advanceTurnTx(enc, sorted, currentIdx, userId);
+      const turn = settleTurn(drizzle, enc.id, sorted);
+      const currentIdx = Math.min(turn.turnIndex, sorted.length - 1);
+      advanceTurnTx(enc, turn, sorted, currentIdx, userId);
 
       return finishTurn(enc, drizzle, userId, reply);
     },
@@ -112,7 +119,8 @@ export async function turnRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: apiMsg(req, 'Aucun combattant actif') });
       }
 
-      const currentIdx = Math.min(enc.turnIndex, sorted.length - 1);
+      const turn = settleTurn(drizzle, enc.id, sorted, userId);
+      const currentIdx = Math.min(turn.turnIndex, sorted.length - 1);
       const current = sorted[currentIdx];
       if (!current) return reply.code(400).send({ error: apiMsg(req, 'Aucun combattant actif') });
 
@@ -141,7 +149,7 @@ export async function turnRoutes(app: FastifyInstance) {
           : undefined;
       if (!owned) return reply.code(403).send({ error: "Ce n'est pas ton tour" });
 
-      advanceTurnTx(enc, sorted, currentIdx, userId);
+      advanceTurnTx(enc, turn, sorted, currentIdx, userId);
 
       return finishTurn(enc, drizzle, userId, reply);
     },
@@ -166,7 +174,9 @@ export async function turnRoutes(app: FastifyInstance) {
       if (enc.status !== 'active')
         return reply.code(400).send({ error: apiMsg(req, 'Combat non actif') });
 
-      const snapshot = parseTurnSnapshot(enc.turnSnapshot ?? null);
+      // Le cran est un pointeur comme le tour : il suit le combattant dont le
+      // tour vient de finir — un monstre tombé depuis ne le décale pas.
+      const snapshot = settleTurn(drizzle, enc.id, undefined, userId).snapshot;
       if (!snapshot)
         return reply.code(400).send({ error: apiMsg(req, "Plus d'historique de tour") });
 
@@ -209,6 +219,7 @@ export async function turnRoutes(app: FastifyInstance) {
           .update(encountersTable)
           .set({
             turnIndex: snapshot.turnIndex,
+            turnCombatantId: snapshot.combatantId ?? null,
             round: snapshot.round,
             turnSnapshot: null,
           })
@@ -235,37 +246,6 @@ export async function turnRoutes(app: FastifyInstance) {
 }
 
 /**
- * #169 — état annulable du dernier advance (cran unique). `conditions` ne
- * couvre QUE les combattants du tour terminé dont les durées vont bouger
- * (durée non nulle) : leur tableau complet AVANT décrément/expiration.
- * `turnIndex`/`round` suffisent au reste — position d'avant tour.
- */
-interface TurnSnapshot {
-  turnIndex: number;
-  round: number;
-  conditions: Array<{ combatantId: number; conditions: CombatantCondition[] }>;
-}
-
-function parseTurnSnapshot(raw: string | null): TurnSnapshot | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      typeof parsed.turnIndex === 'number' &&
-      typeof parsed.round === 'number' &&
-      Array.isArray(parsed.conditions)
-    ) {
-      return parsed as TurnSnapshot;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * One atomic turn advance — shared by the GM's next-turn and the player's
  * end-my-turn: expires the ending turn's conditions (grouped monsters share a
  * turn), then updates turn/round skipping defeated combatants. Queries use the
@@ -277,13 +257,14 @@ function parseTurnSnapshot(raw: string | null): TurnSnapshot | null {
  * clients on the pre-tx state.
  *
  * #179/#169 : AVANT de muter, capture dans encounters.turn_snapshot l'état que
- * CE advance peut défaire (position + conditions avant expiry) — historique à
- * cran unique que POST /encounters/:id/prev-turn consomme. Toujours écrit
+ * CE advance peut défaire (position + combattant + conditions avant expiry) —
+ * historique à cran unique que POST /encounters/:id/prev-turn consomme. Toujours écrit
  * (conditions: [] quand rien ne bouge — la seule position reste annulable) ;
  * le passage setup→active de next-turn ne passe PAS ici et ne snapshotte pas.
  */
 function advanceTurnTx(
-  enc: { id: number; partyId: number; round: number; turnIndex: number },
+  enc: { id: number; partyId: number; round: number },
+  turn: TurnPointer,
   sorted: Combatant[],
   currentIdx: number,
   userId: number,
@@ -406,9 +387,16 @@ function advanceTurnTx(
       guard++;
     }
 
+    // Le nouveau courant est épinglé à son combattant : l'ordre bougera
+    // encore (vaincus, renforts) sans lui voler son tour.
+    const landed = refetchedSorted[nextIndex];
     drizzle
       .update(encountersTable)
-      .set({ turnIndex: nextIndex, round })
+      .set({
+        turnIndex: nextIndex,
+        round,
+        turnCombatantId: landed && !landed.defeated ? landed.id : null,
+      })
       .where(eq(encountersTable.id, enc.id))
       .run();
 
@@ -416,9 +404,10 @@ function advanceTurnTx(
     // Écrit DANS la transaction (une advance sans snapshot ne serait pas
     // annulable). Toujours écrit, même sans conditions (position seule).
     const snapshot: TurnSnapshot = {
-      turnIndex: enc.turnIndex,
+      turnIndex: turn.turnIndex,
       round: enc.round,
       conditions: snapshotConditions,
+      combatantId: turn.turnCombatantId,
     };
     drizzle
       .update(encountersTable)

@@ -713,6 +713,12 @@ export const encounters = sqliteTable(
     name: text('name').notNull(),
     round: integer('round').notNull().default(0), // 0 = setup, >=1 = in combat
     turnIndex: integer('turn_index').notNull().default(0),
+    // Le combattant qui tient le tour (NULL = rang seul, ligne héritée) :
+    // turn_index est une POSITION dans un ordre qui bouge à chaque écriture
+    // (vaincus en fin de liste, initiative corrigée, départ, renfort) — le
+    // rang seul glissait au suivant dès qu'un monstre placé avant le courant
+    // tombait. Règle et ressource : routes/lib/turn.ts (settleTurn).
+    turnCombatantId: integer('turn_combatant_id'),
     status: text('status').notNull().default('setup'),
     // #169 — undo du dernier advance : position + conditions d'avant tour
     // (historique à cran unique, écrasé à chaque advance, NULL après un prev)

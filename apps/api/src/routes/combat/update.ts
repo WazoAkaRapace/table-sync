@@ -24,6 +24,7 @@ import { UpdateCombatantBody } from '../../validation.ts';
 import { breakConcentrationEffectsOnTracker } from '../character-spell-effects.ts';
 import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { apiMsg } from '../messages.ts';
+import { settleTurn } from '../lib/turn.ts';
 import { getCombatant, getCombatantForGM, mapCombatant, parseConditions } from './shared.ts';
 
 /**
@@ -386,6 +387,10 @@ export async function combatantUpdateRoutes(app: FastifyInstance) {
           }
         }
       }
+
+      // Le coup fait bouger l'ordre (un monstre à 0 part en fin de liste, un
+      // soigné y revient, le vaincu manuel aussi) : le tour suit son combattant.
+      settleTurn(drizzle, enc.id);
 
       bus.emitChange({
         type: 'combat:change',

@@ -302,6 +302,13 @@
       "when": 1794327871166,
       "tag": "0042_petite_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797285521380,
+      "tag": "0043_lumpy_nomad",
+      "breakpoints": true
     }
   ]
 }

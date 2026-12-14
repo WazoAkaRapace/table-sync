@@ -1,8 +1,9 @@
 /**
  * Helpers partagés du domaine combat — déplacés à l'identique depuis
  * routes/combat.ts (phase 4d, déplacement pur) : mappers de lignes (les deux
- * styles de clés snake_case/camelCase), lectures d'agrégats (rosters), tri
- * canonique de l'initiative, déclencheurs push et garde d'accès rencontre.
+ * styles de clés snake_case/camelCase), lectures d'agrégats (rosters),
+ * déclencheurs push et garde d'accès rencontre. Le tri canonique de
+ * l'initiative et la règle du tour vivent dans routes/lib/turn.ts.
  */
 
 import type {
@@ -24,6 +25,7 @@ import {
   encounters as encountersTable,
 } from '../../db/schema.ts';
 import { type PushPayload, type PushSendOptions, sendPushToUser } from '../../push/send.ts';
+import { settleTurn, sortCombatants } from '../lib/turn.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
 
@@ -194,30 +196,6 @@ export function buildRosters(
   return result;
 }
 
-/**
- * Sort combatants by initiative (desc), then initiative bonus (desc), then
- * name (asc). Combatants with null initiative sort last.
- * This is the canonical combat order.
- */
-export function sortCombatants(combatants: Combatant[]): Combatant[] {
-  return [...combatants].sort((a, b) => {
-    // Defeated combatants always go last
-    if (a.defeated !== b.defeated) return a.defeated ? 1 : -1;
-    // Null initiative sorts last
-    const ai = a.initiative ?? -1;
-    const bi = b.initiative ?? -1;
-    if (bi !== ai) return bi - ai;
-    // Tie-break on initiative bonus (dex mod)
-    if (b.initiativeBonus !== a.initiativeBonus) return b.initiativeBonus - a.initiativeBonus;
-    // Keep grouped monsters together
-    const ga = a.groupId ?? -1;
-    const gb = b.groupId ?? -1;
-    if (ga !== gb) return ga - gb;
-    // Final tie-break: name
-    return a.name.localeCompare(b.name, 'fr');
-  });
-}
-
 // ---------- Déclencheurs push (fire-and-forget, docs/push-notifications.md) ----------
 
 /** Push fire-and-forget : un échec d'envoi ne doit jamais toucher la réponse de la route. */
@@ -244,7 +222,8 @@ export function notifyTurnPush(enc: any): void {
       .all()
       .map(mapCombatant),
   );
-  const current = sorted[enc.turnIndex];
+  // Le rang seul glisse quand l'ordre bouge : le tour se ressource sur SON combattant.
+  const current = sorted[settleTurn(drizzle, enc.id, sorted).turnIndex];
   if (!current || current.defeated || current.type !== 'player' || !current.characterId) return;
   const owner = drizzle
     .select({ owner_id: charactersTable.ownerId })

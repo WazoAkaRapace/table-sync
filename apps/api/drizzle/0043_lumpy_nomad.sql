@@ -1,0 +1,1 @@
+ALTER TABLE `encounters` ADD `turn_combatant_id` integer;

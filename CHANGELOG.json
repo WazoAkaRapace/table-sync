@@ -12,6 +12,16 @@
     "version": null,
     "sha": null,
     "date": "2026-12-14",
+    "title": "tour de combat",
+    "items": [
+      "La perte du tour d'un joueur quand il tue un monstre est corrigée.",
+      "Le bouton « Tour précédent » après la mort d'un monstre est corrigé."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-14",
     "title": "déplacement vers un contenant",
     "items": [
       "Déplacer un objet vers un contenant ne l'affiche plus en double : l'objet quitte bien son emplacement d'origine, sans rechargement."
