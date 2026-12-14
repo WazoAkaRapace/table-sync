@@ -107,6 +107,40 @@ export function getCombatant(drizzle: ReturnType<typeof getDrizzle>, id: number)
 }
 
 /**
+ * Rédaction d'un MONSTRE pour un lecteur qui n'est pas son MD : la vie et la
+ * CA s'effacent au profit d'un palier d'état apparent, et le nom masqué
+ * devient le substitut AVANT de quitter le serveur — le slug identifie le
+ * monstre autant que le nom, même fuite, même rédaction. Sert aux deux
+ * régimes : la vue joueur (tous les combattants rédigés hors les siens) et
+ * l'écran de table (`?view=table` : monstres seuls, les personnages gardent
+ * leurs chiffres).
+ */
+export function redactMonster(c: Combatant): Combatant {
+  const feeling = apparentFeeling(c);
+  return {
+    ...c,
+    ...(c.nameHidden ? { name: HIDDEN_COMBATANT_NAME, monsterSlug: null } : {}),
+    hitPoints: null,
+    maxHitPoints: null,
+    armorClass: null,
+    ...(feeling !== undefined ? { feeling } : {}),
+  };
+}
+
+/**
+ * Palier d'état apparent d'un monstre (0 = agonie … 3 = pleine forme).
+ * Gigue stable par combattant (± 8 % sur les frontières) : le même monstre
+ * change toujours de mots au même ratio caché, et personne ne reconstruit
+ * ses PV exacts en moyennant des lectures répétées.
+ */
+function apparentFeeling(c: Combatant): number | undefined {
+  if (c.type !== 'monster' || c.hitPoints === null || (c.maxHitPoints ?? 0) <= 0) return undefined;
+  const jitter = ((((c.id * 2654435761) >>> 0) % 100) / 100) * 0.16 - 0.08;
+  const ratio = c.hitPoints / (c.maxHitPoints as number);
+  return ratio > 0.72 + jitter ? 3 : ratio > 0.47 + jitter ? 2 : ratio > 0.22 + jitter ? 1 : 0;
+}
+
+/**
  * Aggregate combatants of several encounters into roster previews: characters
  * first (alphabetical), then monster groups by descending size. Grouped and
  * ungrouped monsters sharing a name are merged — the register only needs

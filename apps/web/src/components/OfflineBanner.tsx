@@ -3,17 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Glyph } from './Glyph';
 
 /**
- * Bandeau « hors ligne » : navigator.onLine + événements online/offline.
- * Complète le point vert du SyncIndicator (qui ne voit que le socket WS) :
- * sur une tablette au réseau coupé, le joueur SAIT pourquoi rien ne répond.
- * Discret tant que tout va bien — rien n'est rendu.
+ * Le navigateur a-t-il du réseau ? (navigator.onLine + événements
+ * online/offline.) Ce que le socket ne voit pas : complément du statut de
+ * synchronisation pour le bandeau ci-dessous et l'écran de table.
  */
-export function OfflineBanner() {
-  const { t } = useTranslation();
-  const [offline, setOffline] = useState(() => !navigator.onLine);
+export function useIsOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {
-    const on = () => setOffline(false);
-    const off = () => setOffline(true);
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     return () => {
@@ -21,6 +19,18 @@ export function OfflineBanner() {
       window.removeEventListener('offline', off);
     };
   }, []);
+  return online;
+}
+
+/**
+ * Bandeau « hors ligne » : navigator.onLine + événements online/offline.
+ * Complète le point vert du SyncIndicator (qui ne voit que le socket WS) :
+ * sur une tablette au réseau coupé, le joueur SAIT pourquoi rien ne répond.
+ * Discret tant que tout va bien — rien n'est rendu.
+ */
+export function OfflineBanner() {
+  const { t } = useTranslation();
+  const offline = !useIsOnline();
   if (!offline) return null;
   return (
     <div

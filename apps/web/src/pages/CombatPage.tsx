@@ -60,6 +60,7 @@ import { useHeaderOverride } from '../headerContext';
 import { useResyncOnReconnect, useSyncEvent } from '../sync';
 import { formatCreated, toRoman } from '../utils';
 import { Glyph } from '../components/Glyph';
+import TableScreenLink from './table/TableScreenLink';
 
 import {
   CARD_COLORS,
@@ -543,6 +544,7 @@ export default function CombatPage() {
         <EncounterRegister
           encounters={encounters}
           isGM={isGM}
+          partyId={currentPartyId}
           onOpen={selectEncounter}
           onDelete={deleteEncounter}
           onCreate={createEncounter}
@@ -684,6 +686,7 @@ function NewEncounterForm({
 function EncounterRegister({
   encounters,
   isGM,
+  partyId,
   onOpen,
   onDelete,
   onCreate,
@@ -691,6 +694,7 @@ function EncounterRegister({
 }: {
   encounters: EncounterSummary[];
   isGM: boolean;
+  partyId: number;
   onOpen: (id: number) => void;
   onDelete: (id: number) => void;
   onCreate: (name: string) => void;
@@ -728,6 +732,9 @@ function EncounterRegister({
             <h2 className="section-title">{t('combat.ouvrir.la.premiere.rencontre')}</h2>
             <p className="mt-1 text-sm text-ink-400">{t('combat.chaque.combat.a.sa.page.nomme')}</p>
             <NewEncounterForm onCreate={onCreate} autoFocus />
+            <div className="mt-3 text-center">
+              <TableScreenLink partyId={partyId} />
+            </div>
           </section>
         ) : (
           <EmptyState
@@ -761,6 +768,7 @@ function EncounterRegister({
             <button type="button" className="btn-ghost min-h-11 text-ink-500" onClick={onOpenModal}>
               {t('combat.nouvelle.rencontre')}
             </button>
+            <TableScreenLink partyId={partyId} />
           </div>
         )}
       </RegisterHead>

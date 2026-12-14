@@ -2319,5 +2319,21 @@
   "armure.apercu.cap": "+ DEX (max +2)",
   "armure.apercu.fixe": "fixed",
   "inv.armure.apercu.chiffre": "Computed AC: {{ac}}",
-  "rangee.ca.calcullee": "AC computed for this character"
+  "rangee.ca.calcullee": "AC computed for this character",
+  "table.ecran.de.table": "Table screen",
+  "table.ecran.de.table.title": "The fight as the table reads it — opens in a new tab, to set facing the players",
+  "table.les.heros": "The heroes",
+  "table.les.adversaires": "The adversaries",
+  "table.ordre.du.tour": "Turn order",
+  "table.ensuite": "Up next",
+  "table.en.jeu": "Playing",
+  "table.cond.duree_one": "{{count}} turn",
+  "table.cond.duree_other": "{{count}} turns",
+  "table.resume.avec.suivant": "{{name}}'s turn. Up next: {{next}}. Round {{round}}.",
+  "table.resume.seul": "{{name}}'s turn. Round {{round}}.",
+  "table.reserve.md": "The table screen is for the DM only",
+  "table.reserve.texte": "Only the dungeon master can open it.",
+  "table.hors.ligne": "Offline — the fight on screen may be out of date",
+  "table.creature.inconnue": "Unknown creature",
+  "table.impossible.de.charger": "The table screen could not load the party."
 }

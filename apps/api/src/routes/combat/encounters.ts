@@ -3,6 +3,9 @@
  * routes/combat.ts (phase 4d, déplacement pur) : liste par groupe (vue GM vs
  * joueur + ETag), création, détail avec redaction PvP (PV/CA null hors
  * propres combattants, masquage noms monstres, feeling), patch et suppression.
+ * Le détail porte en plus la vue « table » (`?view=table`, MD seul) : les
+ * monstres y sont rédigés comme pour un joueur, les personnages gardent leurs
+ * chiffres — c'est la lecture de l'écran de table tourné vers les joueurs.
  */
 
 import type {
@@ -10,7 +13,6 @@ import type {
   EncounterDetail,
   PatchEncounterPayload,
 } from '@table-sync/shared';
-import { HIDDEN_COMBATANT_NAME } from '@table-sync/shared';
 import { and, desc, eq, exists, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
@@ -32,6 +34,7 @@ import {
   mapCombatant,
   mapEncounter,
   mapEncounterSummary,
+  redactMonster,
   sortCombatants,
 } from './shared.ts';
 
@@ -144,13 +147,23 @@ export async function encounterRoutes(app: FastifyInstance) {
   // ===== Get full encounter detail (with sorted combatants) =====
   app.get(
     '/encounters/:id',
-    async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (
+      req: FastifyRequest<{ Params: { id: string }; Querystring: { view?: string } }>,
+      reply: FastifyReply,
+    ) => {
       const ctx = await getEncounterForUser(req, reply);
       if (!ctx) return;
       const { enc } = ctx;
 
       const userId = getUserId(req);
       const gm = isPartyGM(enc.party_id, userId!);
+      // Écran de table (?view=table, MD seulement) : le MD y lit SA rencontre
+      // comme la table la lit — les monstres sont rédigés (noms masqués, vie
+      // → état apparent), les personnages gardent leurs chiffres. Le vrai nom
+      // ne quitte jamais le serveur : l'écran tourné vers les joueurs ne peut
+      // pas fuiter, quel que soit l'appareil du MD qui le rend. Pour un
+      // joueur, le drapeau ne change rien (sa vue est déjà rédigée).
+      const tableView = gm && req.query?.view === 'table';
 
       const drizzle = getDrizzle();
 
@@ -178,8 +191,11 @@ export async function encounterRoutes(app: FastifyInstance) {
 
       // Privacy: non-GM players can only see HP/AC for their own combatants.
       // For everyone else (monsters + other players), redact those fields —
-      // monsters keep a vague "how it looks" tier instead of numbers.
-      if (!gm) {
+      // monsters keep a vague "how it looks" tier instead of numbers. The
+      // table view keeps the same monster redaction and leaves characters whole.
+      if (tableView) {
+        combatants = combatants.map((c) => (c.type === 'monster' ? redactMonster(c) : c));
+      } else if (!gm) {
         // Find this user's character IDs in the party
         const myCharIds = new Set(
           (
@@ -197,36 +213,17 @@ export async function encounterRoutes(app: FastifyInstance) {
         );
         combatants = combatants.map((c) => {
           if (c.characterId !== null && myCharIds.has(c.characterId)) return c; // own combatant
-          // GM name mask: the placeholder substitutes the real name BEFORE it
-          // ever leaves the server — the leak is impossible by construction,
-          // whichever player surface renders it.
-          if (c.nameHidden && c.type === 'monster') {
-            c.name = HIDDEN_COMBATANT_NAME;
-            // Le slug identifie le monstre autant que son nom — même fuite, même redaction.
-            c.monsterSlug = null;
-          }
-          // Stable per-combatant jitter (±8 % on the tier boundaries): the same
-          // monster always flips wording at the same hidden ratio, and players
-          // can't average their way back to exact HP from repeated reads.
-          let feeling: number | undefined;
-          if (c.type === 'monster' && c.hitPoints !== null && (c.maxHitPoints ?? 0) > 0) {
-            const jitter = ((((c.id * 2654435761) >>> 0) % 100) / 100) * 0.16 - 0.08;
-            const ratio = c.hitPoints / (c.maxHitPoints as number);
-            feeling =
-              ratio > 0.72 + jitter ? 3 : ratio > 0.47 + jitter ? 2 : ratio > 0.22 + jitter ? 1 : 0;
-          }
+          if (c.type === 'monster') return redactMonster(c);
           // Joueurs vus par un autre joueur : la vie est rédigée, mais l'état
           // APPARENT « à terre » reste une info de table (le SRD le montre à
           // tous) — indicateur dérivé côté serveur, même philosophie que le
           // feeling des monstres : l'état sans les nombres (#168).
-          const dying =
-            c.type === 'player' && !c.defeated && (c.hitPoints ?? 0) <= 0 ? true : undefined;
+          const dying = !c.defeated && (c.hitPoints ?? 0) <= 0 ? true : undefined;
           return {
             ...c,
             hitPoints: null,
             maxHitPoints: null,
             armorClass: null,
-            ...(feeling !== undefined ? { feeling } : {}),
             ...(dying !== undefined ? { dying } : {}),
           };
         });

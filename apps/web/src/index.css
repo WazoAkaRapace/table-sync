@@ -1237,3 +1237,437 @@ html.ts-dark .card {
   display: inline;
   vertical-align: -0.15em;
 }
+
+/* ---------- Écran de table (/party/:id/combat/table) ----------
+   Le combat tourné vers la table : page nue (ni en-tête ni veilleurs
+   globaux), lue à 1–2 m, plein cadre. Trois colonnes — héros | ordre du
+   tour | adversaires — sous un bandeau nuit. Personne ne touche l'écran :
+   chaque combat suit, et l'état de repos est le splash de démarrage. */
+
+/* La couverture — le splash « encre vivante » (index.html, `#ts-splash`)
+   rendu réversible par cover.ts. Ces règles ne servent qu'au bundle ; la
+   gravure, elle, reste autonome dans index.html. */
+
+/* Rafraîchissement en session : html.ts-calm masque le splash de boot. La
+   couverture, elle, se montre quand l'écran de table la pose. */
+html.ts-calm #ts-splash.ts-splash--cover {
+  display: flex;
+}
+/* La ligne d'écran lecteur du boot (« Chargement… ») n'a pas de sens au repos. */
+#ts-splash.ts-splash--cover .ts-sr {
+  display: none;
+}
+/* Les traits d'encre de la couverture : ce que le MD doit savoir en posant
+   l'écran (le réseau coupé) — une ligne chacun, dans la serif de la gravure
+   (jamais la sans de l'interface).
+   La mesure déborde celle de la scène (26 rem) : une note tient sur UNE
+   ligne sur la tablette, et se replie équilibrée quand elle ne peut pas. */
+.ts-cover-note {
+  margin: 1.4rem auto 0;
+  inline-size: min(42rem, 86vw);
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-ink-600);
+}
+.ts-cover-note span {
+  display: block;
+}
+.ts-cover-note span + span {
+  margin-top: 0.4rem;
+}
+.ts-cover-note:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* La couverture se lève : les entrées one-shot du splash se rejouent À
+     L'ENDROIT — l'encre du wordmark se retire, la double règle se referme,
+     l'anneau se dé-trace, le halo s'éteint, le tampon se soulève — puis la
+     couverture fond (le retrait du boot). Les délais se lisent comme la
+     chronologie : 0 → 1,15 s. cover.ts attend `cover-lift` pour retirer
+     le nœud. */
+  #ts-splash.ts-splash--reverse {
+    animation: cover-lift 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.7s both;
+  }
+  #ts-splash.ts-splash--reverse .ts-word {
+    animation: ts-ink 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0s reverse both;
+  }
+  #ts-splash.ts-splash--reverse .rline {
+    animation: ts-rule 0.4s cubic-bezier(0.4, 0, 0.2, 1) 0.1s reverse both;
+  }
+  #ts-splash.ts-splash--reverse .rline2 {
+    animation-delay: 0.18s;
+  }
+  #ts-splash.ts-splash--reverse .ts-ring {
+    animation: ts-draw 0.55s cubic-bezier(0.4, 0, 0.2, 1) 0.15s reverse both;
+  }
+  #ts-splash.ts-splash--reverse .ts-ring2 {
+    animation: ts-ring2 0.3s linear 0.15s reverse both;
+  }
+  #ts-splash.ts-splash--reverse .ts-glow {
+    animation: ts-glow 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.25s reverse both;
+  }
+  #ts-splash.ts-splash--reverse .ts-seal {
+    animation: ts-stamp 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.55s reverse both;
+  }
+  /* Les couches vivantes s'apaisent SANS toucher à leurs animations (un
+     délai recalculé rejoue une animation finie) : la comète garde son orbite
+     et s'éteint par une animation AJOUTÉE à sa liste, les runes et les
+     poussières fondent par leur conteneur. */
+  #ts-splash.ts-splash--reverse .ts-comet {
+    animation:
+      ts-appear 0.5s ease-out 1.4s both,
+      ts-orbit 3.2s linear 1.4s infinite,
+      cover-hush 0.35s linear both;
+  }
+  #ts-splash.ts-splash--reverse .ts-motes,
+  #ts-splash.ts-splash--reverse .ts-runes {
+    transition: opacity 0.3s linear;
+    opacity: 0;
+  }
+  @keyframes cover-hush {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes cover-lift {
+    to {
+      opacity: 0;
+      filter: blur(2px);
+      transform: scale(1.012);
+    }
+  }
+}
+
+/* L'écran. L'échelle typographique tient en quelques variables, par PALIER
+   de densité (jamais de façon fluide — sur un écran lu de loin, une taille
+   ferme se lit toujours pareil) : un combat court GRANDIT (l'écran a de la
+   place), un combat dense resserre. Seul le NOM suit la largeur de sa
+   colonne (requête de conteneur), plafonné par palier : à 1024 px de large,
+   « Mira Aubedouce » tient encore sur une ligne. */
+.table-root {
+  --t-name-max: 1.8rem;
+  --t-name-ratio: 7.7;
+  --t-state: 1.3rem;
+  --t-chip: 1.1rem;
+  --t-num: 1.25rem;
+  --t-pill: 1.55rem;
+  --t-mark: 0.85rem;
+  /* Le nom de qui joue, en tête du combat — un seul cran, tous paliers : la
+     scène ne l'accueille que si elle a la place, jamais elle ne le rétrécit. */
+  --t-turn: 4.75rem;
+  @apply fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden text-ink-900;
+}
+/* Combat court (≤ 5 combattants) : tout monte d'un cran. */
+.table-root[data-density='sparse'] {
+  --t-name-max: 2.5rem;
+  --t-name-ratio: 10.5;
+  --t-state: 1.65rem;
+  --t-chip: 1.35rem;
+  --t-num: 1.6rem;
+  --t-pill: 1.9rem;
+  --t-mark: 1rem;
+}
+.table-root[data-density='dense'] {
+  --t-name-max: 1.45rem;
+  --t-name-ratio: 6.2;
+  --t-state: 1.1rem;
+  --t-chip: 0.95rem;
+  --t-num: 1.05rem;
+}
+
+.table-band {
+  @apply bg-night-900 pt-[env(safe-area-inset-top)] text-night-50;
+}
+.table-band-in {
+  @apply flex min-h-14 items-center gap-4 px-6 py-1;
+}
+.table-band-name {
+  @apply line-clamp-2 min-w-0 flex-1 font-display text-[1.55rem] font-semibold leading-tight;
+}
+/* Notes d'état du bandeau : à voix basse, mais lisibles depuis la place du
+   MD — jamais en 12 px. Le point est celui de l'indicateur de synchro. */
+.table-band-status {
+  @apply flex shrink-0 flex-col items-end gap-0.5 text-right font-sans text-[0.95rem] leading-snug text-night-100;
+}
+.table-band-offline {
+  @apply inline-flex items-center gap-2 font-semibold;
+}
+.table-band-dot {
+  @apply h-2.5 w-2.5 shrink-0 rounded-full bg-red-400;
+}
+.table-band-round {
+  @apply shrink-0 font-mono text-[1.35rem] font-semibold;
+}
+
+/* La scène centre le combat dans le cadre : un combat court se tient au
+   milieu de l'écran. Des marges automatiques, pas `justify-content` — quand
+   le combat dépasse le cadre, elles retombent à zéro et chaque colonne
+   reprend son défilement propre (têtes de colonne en place). La scène est
+   le bloc qui glisse (`motion.ts`) : le nom de qui joue et les camps font
+   UN, ils se recentrent ensemble. Le cadre sert de conteneur au nom. */
+.table-stage {
+  @apply flex min-h-0 flex-col;
+  container-type: inline-size;
+}
+.table-scene {
+  @apply m-auto flex min-h-0 w-full shrink flex-col;
+}
+.table-cols {
+  @apply grid min-h-0 w-full shrink gap-5 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3;
+  grid-template-columns: minmax(0, 1fr) 21.5rem minmax(0, 1fr);
+}
+/* À QUI LE TOUR — le nom du combattant courant, en grand, en tête du combat.
+   L'écran ne l'accueille que si la scène a la place (TableCombatScreen la
+   mesure avant de peindre) : sans elle il sort du flux, le combat reste
+   entier et centré. Un nom ne se tronque jamais ici non plus : il tient sur
+   UNE ligne, sa taille suit sa longueur (requête de conteneur du cadre),
+   plafonnée à `--t-turn` ; et sa ligne garde TOUJOURS la hauteur d'un nom
+   plein — le combat ne tressaute pas d'un tour à l'autre quand le nom
+   s'allonge. `data-out` : hors du flux, invisible, mais toujours mesurable. */
+.table-turn {
+  @apply m-0 shrink-0 px-6 pb-2 text-center font-display font-semibold text-ink-900;
+  font-size: clamp(1.5rem, calc(138cqi / var(--turn-chars, 12)), var(--t-turn));
+  line-height: calc(1.1 * var(--t-turn));
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.table-turn[data-out] {
+  position: absolute;
+  visibility: hidden;
+}
+/* Le compte d'un groupe (« ×3 ») ne compte pas dans la hauteur de la ligne :
+   un inline plus petit aligné à sa propre boîte l'allongeait de 14 px, et le
+   combat tressautait de trois pixels entre un nom seul et un groupe. */
+.table-turn .table-count {
+  line-height: 0;
+}
+/* Un camp vide (duel entre personnages seuls, embuscade sans héros…) ne
+   laisse pas un tiers blanc : les colonnes restantes se serrent au centre,
+   à la largeur qu'elles avaient. */
+@media (min-width: 901px) and (orientation: landscape) {
+  .table-cols[data-camps='heroes'] {
+    grid-template-columns: minmax(0, 23.4rem) 21.5rem;
+    justify-content: center;
+  }
+  .table-cols[data-camps='foes'] {
+    grid-template-columns: 21.5rem minmax(0, 23.4rem);
+    justify-content: center;
+  }
+  .table-cols[data-camps='none'] {
+    grid-template-columns: 21.5rem;
+    justify-content: center;
+  }
+}
+/* Portrait (ou écran étroit) : la colonne du tour d'abord, puis les camps —
+   le défilement revient, personne ne lit un écran posé à plat à 2 m. Les
+   colonnes y sont larges : le nom monte à son plafond haut. */
+@media (max-width: 900px), (orientation: portrait) {
+  .table-root {
+    --t-name-max: 2.5rem;
+    --t-name-ratio: 5.6;
+    --t-pill: 1.9rem;
+    position: static;
+    display: block;
+    min-height: 100dvh;
+    overflow: auto;
+  }
+  .table-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table-spine-col {
+    order: -1;
+  }
+  /* Écran étroit : la note d'état descend sous le nom, elle ne le presse pas. */
+  .table-band-in {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .table-band-status {
+    order: 3;
+    flex-basis: 100%;
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+.table-col {
+  @apply flex min-h-0 flex-col;
+  container-type: inline-size;
+}
+/* Tête de colonne : la double règle de tête (or pâle + filet profond à 3 px). */
+.table-colhead {
+  @apply relative border-t-2 border-parchment-400 pb-2 pt-2.5 text-center font-display text-[1.35rem] font-semibold leading-tight text-ink-700;
+}
+.table-colhead::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0 auto 0;
+  border-top: 1px solid var(--color-parchment-300);
+}
+.table-list {
+  @apply min-h-0 flex-1 list-none overflow-y-auto border-t border-parchment-200;
+}
+
+/* Carte d'un camp : surface réglée (filet en pied), le combattant courant
+   porte le sang — bordure teintée et fond lavé, l'unique sang de l'écran. */
+.table-card {
+  @apply rounded-xl border border-b-parchment-200 border-x-transparent border-t-transparent px-2.5 py-2 transition-colors duration-[450ms] motion-reduce:transition-none;
+}
+.table-card--now {
+  @apply border-blood-300 bg-blood-50;
+}
+.table-card-top {
+  @apply flex items-baseline justify-between gap-3;
+}
+/* Le nom d'un combattant ne se TRONQUE jamais sur un écran public : il se
+   replie (lignes équilibrées), à la taille de sa colonne. */
+.table-name {
+  @apply min-w-0 font-display font-semibold;
+  font-size: min(var(--t-name-max), calc(var(--t-name-ratio) * 1cqi));
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.table-init {
+  @apply shrink-0 font-mono text-[length:var(--t-num)] text-ink-500;
+}
+/* « ×2 » après un nom de groupe : plus petit, encre discrète, SUR LA LIGNE du
+   nom — à une distance qui se lit (em : la pause suit la taille du nom). */
+.table-count {
+  @apply text-[0.72em] text-ink-400;
+  margin-left: 0.32em;
+}
+/* Le repère d'une ligne (RowMark) : un trait puis le mot — « En jeu » (sang)
+   au-dessus de la carte du combattant courant, « Ensuite » (encre) au-dessus
+   du créneau suivant dans la colonne du tour. */
+.table-rowmark {
+  @apply inline-flex items-center gap-2 font-sans text-[length:var(--t-mark)] font-semibold uppercase leading-none tracking-[0.16em];
+}
+.table-rowmark::before {
+  content: '';
+  @apply h-[2px] w-5 rounded-full;
+  background: currentColor;
+}
+.table-rowmark--now {
+  @apply text-red-700;
+}
+.table-rowmark--next {
+  @apply text-ink-600;
+}
+.table-card > .table-rowmark--now {
+  @apply mb-1;
+}
+.table-mark {
+  @apply me-2 inline-block h-3 w-3 shrink-0 rounded-full align-middle;
+}
+.table-hp {
+  @apply mt-1.5 flex items-center gap-3;
+}
+.table-num {
+  @apply shrink-0 font-mono text-[length:var(--t-num)] font-semibold;
+}
+.table-chips {
+  @apply mt-1.5 flex flex-wrap gap-1.5;
+}
+.table-chip {
+  @apply rounded-lg bg-orange-100 px-2.5 py-0.5 text-[length:var(--t-chip)] leading-snug text-orange-700;
+}
+/* Un héros à terre est CE que la table doit voir : la pastille pèse son poids. */
+.table-chip--dying {
+  @apply rounded-lg bg-red-100 px-2.5 py-0.5 text-[length:var(--t-chip)] font-semibold leading-snug text-red-700;
+}
+.table-feel {
+  @apply flex items-center gap-2 text-[length:var(--t-state)] italic leading-snug text-ink-700;
+}
+.table-feel-dot {
+  @apply h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/85;
+}
+.table-member {
+  @apply text-[length:var(--t-state)] leading-snug;
+}
+/* Le numéro d'un membre de groupe masqué — le même mono que les initiatives. */
+.table-member-num {
+  @apply font-mono font-bold;
+}
+
+/* La colonne du tour : un créneau par combattant (ou par groupe). Le
+   créneau courant est nuit, « Ensuite » surplombe le suivant, les servis
+   s'effacent sous le filet de manche. */
+.table-spine {
+  @apply relative min-h-0 flex-1 list-none overflow-y-auto border-t border-parchment-200;
+}
+.table-spine-row {
+  @apply relative flex items-center gap-3 border-b border-parchment-200 px-3 py-2.5 font-display text-[length:var(--t-state)] leading-tight text-ink-900;
+}
+.table-spine-row--now {
+  @apply my-1.5 rounded-xl border-b-transparent bg-night-900 py-3 text-[length:var(--t-pill)] font-bold text-night-50;
+}
+.table-spine-row--served {
+  @apply text-ink-400;
+}
+/* La relève : le créneau en vol garde l'allure de la pilule courante,
+   soulevé au-dessus du rang (TableSpine le pose et le retire en WAAPI), et
+   se pose en encre pâle. PAS de marge : un créneau dont la boîte changerait
+   au décollage se lirait « déplacé » au rendu suivant — et un rendu sans
+   rapport (un point de vie qui tombe) coupait le vol. */
+.table-spine-row--flight {
+  @apply rounded-xl border-b-transparent bg-night-900 py-3 text-[length:var(--t-pill)] font-bold text-night-50;
+  z-index: 3;
+  box-shadow: 0 12px 28px rgb(42 31 20 / 0.24);
+}
+.table-spine-row--next {
+  /* L'air au-dessus du créneau suivant est une MARGE, pas un remplissage :
+     le texte du créneau ne bouge pas d'un poil quand « Ensuite » s'y pose —
+     pendant l'attente de la cascade, un remplissage l'aurait fait plonger
+     dans la rangée du dessous. */
+  margin-top: 1.625rem;
+}
+.table-ensuite {
+  @apply absolute top-[-1rem] left-9;
+}
+/* Le nom d'un créneau se replie, jamais ne se tronque. */
+.table-spine-label {
+  @apply min-w-0;
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* La pastille de couleur : boîte centrée dans la ligne, l'encre des capitales
+   est plus haute — un rien de corps la remet à hauteur d'œil (2 px relevés). */
+.table-spine-mark {
+  @apply relative -top-[0.105em] h-3 w-3 shrink-0 rounded-full border-2 border-ink-400;
+}
+.table-spine-row--now .table-spine-mark,
+.table-spine-row--flight .table-spine-mark {
+  @apply border-parchment-50 bg-parchment-50;
+}
+.table-spine-init {
+  @apply ml-auto shrink-0 pl-2 font-mono text-[length:var(--t-num)] text-ink-400;
+}
+.table-spine-row--now .table-spine-init,
+.table-spine-row--flight .table-spine-init {
+  @apply text-night-100;
+}
+/* Sur la pilule nuit, le compte d'un groupe se lit comme le reste. */
+.table-spine-row--now .table-count,
+.table-spine-row--flight .table-count {
+  @apply text-night-100;
+}
+.table-spine-round {
+  @apply my-2 border border-parchment-200 border-x-parchment-300 py-1.5 text-center font-mono text-lg text-ink-400;
+}
+
+/* États calmes : réservé au MD, chargement impossible. */
+.table-calm {
+  @apply flex min-h-dvh flex-col items-center justify-center gap-3 px-8 text-center;
+}
+.table-calm-title {
+  @apply font-display text-2xl font-semibold text-ink-900;
+}
+.table-calm-text {
+  @apply text-base text-ink-500;
+}

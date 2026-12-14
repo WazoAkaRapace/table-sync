@@ -2318,5 +2318,21 @@
   "armure.apercu.cap": "+ DEX (max +2)",
   "armure.apercu.fixe": "fixe",
   "inv.armure.apercu.chiffre": "CA calculée : {{ac}}",
-  "rangee.ca.calcullee": "CA calculée sur ce personnage"
+  "rangee.ca.calcullee": "CA calculée sur ce personnage",
+  "table.ecran.de.table": "Écran de table",
+  "table.ecran.de.table.title": "Le combat tel que la table le lit — s'ouvre dans un nouvel onglet, à poser face aux joueurs",
+  "table.les.heros": "Les héros",
+  "table.les.adversaires": "Les adversaires",
+  "table.ordre.du.tour": "Ordre du tour",
+  "table.ensuite": "Ensuite",
+  "table.en.jeu": "En jeu",
+  "table.cond.duree_one": "{{count}} tour",
+  "table.cond.duree_other": "{{count}} tours",
+  "table.resume.avec.suivant": "Au tour de {{name}}. Ensuite {{next}}. Tour {{round}}.",
+  "table.resume.seul": "Au tour de {{name}}. Tour {{round}}.",
+  "table.reserve.md": "L'écran de table est réservé au MD",
+  "table.reserve.texte": "Seul le maître du donjon peut l'ouvrir.",
+  "table.hors.ligne": "Hors ligne — le combat affiché peut ne plus être à jour",
+  "table.creature.inconnue": "Créature inconnue",
+  "table.impossible.de.charger": "L'écran de table n'a pas pu charger le groupe."
 }

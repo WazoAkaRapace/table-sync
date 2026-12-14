@@ -50,6 +50,15 @@ typography:
   mono:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
     fontSize: "0.875rem"
+  kiosk-band:
+    fontFamily: "Cinzel, Georgia, serif"
+    fontWeight: 600
+    fontSize: "1.55rem"
+    lineHeight: 1.25
+  kiosk-figure:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontWeight: 600
+    fontSize: "1.35rem"
 rounded:
   control: "12px"
   card: "16px"
@@ -223,6 +232,20 @@ comme un instrument.
 
 - **Display** (Cinzel 700, `text-2xl`/`sm:text-3xl`, `leading-tight`):
   titre de page centré, nom de rencontre, nom du combattant à la scène.
+- **Échelle de l'écran de table** (kiosque, lue à 1–2 m —
+  `pages/table/`, frontmatter `kiosk-band` et `kiosk-figure`) : deux
+  paliers déclarés — `kiosk-band` (Cinzel 600, `text-[1.55rem]` : nom de
+  rencontre du bandeau nuit) et `kiosk-figure`
+  (mono 600, `text-[1.35rem]` : « Tour N », têtes de colonne). Le reste
+  vit en variables de `.table-root` (nom plafonné à 1.8rem, état 1.3rem,
+  pastille 1.1rem, chiffre 1.25rem, pilule du créneau courant 1.55rem,
+  repère de ligne 0.85rem), par TROIS paliers de densité fermes
+  (`tableDensity` — jamais fluide) : un combat COURT (≤ 5 combattants)
+  monte d'un cran (2.5rem / 1.65 / 1.35 / 1.6rem, pilule 1.9rem) — l'écran
+  a de la place et la table est tout aussi loin ; un combat DENSE (≥ 6
+  héros ou ≥ 7 monstres) resserre (1.45 / 1.1 / 0.95 / 1.05rem) pour
+  tenir sans défiler. Seul le nom suit la largeur de sa colonne, sous le
+  plafond de son palier (2.5rem en portrait, où les colonnes sont larges).
 - **Section title** (Cinzel 600, `text-lg` — `.section-title`): LE style
   de titre de section, sur tout `h2` de carte ou de feuille.
 - **Titre d'entrée** (Cinzel 600, `text-lg`→`text-2xl` selon le cycle de
@@ -320,6 +343,8 @@ pour le reste, chaque verbe à taille de combat (≥ 44 px). Composants dans
 | `CharacterStateBand` | bandeau d'état de la fiche joueur | rail réglé épinglé + jumeau fixe compact au défilement (`band-drop`) ; le flux ne change jamais de hauteur |
 | `CombatWidget` | bande de combat d'en-tête (lg+, fiche du joueur uniquement) | pilule portaled dans `#header-combat-slot` ; `.combat-strip` scope les tailles compactes (les `.btn-*` hors couches écrasent les utilitaires) |
 | `InitiativeStrip` | rail d'initiative de la fiche joueur (mobile et desktop, sous le bandeau d'état, propriétaire uniquement) | lecture seule, dialecte de l'échelle de la page Combat (dent 52 px : initiative mono, marque de couleur, nom, compte de conditions, HpBar si visible, état apparent sinon) ; ORDRE CIRCULAIRE — le courant (son groupe) ouvre la marche, les déjà servis ferment la file après le filet de manche (`Tour {round+1}`, mono, filets `parchment-300`) posé à l'enroulement de l'ordre (absent quand le premier de l'ordre tient le tour) ; MOTION SIGNÉE, la relève : la dent servie QUITTE la tête — soulevée du plan du rail (12 px, ombre de vol), elle survole la file et se pose en queue, seule au-dessus du rang (620 ms WAAPI) — PUIS la file cascade d'une place vers la tête, l'une après l'autre (base 520 ms, écart 55 ms plafonné 8, glissement 300 ms ; la nouvelle meneuse première, le filet de manche AVEC elle) ; un groupe servi voyage en bande décalée de 50 ms ; mesure au rect du `<li>` relatif à l'ol (+ scrollLeft), allure par PLACEMENT de keyframes linéaires (easing par keyframe + offsets explicites = segments faussés en Chromium), interruption propre (vols annulés avant rejeu), vols retardés tenus à leur point de départ (fill backwards pendant le délai), retour du défilement à 0, sang par colors 450 ms ; ne vit que sur la SIGNATURE d'ordre (PV/conditions/largeurs ne bougent rien), réordonnancement structurel = glissement groupé discret ; reduced-motion = réassise immédiate ; ARRIVÉE = le deal — repère posé puis dents glissées depuis la droite une à une (`.rail-deal`, 520 ms, stagger inline plafonné 7 × 60 ms, sur le `<li>`, délai FIGÉ au montage et classe retirée à l'animationend : un `animation-delay` recalculé rejoue une animation finie, et Chromium rejoue les animations d'un `<li>` déplacé — la « re-distribution fantôme ») ; filet posé en fondu (`.rail-filet-in`) puis il cascade comme une dent ; FIN = la distribution rappelée — dents vers le haut + fourreau qui se referme (`.rail-exiting .rail-item`, 700 ms au total, la page anime la hauteur) ; propre dent du joueur anneautée d'encre (`ring-ink-400`), tête de rail = repère de manche (« Tour N » mono seul, pas un lien — la porte vers le traqueur vit hors du rail) ; helpers partagés dans `combatDisplay.ts` ; données du cache partagé `['combat-encounters']`, zéro requête propre |
+| `TableCombatScreen` | l'écran de table (`/party/:id/combat/table`) — le combat tourné vers les joueurs, posé une fois sur la tablette et plus jamais touché | page NUE (ni en-tête ni veilleurs globaux : `App.tsx` monte la route hors coquille) ; REPOS = le splash de démarrage en couverture (`cover.ts`), COMBAT = trois camps sous un bandeau nuit ; MD seul, monstres rédigés côté serveur (`?view=table`) ; rien à cliquer — l'écran suit chaque combat par le direct |
+| `TableSpine` / `motion.ts` | la colonne du tour de l'écran de table, et les glissements de sa scène | un créneau par combattant ou groupe, ordre circulaire lu à l'initiative ; LA RELÈVE (voir « Motion ») ; `useSceneGlide` fait glisser ce qui change de place — places lues sur la mise en page, relative au parent |
 | `ConfirmButton` | suppression en deux temps — LE motif des suppressions de contenu | arme le contrôle **sur place** (rouge + `pulse-warn`), 4 s puis retombe, Échap/blur désarment |
 | `TabButton` | onglets internes des pages-outil | souligné sang sur l'actif, encre au repos |
 | `ToastStack` / `Toast` | retours d'action | bas d'écran, `aria-live` |
@@ -590,6 +615,95 @@ Ses règles, à réutiliser pour toute animation hors React :
   rafraîchissement saute le splash ENTIEREMENT, l'app peint directement
   (une PWA relancée ouvre une nouvelle session → la gravure rejoue).
 
+**Couverture de l'écran de table.** Ce même nœud sert d'état de repos à
+l'écran de table — `cover.ts` le réclame, le clone, le rejoue et l'inverse
+(voir « L'écran de table » ci-après). La gravure, elle, n'a pas bougé d'un
+pixel.
+
+## L'écran de table — le combat tourné vers la table (`pages/table/`, `/party/:id/combat/table`)
+
+Une tablette posée une fois face aux joueurs, connectée en tant que MD, et
+que plus personne ne touche : chaque combat suit, tout seul. Deux états,
+une même gravure entre eux.
+
+**REPOS — la couverture.** Pas de combat en cours : l'écran montre le
+splash « encre vivante » tel quel (le nœud du boot, que `cover.ts`
+réclame), ses couches vivantes continues — comète, runes, poussières —
+comme au premier lancement. Une ligne d'encre sous la double règle,
+seulement quand le MD doit la lire : réseau coupé (serif de la gravure,
+largeur bornée à 42rem et lignes équilibrées ; `role="status"` — et le
+sceau se tait alors, `aria-hidden`).
+
+**COMBAT — trois camps sous un bandeau nuit.** L'écran range le combat en
+trois régions : **les héros** (gauche), **l'ordre du tour** (centre),
+**les adversaires** (droite) — le champ de bataille partagé entre la
+table et l'écran, l'ordre circulaire en colonne vertébrale. Quand la scène
+a la place en hauteur (aucune colonne ne défile, 48 px d'air au moins), le
+nom du combattant courant ouvre le combat EN GRAND (`--t-turn`, 4.75rem,
+Cinzel 600, centré au-dessus des colonnes, ajusté à sa longueur pour tenir
+sur une ligne) ; sinon il sort du flux (`data-out`) et le combat recentre.
+En portrait (colonnes empilées), il reste en tête du combat.
+
+- **Le bandeau** (`night-900`) : nom de la rencontre à gauche en
+  `kiosk-band`, « Tour N » à droite en `kiosk-figure` — l'unique endroit
+  du combat où le mot s'écrit en entier. La note d'état y vit à voix basse
+  mais lisible depuis la place du MD (sans 0.95rem, à droite sous le tour :
+  « Hors ligne » et son point rouge — celui de l'indicateur de synchro de
+  l'app) ; en écran étroit elle descend sous le nom, elle ne le presse
+  jamais.
+- **Les cartes** : nom en Cinzel à `--t-name`, initiative en mono, puis la
+  vie telle que la table la lit — chiffres et `HpBar` md pour un
+  personnage, UNE formule d'état apparent (point coloré + italique) pour
+  un monstre ; conditions en pastilles (`orange-100` / `orange-700`,
+  bougie comprise) avec leur durée restante. « À terre — jets de
+  sauvegarde » pèse son poids (pastille grasse `red-100` / `red-700`) : un
+  héros tombé est CE que la table doit voir. Le compte d'un groupe (« ×2 »)
+  suit le nom sur sa ligne, plus petit, en encre discrète.
+- **La colonne du tour** : un créneau par combattant ou par groupe de
+  monstres, dans l'ordre circulaire (`circularTurnOrder`, partagé avec
+  `InitiativeStrip`) — le courant en tête, un filet « Tour N+1 » là où
+  l'ordre s'enroule, les déjà servis en encre pâle. Le créneau courant est
+  une pilule nuit (`kiosk-band`). L'ordre se lit à l'initiative : le
+  serveur range les vaincus en fin de liste, l'écran les rend à leur rang —
+  un groupe à moitié tombé reste UN créneau (« Créature inconnue ×3 ») du
+  côté du filet où il a joué ; un vaincu seul se lit servi après le filet
+  s'il avait joué, barré avant sinon.
+- **Le repère d'une ligne** (`RowMark`) : un trait puis le mot en
+  capitales espacées — « En jeu » (`red-700`) au-dessus de la carte du
+  combattant courant, « Ensuite » (`ink-600`) au-dessus du créneau
+  suivant — l'air au-dessus de ce créneau est une MARGE, jamais un
+  remplissage : son texte ne bouge pas d'un poil quand le repère s'y pose.
+  La carte courante porte en plus la teinte sang (`blood-50`, bordure
+  `blood-300`) : l'unique sang de l'écran.
+- **Un nom ne se tronque jamais.** Il se replie (lignes équilibrées) —
+  « Créature inconnue ×2 » est l'étiquette la plus lue d'un écran public.
+  Le nom suit la largeur de sa colonne (`cqi`, plafonné au palier) : à
+  1024 px, « Mira Aubedouce » tient sur une ligne.
+- **Un groupe masqué ne répète pas son nom** : la carte dit « Créature
+  inconnue ×2 », chaque membre n'est qu'un numéro (le rang d'insertion,
+  celui du traqueur du MD) suivi de son état ; un vaincu lit « 1 · vaincu ».
+- **Cadre** : la scène centre les trois camps dans l'écran (marges
+  automatiques — un combat plus haut que le cadre reprend le défilement
+  par colonne, têtes en place ; seul le combattant courant y est recentré,
+  et la colonne ne défile que si elle DÉBORDE vraiment, lu sur la mise en
+  page). Un camp VIDE — duel entre personnages, embuscade sans héros — ne
+  laisse pas un tiers blanc : les colonnes restantes se serrent au centre,
+  à la largeur qu'elles avaient (`tableCamps`, `data-camps`). Portrait ou
+  moins de 900 px : la colonne du tour d'abord, puis les camps,
+  défilement revenu — mais la page ne défile jamais d'elle-même.
+
+**Rédaction.** Le MD y lit SA rencontre comme la table : le détail arrive
+en `?view=table` (monstres rédigés côté serveur — nom masqué, vie → état
+apparent —, personnages entiers). Un nom masqué ne quitte jamais le
+serveur vers l'écran tourné vers les joueurs ; dans une interface en
+anglais, l'écran le dit dans sa langue (« Unknown creature »,
+`useCombatantName`), les états aussi (`conditionLabel`). Joueur simple :
+état calme « réservé au MD », jamais de couverture.
+
+**L'écran reste allumé** tant qu'il est visible (Wake Lock API,
+`useWakeLock`), redemandé au retour du premier plan — en silence, sans
+note à l'écran si le navigateur le refuse.
+
 ## Motion
 
 Une seule courbe de sortie : `cubic-bezier(0.16, 1, 0.3, 1)`. Entrées courtes
@@ -631,9 +745,41 @@ fondu du fond + l'image qui se pose de 0.96 à 1 (`.viewer-enter` /
 `.viewer-image-enter`) — le zoom, lui, n'anime JAMAIS (outil de lecture).
 Le PNJ et les grilles de cartes arrivent par UN `register-rise` sur le
 conteneur (le montage ne joue qu'une fois), pas un par carte.
+L'écran de table a DEUX moments, et rien d'autre. **La relève de la
+couverture** : un combat démarre → la gravure se joue À L'ENDROIT
+(0 → 1,15 s — l'encre du wordmark se retire, la double règle se referme,
+l'anneau de braise se dé-trace, le halo s'éteint, le tampon se soulève en
+dernier) pendant que le combat, déjà rangé dessous, apparaît au travers du
+parchemin qui fond ; le combat se termine → la couverture se repose par la
+chorégraphie d'entrée du boot. Les entrées one-shot sont COUPÉES puis
+relancées en `reverse` (`cover.ts`) — un simple changement de délai ne
+relance pas une animation finie partout —, les couches vivantes gardent
+leur animation et s'apaisent par opacité. **Le passage de tour — LA RELÈVE**
+(`TableSpine`), le même geste que le rail de la fiche : UN créneau voyage
+le premier, celui qui traverse la file — soulevé en pilule nuit au-dessus
+du rang (520 ms), il occulte proprement la file qu'il traverse, puis se
+pose et S'ÉTEINT : teintes et taille fondent ensemble (260 ms — la pilule
+se dégonfle en créneau servi). PUIS la file cascade d'une place, de la
+tête vers la queue (420 ms, départ 220 ms, écart 45 ms plafonné à 6,
+remplissage `backwards`). Le filet « Tour N+1 » est DE la file : il
+glisse avec ses voisins. Ce qui n'a pas d'ancienne place — un renfort, un
+filet qui se pose, la marque « Ensuite » — ne se montre qu'une fois les
+créneaux voisins rangés (120 ms après leur départ, fondu 200 ms).
+**La scène glisse au lieu de sauter** (`motion.ts`, `useSceneGlide`) :
+une carte qui gagne ou perd une ligne — le repère « En jeu » qui change
+de camp, une pastille qui expire — déplace les cartes du dessous et
+recentre le bloc entier ; les unes et l'autre glissent (420 ms) au lieu
+de sauter d'une image à l'autre. Les places se lisent toujours sur la
+MISE EN PAGE, RELATIVE AU PARENT (un ancêtre qui prend une transform
+devient l'`offsetParent` de tout ce qu'il porte) : un rendu qui ne
+déplace rien n'interrompt jamais un mouvement en cours, et la pilule en
+vol ne change pas de boîte (un soin qui tombe pendant le vol ne le
+coupe pas). Aucune animation CSS sur les créneaux, un nouveau combat
+arrive sans glissement.
 Tout est coupé sous
 `prefers-reduced-motion: reduce`, avec un état statique lisible quand le
-mouvement porte l'information (anneau « à toi de jouer » sans animation).
+mouvement porte l'information (anneau « à toi de jouer » sans animation,
+couverture de l'écran de table retirée sans chorégraphie).
 
 ## Accessibilité
 
@@ -643,3 +789,7 @@ décoratifs — filets du registre, ordinaux romains — sont `aria-hidden`.
 Barres = `progressbar`
 avec `aria-valuetext` en français (« 8/20 PV », « 0.0 kg sur 120 kg »).
 Dialogues = `role="dialog"` + `aria-modal` + Échap.
+L'écran de table s'écoute autant qu'il se lit : chaque région est nommée,
+le bandeau porte un résumé `aria-live` (« Au tour de X. Ensuite Y. Tour
+N. »), chaque créneau déclare son verbal en sr-only et le courant porte
+`aria-current` — doublé par la teinte, jamais porté par elle seul.

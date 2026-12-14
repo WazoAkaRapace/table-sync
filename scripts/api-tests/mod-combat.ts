@@ -829,6 +829,58 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     'Créature inconnue',
     're-hidden → placeholder again',
   );
+
+  // ---------- Écran de table (?view=table) ----------
+  // Le MD y lit SA rencontre comme la table : monstres rédigés (nom masqué,
+  // slug, PV, CA → état apparent), personnages entiers. Le vrai nom ne doit
+  // JAMAIS quitter le serveur sur cette lecture.
+  r = await api(base, 'GET', `/api/encounters/${encMask.id}?view=table`, {
+    token: fx.gm.token,
+  });
+  eq(r.status, 200, 'table view: GM detail');
+  const tMasked = r.data.encounter.combatants.find((c: any) => c.id === masked1.id);
+  eq(tMasked.name, 'Créature inconnue', 'table view: masked monster reads the placeholder');
+  eq(tMasked.monsterSlug, null, 'table view: masked slug redacted');
+  eq(tMasked.nameHidden, true, 'table view: mask flag travels');
+  eq(tMasked.hitPoints, null, 'table view: masked monster HP redacted');
+  eq(tMasked.maxHitPoints, null, 'table view: masked monster max HP redacted');
+  eq(tMasked.armorClass, null, 'table view: masked monster AC redacted');
+  ok(tMasked.feeling !== undefined, 'table view: masked monster gets a feeling tier');
+  const tOpen = r.data.encounter.combatants.find((c: any) => c.id === openMon.id);
+  eq(
+    tOpen.name,
+    srv.query('SELECT name_fr AS n FROM monsters WHERE slug = ?', wolf.slug).n,
+    'table view: unmasked monster keeps its name',
+  );
+  eq(tOpen.hitPoints, null, 'table view: unmasked monster HP redacted too');
+  ok(tOpen.feeling !== undefined, 'table view: unmasked monster gets a feeling tier');
+  const tPlayer = r.data.encounter.combatants.find((c: any) => c.characterId === fx.charBran.id);
+  ok(tPlayer.hitPoints !== null, 'table view: player combatant keeps its HP');
+  ok(tPlayer.maxHitPoints !== null, 'table view: player combatant keeps its max HP');
+  eq(tPlayer.dying, undefined, 'table view: no dying flag on whole characters');
+  ok(
+    !JSON.stringify(r.data.encounter.combatants).includes('Ombre'),
+    'table view: real name absent from the payload',
+  );
+  // Deux corps distincts → deux ETag : un 304 de la vue MD ne peut jamais
+  // servir la vue table (le hash couvre le corps servi).
+  r = await api(base, 'GET', `/api/encounters/${encMask.id}`, { token: fx.gm.token });
+  const gmEtag = r.headers?.get('etag');
+  const rTable = await api(base, 'GET', `/api/encounters/${encMask.id}?view=table`, {
+    token: fx.gm.token,
+    headers: { 'If-None-Match': gmEtag ?? '' },
+  });
+  eq(rTable.status, 200, 'table view does not revalidate against the GM ETag');
+  // Le drapeau ne change RIEN pour un joueur : sa vue est déjà rédigée.
+  r = await api(base, 'GET', `/api/encounters/${encMask.id}?view=table`, {
+    token: fx.player.token,
+  });
+  eq(r.status, 200, 'table view flag: player detail still 200');
+  ok(
+    r.data.encounter.combatants.find((c: any) => c.characterId === fx.charBran.id).hitPoints !==
+      null,
+    'table view flag: player still reads own HP',
+  );
   await api(base, 'DELETE', `/api/encounters/${encMask.id}`, { token: fx.gm.token });
 
   // ---------- delete combatant ----------
