@@ -7,11 +7,12 @@
  */
 
 import type { Combatant, CombatantCondition } from '@table-sync/shared';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cardColorDisplay, feelingDot, feelingPhraseKey, hpVisible } from '../../combatDisplay';
 import { HpBar } from '../../components/ui';
 import { conditionLabel } from '../../i18n/labels';
+import { useFitLine } from './fitLine';
 import type { AdversaryCampEntry, HeroCampEntry } from './tableModel';
 
 /** Une pastille par condition, avec le temps qu'il lui reste à la table. */
@@ -100,14 +101,37 @@ export function useSlotName(): (slot: {
 /**
  * Le repère d'une ligne, un seul dialecte pour l'écran : un trait puis le mot
  * en capitales espacées — « En jeu » (sang) sur le combattant courant, dans
- * son camp ; « Ensuite » (encre) sur celui qui jouera après lui, dans la
- * colonne du tour.
+ * son camp ; « Ensuite » (encre) sur celui qui jouera après lui — SA carte
+ * dans son camp (il prépare son tour), son créneau dans la colonne du tour.
  */
 export function RowMark({ kind, className }: { kind: 'now' | 'next'; className?: string }) {
   const { t } = useTranslation();
   return (
     <span className={`table-rowmark table-rowmark--${kind} ${className ?? ''}`}>
       {t(kind === 'now' ? 'table.en.jeu' : 'table.ensuite')}
+    </span>
+  );
+}
+
+/**
+ * Un nom sur UNE ligne (`fitLine.ts`) : la boîte qui coupe, le texte qui
+ * rétrécit puis défile quand il dépasse. `tier` change quand la taille
+ * héritée de la ligne change (un créneau qui devient la pilule du tour).
+ */
+export function OneLine({
+  text,
+  tier,
+  className,
+}: {
+  text: string;
+  tier?: string | boolean;
+  className?: string;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  useFitLine(line, text, tier);
+  return (
+    <span ref={line} className="table-marquee">
+      <span className={`table-marquee-run ${className ?? ''}`}>{text}</span>
     </span>
   );
 }
@@ -119,13 +143,16 @@ export function HeroCard({ hero }: { hero: HeroCampEntry }) {
   return (
     <article
       className={`table-card ${hero.isCurrent ? 'table-card--now' : ''} ${
-        c.defeated ? 'opacity-55' : ''
-      }`}
+        hero.isNext ? 'table-card--next' : ''
+      } ${c.defeated ? 'opacity-55' : ''}`}
       aria-current={hero.isCurrent ? 'true' : undefined}
     >
       {hero.isCurrent && <RowMark kind="now" />}
+      {hero.isNext && <RowMark kind="next" />}
       <div className="table-card-top">
-        <h3 className={`table-name ${c.defeated ? 'text-ink-400 line-through' : ''}`}>{c.name}</h3>
+        <h3 className="table-name">
+          <OneLine text={c.name} className={c.defeated ? 'text-ink-400 line-through' : ''} />
+        </h3>
         <span className="table-init">{c.initiative ?? '—'}</span>
       </div>
       {hp && (
@@ -159,18 +186,25 @@ export function AdversaryCard({ entry }: { entry: AdversaryCampEntry }) {
   const alive = entry.members.filter((m) => !m.combatant.defeated).length;
   return (
     <article
-      className={`table-card ${entry.isCurrent ? 'table-card--now' : ''}`}
+      className={`table-card ${entry.isCurrent ? 'table-card--now' : ''} ${
+        entry.isNext ? 'table-card--next' : ''
+      }`}
       aria-current={entry.isCurrent ? 'true' : undefined}
     >
       {entry.isCurrent && <RowMark kind="now" />}
+      {entry.isNext && <RowMark kind="next" />}
       <div className="table-card-top">
-        {/* Nom, pastille et compte ne font QU'UNE ligne : elle se replie ensemble
-            (un nom masqué lit « Créature inconnue ×2 » entier, jamais tronqué). */}
+        {/* Nom, pastille et compte ne font QU'UNE ligne : la pastille ouvre, le
+            compte « ×2 » reste en bout (toujours lisible), le nom rétrécit
+            puis défile entre les deux (fitLine.ts). */}
         <h3 className="table-name">
           {mark && (
             <span aria-hidden="true" className="table-mark" style={{ backgroundColor: mark }} />
           )}
-          <span className={entry.defeated ? 'text-ink-400 line-through' : ''}>{nameOf(entry)}</span>
+          <OneLine
+            text={nameOf(entry)}
+            className={entry.defeated ? 'text-ink-400 line-through' : ''}
+          />
           {entry.isGroup && alive > 1 && <span className="table-count">×{alive}</span>}
         </h3>
         <span className="table-init">{entry.initiative ?? '—'}</span>

@@ -3,6 +3,18 @@
     "version": null,
     "sha": null,
     "date": "2026-12-15",
+    "title": "écran de table au tour suivant",
+    "items": [
+      "Le nom du combattant en haut de l'écran de table ne disparaît plus quand le tour change.",
+      "L'écran de table annonce qui jouera ensuite, sous le grand nom et sur sa carte.",
+      "Les noms trop longs de l'écran de table tiennent sur une ligne et défilent.",
+      "Le grand nom de l'écran de table reste affiché sur les écrans plus courts, en plus petit."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
     "title": "robustesse du traqueur",
     "items": [
       "Le traqueur de combat signale une demande inattendue par un message d'erreur clair au lieu d'échouer."

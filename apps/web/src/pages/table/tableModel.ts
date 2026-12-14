@@ -31,6 +31,8 @@ export interface HeroCampEntry {
   key: string;
   combatant: Combatant;
   isCurrent: boolean;
+  /** Il joue juste après le courant : la table le voit préparer son tour. */
+  isNext: boolean;
   dying: boolean;
 }
 
@@ -49,6 +51,8 @@ export interface AdversaryCampEntry {
   cardColor: string | null;
   initiative: number | null;
   isCurrent: boolean;
+  /** Le groupe (ou le monstre) joue juste après le courant. */
+  isNext: boolean;
   defeated: boolean;
   isGroup: boolean;
   members: AdversaryMemberEntry[];
@@ -223,6 +227,8 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
   if (nextSlot) nextSlot.isNext = true;
 
   const currentSlot = spine.find((it): it is TableSpineSlot => it.kind === 'slot' && it.isCurrent);
+  // Le « Ensuite » des camps : la carte du créneau qui suit le courant.
+  const isNextSlot = (key: string): boolean => nextSlot?.key === key;
 
   // ---------- 2. Camp des héros (ordre canonique serveur : init desc, vaincus en bas) ----------
   const heroes: HeroCampEntry[] = combatants
@@ -231,6 +237,7 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
       key: `c-${c.id}`,
       combatant: c,
       isCurrent: isCurrentTurnMember(combatants, turnIndex, active, c),
+      isNext: isNextSlot(`c-${c.id}`),
       dying: !c.defeated && (c.hitPoints !== null ? c.hitPoints <= 0 : c.dying === true),
     }));
 
@@ -258,6 +265,7 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
         cardColor: color,
         initiative: c.initiative,
         isCurrent,
+        isNext: isNextSlot(`g-${c.groupId}`),
         defeated,
         isGroup: orderedMembers.length > 1,
         members: orderedMembers.map((m, i) => ({
@@ -274,6 +282,7 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
         cardColor: c.cardColor,
         initiative: c.initiative,
         isCurrent: isCurrentTurnMember(combatants, turnIndex, active, c),
+        isNext: isNextSlot(`c-${c.id}`),
         defeated: c.defeated,
         isGroup: false,
         members: [{ combatant: c, label: c.name, rank: 1 }],

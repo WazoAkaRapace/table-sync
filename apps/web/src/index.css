@@ -1359,9 +1359,19 @@ html.ts-calm #ts-splash.ts-splash--reverse {
   --t-num: 1.25rem;
   --t-pill: 1.55rem;
   --t-mark: 0.85rem;
-  /* Le nom de qui joue, en tête du combat — un seul cran, tous paliers : la
-     scène ne l'accueille que si elle a la place, jamais elle ne le rétrécit. */
+  /* Le plancher d'un nom qui rétrécit pour tenir sur UNE ligne (fitLine.ts) :
+     la taille du palier dense — elle se lit à la même distance. En dessous,
+     le nom défile au lieu de disparaître. */
+  --t-name-floor: 1.45rem;
+  --t-spine-floor: 1.1rem;
+  /* Le nom de qui joue, en tête du combat — deux crans fermes, jamais fluide.
+     `--t-turn` quand la scène a la place ; `--t-turn-petit` quand elle serre
+     (un cran dessous vaut mieux qu'un nom absent). */
   --t-turn: 4.75rem;
+  --t-turn-petit: 3.25rem;
+  --turn-leading: 1.1;
+  /* Et qui vient ensuite, sous le nom de qui joue. */
+  --t-next: 2rem;
   @apply fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden text-ink-900;
 }
 /* Combat court (≤ 5 combattants) : tout monte d'un cran. */
@@ -1423,22 +1433,49 @@ html.ts-calm #ts-splash.ts-splash--reverse {
   @apply grid min-h-0 w-full shrink gap-5 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3;
   grid-template-columns: minmax(0, 1fr) 21.5rem minmax(0, 1fr);
 }
-/* À QUI LE TOUR — le nom du combattant courant, en grand, en tête du combat.
-   L'écran ne l'accueille que si la scène a la place (TableCombatScreen la
-   mesure avant de peindre) : sans elle il sort du flux, le combat reste
-   entier et centré. Un nom ne se tronque jamais ici non plus : il tient sur
-   UNE ligne, sa taille suit sa longueur (requête de conteneur du cadre),
-   plafonnée à `--t-turn` ; et sa ligne garde TOUJOURS la hauteur d'un nom
-   plein — le combat ne tressaute pas d'un tour à l'autre quand le nom
-   s'allonge. `data-out` : hors du flux, invisible, mais toujours mesurable. */
+/* À QUI LE TOUR — le nom du combattant courant, en grand, en tête du combat,
+   et QUI VIENT ENSUITE sous lui. L'écran n'accueille ce bloc que si la scène
+   a la place (TableCombatScreen la mesure avant de peindre), par ordre de
+   sacrifice : la ligne « Ensuite » se retire d'abord (le suivant reste
+   marqué dans son camp et dans la colonne du tour), le nom descend d'un cran
+   (`data-size='petit'`) avant de sortir du flux (`data-out`) — le combat reste
+   entier et centré, et le nom reste autant qu'il peut. Rien n'y bouge d'un
+   tour à l'autre : la hauteur du combat ne dépend pas de qui joue (repères
+   sans hauteur, place du filet réservée, noms sur une ligne).
+   Un nom ne se tronque jamais ici non plus : il tient sur UNE ligne, sa
+   taille suit sa longueur (requête de conteneur du cadre), plafonnée au cran ;
+   et sa ligne garde TOUJOURS la hauteur d'un nom plein — le combat ne
+   tressaute pas d'un tour à l'autre quand le nom s'allonge. */
 .table-turn {
+  --t-turn-now: var(--t-turn);
   @apply m-0 shrink-0 px-6 pb-2 text-center font-display font-semibold text-ink-900;
-  font-size: clamp(1.5rem, calc(138cqi / var(--turn-chars, 12)), var(--t-turn));
-  line-height: calc(1.1 * var(--t-turn));
+}
+.table-turn[data-size='petit'] {
+  --t-turn-now: var(--t-turn-petit);
+}
+.table-turn[data-out] {
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
+}
+.table-turn-name {
+  @apply m-0;
+  font-size: clamp(1.5rem, calc(138cqi / var(--turn-chars, 12)), var(--t-turn-now));
+  line-height: calc(var(--turn-leading) * var(--t-turn-now));
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.table-turn[data-out] {
+/* Et ensuite — le repère « Ensuite » (encre) puis le nom de qui prépare son
+   tour, en dessous : un cran dessous le nom de qui joue, dans l'encre. Lui
+   aussi tient sur UNE ligne, sa taille suit sa longueur ; hors du flux
+   (`data-out`), il reste mesurable. */
+.table-turn-next {
+  @apply m-0 mt-1 flex items-baseline justify-center gap-3 overflow-hidden text-ink-600;
+  font-size: min(var(--t-next), calc((100cqi - 12rem) / (0.62 * var(--next-chars, 8))));
+  line-height: calc(1.2 * var(--t-next));
+  white-space: nowrap;
+}
+.table-turn-next[data-out] {
   position: absolute;
   visibility: hidden;
 }
@@ -1484,6 +1521,10 @@ html.ts-calm #ts-splash.ts-splash--reverse {
   .table-spine-col {
     order: -1;
   }
+  /* La place du filet n'y engage rien : la page défile, personne ne mesure. */
+  .table-spine-void {
+    display: none;
+  }
   /* Écran étroit : la note d'état descend sous le nom, elle ne le presse pas. */
   .table-band-in {
     flex-wrap: wrap;
@@ -1511,28 +1552,44 @@ html.ts-calm #ts-splash.ts-splash--reverse {
   inset: 3px 0 auto 0;
   border-top: 1px solid var(--color-parchment-300);
 }
+/* L'air où se pose le repère du PREMIER combattant d'une colonne : un repère
+   à cheval sur le bord de sa carte (voir plus bas) dépasse d'un demi-repère
+   — une liste qui défile coupe à son bord. Toujours là : la hauteur d'une
+   colonne ne doit rien à qui joue. */
 .table-list {
   @apply min-h-0 flex-1 list-none overflow-y-auto border-t border-parchment-200;
+  padding-top: calc(var(--t-mark) / 2);
 }
 
 /* Carte d'un camp : surface réglée (filet en pied), le combattant courant
-   porte le sang — bordure teintée et fond lavé, l'unique sang de l'écran. */
+   porte le sang — bordure teintée et fond lavé, l'unique sang de l'écran.
+   Celui qui vient ENSUITE porte l'encre : bordure seule, aucun fond. */
 .table-card {
-  @apply rounded-xl border border-b-parchment-200 border-x-transparent border-t-transparent px-2.5 py-2 transition-colors duration-[450ms] motion-reduce:transition-none;
+  @apply relative rounded-xl border border-b-parchment-200 border-x-transparent border-t-transparent px-2.5 py-2 transition-colors duration-[450ms] motion-reduce:transition-none;
 }
 .table-card--now {
   @apply border-blood-300 bg-blood-50;
 }
+.table-card--next {
+  @apply border-ink-400;
+}
 .table-card-top {
   @apply flex items-baseline justify-between gap-3;
 }
-/* Le nom d'un combattant ne se TRONQUE jamais sur un écran public : il se
-   replie (lignes équilibrées), à la taille de sa colonne. */
+/* Le nom d'un combattant ne se TRONQUE jamais sur un écran public — et il
+   tient sur UNE ligne : trop long pour sa colonne, il rétrécit jusqu'au
+   plancher (`--t-fit-floor`), au-delà il défile (fitLine.ts pose `--fit`, le
+   ratio). La rangée est FLEX : pastille, nom, compte (« ×2 », qui reste en
+   bout de ligne, toujours lisible) et initiative y ont chacun leur place. Le
+   nom rétrécit DANS sa ligne (fitLine.ts) : la ligne garde la hauteur de
+   l'étage — une carte à nom long n'est pas plus courte, et le combat ne
+   tressaute pas d'un tour à l'autre. Sous prefers-reduced-motion, le nom se
+   replie, lignes équilibrées. */
 .table-name {
-  @apply min-w-0 font-display font-semibold;
+  --t-fit-floor: var(--t-name-floor);
+  @apply flex min-w-0 items-baseline font-display font-semibold;
   font-size: min(var(--t-name-max), calc(var(--t-name-ratio) * 1cqi));
   line-height: 1.15;
-  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .table-init {
@@ -1541,12 +1598,31 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 /* « ×2 » après un nom de groupe : plus petit, encre discrète, SUR LA LIGNE du
    nom — à une distance qui se lit (em : la pause suit la taille du nom). */
 .table-count {
-  @apply text-[0.72em] text-ink-400;
+  @apply shrink-0 text-[0.72em] text-ink-400;
   margin-left: 0.32em;
 }
+/* La ligne d'UN nom (fitLine.ts) : la boîte coupe, son texte défile. Le
+   raccord vertical est élargi de part et d'autre SANS prendre de hauteur
+   (marge négative en miroir) : un accent haut, une cédille basse passera
+   toujours. */
+.table-marquee {
+  @apply min-w-0 flex-1 basis-auto overflow-hidden py-[0.14em] whitespace-nowrap;
+  margin-block: -0.14em;
+}
+.table-marquee-run {
+  @apply inline-block whitespace-nowrap;
+  font-size: max(var(--t-fit-floor), calc(1em * var(--fit, 1)));
+}
+/* Un nom qui défile s'annonce : le bord d'où le texte sort se fond — un
+   demi-glyphe coupé net se lit comme une lettre. Le bord d'arrivée reste net :
+   au repos, le début du nom s'y lit entier. */
+.table-marquee[data-marquee] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.1em), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.1em), transparent);
+}
 /* Le repère d'une ligne (RowMark) : un trait puis le mot — « En jeu » (sang)
-   au-dessus de la carte du combattant courant, « Ensuite » (encre) au-dessus
-   du créneau suivant dans la colonne du tour. */
+   sur la carte du combattant courant, « Ensuite » (encre) sur la carte du
+   suivant et sur le créneau suivant dans la colonne du tour. */
 .table-rowmark {
   @apply inline-flex items-center gap-2 font-sans text-[length:var(--t-mark)] font-semibold uppercase leading-none tracking-[0.16em];
 }
@@ -1561,11 +1637,34 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .table-rowmark--next {
   @apply text-ink-600;
 }
-.table-card > .table-rowmark--now {
-  @apply mb-1;
+/* Sur une carte, le repère est posé À CHEVAL sur le bord supérieur — une
+   légende dans le trait, interrompu par le fond du parchemin. Il ne prend
+   AUCUNE hauteur : la carte de qui joue ne grandit pas quand son tour vient,
+   le combat ne tressaute pas et le nom en grand ne s'efface pas d'un tour à
+   l'autre. Un demi-repère dans le remplissage de la carte du dessus, un demi
+   dans le sien. */
+.table-card > .table-rowmark {
+  @apply absolute flex;
+  top: calc(var(--t-mark) / -2);
+  left: 0.35rem;
+  padding: 0 0.3rem;
+  background: var(--color-parchment-50);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Rien ne défile : le nom se replie, lignes équilibrées. */
+  .table-marquee,
+  .table-marquee-run {
+    overflow: visible;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .table-marquee {
+    padding-block: 0;
+    margin-block: 0;
+  }
 }
 .table-mark {
-  @apply me-2 inline-block h-3 w-3 shrink-0 rounded-full align-middle;
+  @apply me-2 inline-block h-3 w-3 shrink-0 self-center rounded-full;
 }
 .table-hp {
   @apply mt-1.5 flex items-center gap-3;
@@ -1599,9 +1698,12 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 
 /* La colonne du tour : un créneau par combattant (ou par groupe). Le
    créneau courant est nuit, « Ensuite » surplombe le suivant, les servis
-   s'effacent sous le filet de manche. */
+   s'effacent sous le filet de manche. Une FILE (flex) : les marges d'un
+   créneau n'y s'effondrent jamais sur celles de son voisin — la marge du filet
+   et l'air du créneau suivant se somaient au lieu de se confondre, et la
+   colonne garde la même hauteur où que le suivant tombe. */
 .table-spine {
-  @apply relative min-h-0 flex-1 list-none overflow-y-auto border-t border-parchment-200;
+  @apply relative flex min-h-0 flex-1 flex-col list-none overflow-y-auto border-t border-parchment-200;
 }
 .table-spine-row {
   @apply relative flex items-center gap-3 border-b border-parchment-200 px-3 py-2.5 font-display text-[length:var(--t-state)] leading-tight text-ink-900;
@@ -1632,12 +1734,43 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .table-ensuite {
   @apply absolute top-[-1rem] left-9;
 }
-/* Le nom d'un créneau se replie, jamais ne se tronque. */
+/* Le nom d'un créneau tient sur UNE ligne, comme sur les cartes : trop long,
+   il rétrécit jusqu'au plancher de la colonne, au-delà il défile (fitLine.ts).
+   Le ratio s'applique à la taille HÉRITÉE du créneau (`1em`) : un créneau qui
+   se pose et dégonfle (pilule → rang servi) emporte son nom dans le même
+   mouvement — et la pilule garde sa hauteur, nom long ou court. Le compte
+   d'un groupe reste en bout de ligne. */
 .table-spine-label {
-  @apply min-w-0;
+  --t-fit-floor: var(--t-spine-floor);
+  @apply flex min-w-0 items-baseline;
   line-height: 1.15;
-  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+/* La place du filet « Tour N+1 » est RÉSERVÉE dès qu'il n'est pas encore posé
+   (un créneau vide, invisible, en queue de file) : il apparaît au premier
+   passage de tour, et la colonne ne grandit pas d'un bloc quand l'ordre
+   s'enroule — le nom en grand, lui, ne s'efface pas ce tour-là. Un bloc vide
+   n'a pas de ligne : une espace insécable lui donne celle du filet. En queue
+   de file, sa marge du bas ne sépare rien et ne compte nulle part : la place
+   du filet (ses deux marges comprises) vit donc dans son remplissage. */
+.table-spine-round,
+.table-spine-void {
+  margin-block: 0.5rem;
+  padding-block: 0.375rem;
+  border-width: 1px;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+.table-spine-round {
+  @apply border border-parchment-200 border-x-parchment-300 text-center font-mono text-lg text-ink-400;
+}
+.table-spine-void {
+  border-color: transparent;
+  margin-bottom: 0;
+  padding-bottom: 0.875rem;
+}
+.table-spine-void::before {
+  content: '\00a0';
 }
 /* La pastille de couleur : boîte centrée dans la ligne, l'encre des capitales
    est plus haute — un rien de corps la remet à hauteur d'œil (2 px relevés). */
@@ -1659,9 +1792,6 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .table-spine-row--now .table-count,
 .table-spine-row--flight .table-count {
   @apply text-night-100;
-}
-.table-spine-round {
-  @apply my-2 border border-parchment-200 border-x-parchment-300 py-1.5 text-center font-mono text-lg text-ink-400;
 }
 
 /* États calmes : réservé au MD, chargement impossible. */
