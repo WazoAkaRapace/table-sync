@@ -260,6 +260,26 @@ function selftest(): number {
       expect: 'no-app-change',
     },
     {
+      name: 'bump de dépendance workspace deps-only (PR dependabot) : pas d’entrée',
+      files: ['apps/api/package.json', 'package-lock.json'],
+      expect: 'no-app-change',
+    },
+    {
+      name: 'bump groupé racine + web deps-only : pas d’entrée',
+      files: ['apps/web/package.json', 'package.json', 'package-lock.json'],
+      expect: 'no-app-change',
+    },
+    {
+      name: 'code applicatif + manifest (feature avec nouvelle dep) : entrée exigée',
+      files: ['apps/web/src/routes/inventory.ts', 'apps/web/package.json', 'package-lock.json'],
+      expect: 'app-change',
+    },
+    {
+      name: 'lockfile workspace (packages/shared/package-lock.json) : pas d’entrée',
+      files: ['packages/shared/package-lock.json'],
+      expect: 'no-app-change',
+    },
+    {
       name: 'liste vide : périmètre indéterminé (rien n’est exempté)',
       files: [],
       expect: 'unknown',
@@ -286,15 +306,22 @@ function botCommitted(): boolean {
 /** Fichiers dont la modification est un changement de L'APPLICATION : le code
  * des deux apps, le moteur de règles partagé, les données du jeu. Tout le
  * reste (outillage, CI, documentation, site de présentation, e2e, config et
- * dépendances à la racine) n'a rien à dire à un joueur — le lecteur du journal
- * en est un. La documentation Markdown n'en fait jamais partie, où qu'elle
- * vive (apps/web/ARCHITECTURE.md, apps/web/DESIGN.md…). Le contrat :
- * .github/skills/changelog/SKILL.md. */
+ * dépendances — à la racine COMME dans les workspaces) n'a rien à dire à un
+ * joueur — le lecteur du journal en est un. La documentation Markdown n'en
+ * fait jamais partie, où qu'elle vive (apps/web/ARCHITECTURE.md,
+ * apps/web/DESIGN.md…). Le contrat : .github/skills/changelog/SKILL.md. */
 const APP_PATH_RE = /^(apps|packages|data)\//;
 const DOC_RE = /\.md$/i;
+/** Manifests et lockfiles de dépendances (racine ou workspace) : un bump de
+ * dépendance n'est pas un changement applicatif — le PR ne peut pas porter
+ * d'entrée (bot) et ne dit rien au joueur. Une PR qui CHANGE du code garde
+ * un fichier applicatif détectable, l'exemption ne s'applique donc qu'aux
+ * PR ne touchant QUE ces fichiers (deps-only). */
+const DEP_FILE_RE =
+  /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$|^\/?(apps|packages)\/[^/]+\/(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/;
 
 function appFiles(files: string[]): string[] {
-  return files.filter((f) => APP_PATH_RE.test(f) && !DOC_RE.test(f));
+  return files.filter((f) => APP_PATH_RE.test(f) && !DOC_RE.test(f) && !DEP_FILE_RE.test(f));
 }
 
 type Scope = 'app-change' | 'no-app-change' | 'unknown';
