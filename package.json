@@ -50,7 +50,7 @@
     "concurrently": "^10.1.0",
     "drizzle-orm": "^0.45.3",
     "jscpd": "^5.4.3",
-    "oxfmt": "^0.81.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.96.0",
     "playwright": "^1.66.0",
     "tsx": "^4.23.15",
