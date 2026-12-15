@@ -3,6 +3,17 @@
     "version": null,
     "sha": null,
     "date": "2026-12-15",
+    "title": "verdict de l'écran de table",
+    "items": [
+      "À la fin d'un combat, l'écran de table annonce son issue, animée selon le résultat.",
+      "Chaque issue du combat a son motif sonore sur l'écran de table.",
+      "L'écran de table reste animé en attendant le prochain combat."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
     "title": "nouveautés au rafraîchissement après une mise à jour",
     "items": [
       "Le popup « ce qui a changé » remonte de nouveau après une mise à jour de l'app : tout le lot de nouveautés s'affiche, plus seulement la dernière entrée."

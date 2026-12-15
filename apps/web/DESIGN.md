@@ -627,21 +627,32 @@ Ses règles, à réutiliser pour toute animation hors React :
 **Couverture de l'écran de table.** Ce même nœud sert d'état de repos à
 l'écran de table — `cover.ts` le réclame, le clone, le rejoue et l'inverse
 (voir « L'écran de table » ci-après). La gravure, elle, n'a pas bougé d'un
-pixel.
+pixel — mais la couverture respire : voir REPOS ci-après.
 
 ## L'écran de table — le combat tourné vers la table (`pages/table/`, `/party/:id/combat/table`)
 
 Une tablette posée une fois face aux joueurs, connectée en tant que MD, et
-que plus personne ne touche : chaque combat suit, tout seul. Deux états,
-une même gravure entre eux.
+que plus personne ne touche : chaque combat suit, tout seul. Trois
+moments — le repos, le combat, et le verdict entre eux —, une même gravure.
 
-**REPOS — la couverture.** Pas de combat en cours : l'écran montre le
-splash « encre vivante » tel quel (le nœud du boot, que `cover.ts`
-réclame), ses couches vivantes continues — comète, runes, poussières —
-comme au premier lancement. Une ligne d'encre sous la double règle,
-seulement quand le MD doit la lire : réseau coupé (serif de la gravure,
-largeur bornée à 42rem et lignes équilibrées ; `role="status"` — et le
-sceau se tait alors, `aria-hidden`).
+**REPOS — la couverture, qui respire.** Pas de combat en cours : l'écran
+montre le splash « encre vivante » (le nœud du boot, que `cover.ts`
+réclame, ou un clone après un combat), ses couches vivantes continues —
+comète, runes, poussières — comme au premier lancement, ET un champ de
+poussières d'or qui lui est propre (`breathe` dans `cover.ts`, la classe
+`tmote--idle`) : dix à trente suivant la surface du cadre, DERRIÈRE le sceau
+et le wordmark, qui montent lentement (120–420 px en 14–32 s) en se
+balançant (±8–18 px, 4,5–8 s) et en scintillant (2,8–6 s) — trois périodes
+incommensurables par poussière, le champ ne se répète jamais à l'œil ; une
+sur cinq est PROCHE (9–14 px, plus douce, plus vive : de la profondeur).
+Chacune s'efface en haut de sa course et renaît à sa place ; une
+constellation nouvelle à chaque repos. L'or suit le thème (`gold-600`, un
+halo taillé dans `gold-400` : or profond sur le parchemin — un éclat pâle
+s'y perd —, or nourri à la bougie). La gravure du boot reste intacte : ses
+six poussières sont menues, et le champ ne vit que sur la couverture. Une
+ligne d'encre sous la double règle, seulement quand le MD doit la lire :
+réseau coupé (serif de la gravure, largeur bornée à 42rem et lignes
+équilibrées ; `role="status"` — et le sceau se tait alors, `aria-hidden`).
 
 **COMBAT — trois camps sous un bandeau nuit.** L'écran range le combat en
 trois régions : **les héros** (gauche), **l'ordre du tour** (centre),
@@ -731,6 +742,85 @@ tour. En portrait (colonnes empilées), il est toujours hors du flux.
   puis les camps, défilement revenu — mais la page ne défile jamais
   d'elle-même.
 
+**LE VERDICT — l'issue du combat, prononcée à la table.** Le combat que
+l'écran MONTRAIT se termine (le MD choisit son issue sur son portable) : la
+table lit sa sentence avant que la couverture ne se repose. Le combat se
+FIGE tel que l'écran l'a montré — le sang se retire des cartes, le nom de
+qui jouait se retire avec l'encre de la couverture —, le plateau S'EN VA EN
+LUMIÈRE (chaque rangée s'efface en rendant son encre à une toile,
+`verdict/cloth.ts`), et l'issue S'ÉCRIT sur la page entière avec les gestes
+de la couverture : LE MOT (le libellé de l'issue, en Cinzel, jusqu'à
+7,5rem, une seule ligne), son filet, et la ligne serif de l'aide de l'issue
+(1,75rem — elle se lit du fond de la table). Puis la page se referme (le
+retrait du splash de boot) et la couverture se repose.
+
+- **Une phrase, six tons (`verdict/grammar.ts`).** Un seul moteur lit des
+  PARTITIONS : ce qui distingue une issue est une donnée, la cohérence une
+  structure. Le SENS suit la polarité — le mot MONTE pour une victoire
+  (l'encre le balaie de gauche à droite), se pose d'un trait sans suite,
+  glisse depuis la droite pour la fuite, TOMBE pour une défaite (de plus
+  haut, plus lourd, pour le désastre). Le POIDS suit le cran : l'encre pour
+  les issues simples, un accent sur les deux bouts de la gamme. Le filet
+  qui suit le mot est la PONCTUATION : dessous (affirmé — la victoire),
+  autour (le triomphe : un anneau de braise se trace et se referme en haut,
+  un éclat le traverse), dessus (il y pend — la défaite), interrompu (deux
+  segments qui partent des bords SANS se joindre — sans suite), filant (il
+  s'éteint à droite, la traîne de ce qui s'en va — la fuite), refermé (un
+  filet À L'ENCRE sous la phrase, tracé après elle — le désastre laisse une
+  marque). Le DÉPART du plateau : en fondu d'une pièce (sans suite), rangée
+  après rangée DU BAS VERS LE HAUT (ce qui a gagné se soulève), DE HAUT EN
+  BAS (ce qui a cédé se pose), d'un seul glissement à gauche — la colonne
+  des héros la première, deux fois plus loin (la fuite).
+- **La toile.** La matière du départ : rien, ou des lueurs nées de l'encre
+  de chaque rangée, qui partent dans le sens du départ — l'or MONTE pour le
+  seul triomphe (`gold-updraft`), la braise TOMBE et refroidit pour la
+  défaite (`ember-fall`), jusqu'à l'encre pour le désastre (`ink-fall`, une
+  pluie plus forte). Les teintes sont celles des poussières du splash ; à la
+  bougie elles s'additionnent. Plafonnée (240 lueurs, DPR 2) : la tablette
+  posée au bord de la table tient son rythme. Le sang se retire avec le
+  dernier tour et n'entre jamais dans un verdict.
+- **Le temps de lecture court depuis que la phrase est POSÉE** (`composedAt`
+  — le mot, son filet, sa ligne, et l'anneau ou le filet refermé quand il y
+  en a un) : 2,2 s pour les deux bouts, 1,8 s pour les issues simples, 1,5 s
+  pour la plus calme — la table a le temps de la lire, au fond comme au
+  premier rang.
+- **Les règles de la décision (`verdict/model.ts`, pure).** Seul le combat
+  que l'écran MONTRAIT se prononce — la liste des rencontres ou le détail,
+  le premier venu, confirme la fin. `ended_at` fait la part des choses :
+  une clôture se prononce encore 90 s (un événement manqué, rattrapé par la
+  sonde, arrive en retard mais il est vrai), une tablette qui se réveille
+  une demi-heure plus tard ne rejoue rien, une clôture sans date ne se
+  prononce jamais. Une issue nulle ne prononce pas de mot : l'écran referme
+  le combat sans verdict (le pont). Une CORRECTION de l'issue, une seconde
+  clôture, font chacun un autre verdict — le même ne se prononce jamais deux
+  fois. Un combat qui reprend l'écran referme le verdict vite. Une
+  correction se prononce même tombée pendant la fermeture : le verdict repart
+  de la phrase, la page revient — et le plateau, lui, ne revient pas : son
+  départ s'est joué une fois, à la pose du verdict. La décision se prend
+  pendant le rendu : l'écran ne passe jamais par la couverture entre la
+  dernière relève et son verdict.
+- **La voix (`turnSound.ts` pour les notes, `voice.ts` pour les timbres).**
+  Un motif par issue, synthétisé — aucun fichier à livrer : ce qui monte a
+  gagné, ce qui descend a cédé. L'arpège majeur du triomphe (cors, timbale,
+  bourdon de quinte, accord tenu qui enfle, un éclat de cloche), sa forme
+  brève pour la victoire ; deux coups bouchés, à sec, pour sans suite ; une
+  seconde qui monte et FILE pour la fuite ; l'arpège renversé pour la
+  défaite, la timbale plus lourde ; et pour le désastre l'arpège du triomphe
+  renversé de haut en bas, sur un bourdon mineur, qui ATterrit en accord
+  mineur tenu. Une salle de pierre, engendrée, fait le lointain. Épique
+  sans être fort : −15 LUFS pour les deux bouts, −20 pour les issues
+  simples, −23 pour la plus calme (crête −5 dB) — la tablette vit à côté de
+  la table, pas sur l'estrade. Le pont se tait. Chaque motif a sa propre
+  voix : une correction de l'issue le tait pendant que l'autre prend la
+  suite, un combat qui reprend l'écran le coupe avec le verdict — le son ne
+  joue jamais sur le combat revenu —, et une clôture naturelle le laisse
+  finir. Sur une tablette laissée sans interaction, le navigateur peut
+  garder le son suspendu : silence jusqu'au premier tap, jamais un plantage.
+- **Réduit** : sous `prefers-reduced-motion`, le verdict est écrit d'une
+  pièce — mêmes temps de lecture (la phrase y est posée dès l'origine, rien
+  n'y attend un geste), aucun geste, ni toile ni éclat — et la couverture ne
+  sème rien.
+
 **Rédaction.** Le MD y lit SA rencontre comme la table : le détail arrive
 en `?view=table` (monstres rédigés côté serveur — nom masqué, vie → état
 apparent —, personnages entiers), et la liste que l'écran sonde arrive
@@ -787,16 +877,29 @@ fondu du fond + l'image qui se pose de 0.96 à 1 (`.viewer-enter` /
 `.viewer-image-enter`) — le zoom, lui, n'anime JAMAIS (outil de lecture).
 Le PNJ et les grilles de cartes arrivent par UN `register-rise` sur le
 conteneur (le montage ne joue qu'une fois), pas un par carte.
-L'écran de table a DEUX moments, et rien d'autre. **La relève de la
+L'écran de table a TROIS moments, et rien d'autre. **La relève de la
 couverture** : un combat démarre → la gravure se joue À L'ENDROIT
 (0 → 1,15 s — l'encre du wordmark se retire, la double règle se referme,
 l'anneau de braise se dé-trace, le halo s'éteint, le tampon se soulève en
 dernier) pendant que le combat, déjà rangé dessous, apparaît au travers du
-parchemin qui fond ; le combat se termine → la couverture se repose par la
-chorégraphie d'entrée du boot. Les entrées one-shot sont COUPÉES puis
-relancées en `reverse` (`cover.ts`) — un simple changement de délai ne
-relance pas une animation finie partout —, les couches vivantes gardent
-leur animation et s'apaisent par opacité. **Le passage de tour — LA RELÈVE**
+parchemin qui fond ; le combat se termine → LE VERDICT se prononce sur le
+combat figé, puis la couverture se repose par la chorégraphie d'entrée du
+boot. Les entrées one-shot sont COUPÉES puis relancées en `reverse`
+(`cover.ts`) — un simple changement de délai ne relance pas une animation
+finie partout —, les couches vivantes gardent leur animation et s'apaisent
+par opacité. **Le verdict** : le nom de qui jouait se retire par l'encre de
+la couverture (450 ms), le plateau s'en va rangée après rangée dans le sens
+de son départ (chaque rangée 520 ms, une fenêtre de 550 ms PARTAGÉE par les
+trois camps — un combat dense ne prend pas plus de temps, les camps finissent
+ensemble), le mot s'écrit par le balayage d'encre du splash (650 ms) en
+voyageant selon sa polarité, son filet se trace, la ligne serif se pose ;
+l'anneau du triomphe se trace en 550 ms, le filet refermé du désastre attend
+la ligne. La page fond pour se refermer (600 ms — 350 ms quand un combat la
+reprend), et le motif sonore part quand le mot s'écrit. Au repos, **la
+couverture respire** : trois animations compositor par poussière (`translate`
+et `opacity` pour la montée et son fondu, `transform` pour le balancement,
+`scale` pour le scintillement), des périodes incommensurables — le champ ne
+se répète jamais à l'œil. **Le passage de tour — LA RELÈVE**
 (`TableSpine`), le même geste que le rail de la fiche : UN créneau voyage
 le premier, celui qui traverse la file — soulevé en pilule nuit au-dessus
 du rang (520 ms), il occulte proprement la file qu'il traverse, puis se
@@ -832,7 +935,8 @@ arrive sans glissement.
 Tout est coupé sous
 `prefers-reduced-motion: reduce`, avec un état statique lisible quand le
 mouvement porte l'information (anneau « à toi de jouer » sans animation,
-couverture de l'écran de table retirée sans chorégraphie).
+couverture de l'écran de table retirée sans chorégraphie, verdict de
+l'écran de table écrit d'une pièce — mêmes temps de lecture, aucun geste).
 
 ## Accessibilité
 
@@ -845,4 +949,10 @@ Dialogues = `role="dialog"` + `aria-modal` + Échap.
 L'écran de table s'écoute autant qu'il se lit : chaque région est nommée,
 le bandeau porte un résumé `aria-live` (« Au tour de X. Ensuite Y. Tour
 N. »), chaque créneau déclare son verbal en sr-only et le courant porte
-`aria-current` — doublé par la teinte, jamais porté par elle seul.
+`aria-current` — doublé par la teinte, jamais porté par elle seul. Le
+verdict, lui, est muet pour les lecteurs d'écran (`aria-hidden` : un mot
+qui voyage ne s'entend pas) : c'est le résumé du bandeau qui dit l'issue
+(« Le combat est terminé : Victoire épique. »), ou la fin sans issue
+(« Le combat est terminé. ») — le pont compris. Le combat figé sous le
+verdict ne dit plus « En jeu » ni « Ensuite » : ses repères, retirés, sont
+`aria-hidden`.

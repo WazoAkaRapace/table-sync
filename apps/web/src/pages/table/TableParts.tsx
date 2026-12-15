@@ -104,10 +104,25 @@ export function useSlotName(): (slot: {
  * son camp ; « Ensuite » (encre) sur celui qui jouera après lui — SA carte
  * dans son camp (il prépare son tour), son créneau dans la colonne du tour.
  */
-export function RowMark({ kind, className }: { kind: 'now' | 'next'; className?: string }) {
+export function RowMark({
+  kind,
+  className,
+  out = false,
+}: {
+  kind: 'now' | 'next';
+  className?: string;
+  /** Le combat se fige : le repère s'éteint en fondant, au lieu de sauter —
+   *  et il se tait pour les lecteurs d'écran : rien n'est plus « en jeu ». */
+  out?: boolean;
+}) {
   const { t } = useTranslation();
   return (
-    <span className={`table-rowmark table-rowmark--${kind} ${className ?? ''}`}>
+    <span
+      className={`table-rowmark table-rowmark--${kind} ${out ? 'table-rowmark--out' : ''} ${
+        className ?? ''
+      }`}
+      aria-hidden={out || undefined}
+    >
       {t(kind === 'now' ? 'table.en.jeu' : 'table.ensuite')}
     </span>
   );
@@ -136,19 +151,23 @@ export function OneLine({
   );
 }
 
-export function HeroCard({ hero }: { hero: HeroCampEntry }) {
+export function HeroCard({ hero, frozen = false }: { hero: HeroCampEntry; frozen?: boolean }) {
   const { t } = useTranslation();
   const c = hero.combatant;
   const hp = hpVisible(c);
+  // Figé, le combat n'a plus de courant ni de suivant : le sang se retire de
+  // la carte (ses teintes fondent, 450 ms) et le repère s'éteint.
+  const now = hero.isCurrent && !frozen;
+  const next = hero.isNext && !frozen;
   return (
     <article
-      className={`table-card ${hero.isCurrent ? 'table-card--now' : ''} ${
-        hero.isNext ? 'table-card--next' : ''
-      } ${c.defeated ? 'opacity-55' : ''}`}
-      aria-current={hero.isCurrent ? 'true' : undefined}
+      className={`table-card ${now ? 'table-card--now' : ''} ${next ? 'table-card--next' : ''} ${
+        c.defeated ? 'opacity-55' : ''
+      }`}
+      aria-current={now ? 'true' : undefined}
     >
-      {hero.isCurrent && <RowMark kind="now" />}
-      {hero.isNext && <RowMark kind="next" />}
+      {hero.isCurrent && <RowMark kind="now" out={frozen} />}
+      {hero.isNext && <RowMark kind="next" out={frozen} />}
       <div className="table-card-top">
         <h3 className="table-name">
           <OneLine text={c.name} className={c.defeated ? 'text-ink-400 line-through' : ''} />
@@ -178,21 +197,27 @@ export function HeroCard({ hero }: { hero: HeroCampEntry }) {
   );
 }
 
-export function AdversaryCard({ entry }: { entry: AdversaryCampEntry }) {
+export function AdversaryCard({
+  entry,
+  frozen = false,
+}: {
+  entry: AdversaryCampEntry;
+  frozen?: boolean;
+}) {
   const { t } = useTranslation();
   const nameOf = useCombatantName();
   const mark = entry.cardColor ? cardColorDisplay(entry.cardColor) : null;
   const single = entry.members.length === 1 ? entry.members[0].combatant : null;
   const alive = entry.members.filter((m) => !m.combatant.defeated).length;
+  const now = entry.isCurrent && !frozen;
+  const next = entry.isNext && !frozen;
   return (
     <article
-      className={`table-card ${entry.isCurrent ? 'table-card--now' : ''} ${
-        entry.isNext ? 'table-card--next' : ''
-      }`}
-      aria-current={entry.isCurrent ? 'true' : undefined}
+      className={`table-card ${now ? 'table-card--now' : ''} ${next ? 'table-card--next' : ''}`}
+      aria-current={now ? 'true' : undefined}
     >
-      {entry.isCurrent && <RowMark kind="now" />}
-      {entry.isNext && <RowMark kind="next" />}
+      {entry.isCurrent && <RowMark kind="now" out={frozen} />}
+      {entry.isNext && <RowMark kind="next" out={frozen} />}
       <div className="table-card-top">
         {/* Nom, pastille et compte ne font QU'UNE ligne : la pastille ouvre, le
             compte « ×2 » reste en bout (toujours lisible), le nom rétrécit

@@ -25,6 +25,11 @@
  * Les couches vivantes (comète, runes, poussières) gardent leurs animations
  * telles quelles et s'apaisent par opacité : recalculer le délai d'une
  * animation finie la REJOUE (leçon du rail d'initiative).
+ *
+ * LA COUVERTURE RESPIRE : au repos, la gravure n'est pas figée — les six
+ * poussières de la gravure sont menues, à peine visibles du fond de la table ;
+ * la couverture en sème un champ (`breathe`), qui monte derrière le sceau
+ * tant qu'elle repose. Les règles en vivent dans index.css.
  */
 
 /** Plancher d'affichage du splash, compté depuis le DÉBUT de navigation. */
@@ -40,6 +45,12 @@ const OUT_CLASS = 'ts-splash--out';
 const NOTE_CLASS = 'ts-cover-note';
 /** Les entrées rejouées à l'envers (le rideau et l'éclat restent tels quels). */
 const REVERSED = '.ts-word, .rline, .ts-ring, .ts-ring2, .ts-glow, .ts-seal';
+/** La couverture respire : une poussière d'or pour cette surface de cadre. */
+const IDLE_AREA = 38_000;
+const IDLE_MIN = 10;
+const IDLE_MAX = 30;
+
+const rand = (min: number, max: number): number => min + Math.random() * (max - min);
 
 /** La gravure, telle que le boot l'a servie — source de chaque couverture. */
 let template: HTMLElement | null = null;
@@ -62,6 +73,49 @@ export function isTableScreenPath(pathname: string): boolean {
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Combien de poussières respirent dans un cadre de cette surface (en px). */
+export function idleMoteCount(width: number, height: number): number {
+  return Math.min(IDLE_MAX, Math.max(IDLE_MIN, Math.round((width * height) / IDLE_AREA)));
+}
+
+/**
+ * La couverture RESPIRE : au repos, la gravure n'est pas figée. Un champ de
+ * poussières d'or monte lentement à travers le parchemin, derrière le sceau —
+ * chacune son allure, son balancement, son scintillement (les règles vivent
+ * dans index.css). Autant que la place en demande, une constellation nouvelle
+ * à chaque repos. Les six poussières de la gravure restent intactes :
+ * celles-ci portent `tmote--idle` et ne vivent que sur la couverture. Sous
+ * prefers-reduced-motion, rien : la page est gravée, immobile.
+ */
+function breathe(el: HTMLElement): void {
+  const field = el.querySelector<HTMLElement>('.ts-motes');
+  if (!field || reducedMotion()) return;
+  const count = idleMoteCount(window.innerWidth, window.innerHeight);
+  const motes = document.createDocumentFragment();
+  for (let i = 0; i < count; i += 1) {
+    // Une sur cinq est PROCHE : plus large, plus douce, plus vive — le champ a de la profondeur.
+    const near = Math.random() < 0.2;
+    const mote = document.createElement('i');
+    mote.className = near ? 'tmote tmote--idle tmote--near' : 'tmote tmote--idle';
+    mote.style.top = `${rand(0, 100).toFixed(1)}%`;
+    mote.style.left = `${rand(1, 99).toFixed(1)}%`;
+    mote.style.width = mote.style.height = `${(near ? rand(9, 14) : rand(3.5, 7)).toFixed(1)}px`;
+    const set = (name: string, value: string): void => mote.style.setProperty(name, value);
+    set('--ts-mo', (near ? rand(0.14, 0.26) : rand(0.45, 0.85)).toFixed(2));
+    set('--ts-d', `${(near ? rand(14, 24) : rand(18, 32)).toFixed(1)}s`);
+    set('--ts-dl', `${rand(1.8, 9).toFixed(1)}s`);
+    set('--ts-dy', `${(-(near ? rand(220, 420) : rand(120, 240))).toFixed(0)}px`);
+    set('--ts-sw', `${rand(8, 18).toFixed(0)}px`);
+    set('--ts-s', `${rand(4.5, 8).toFixed(1)}s`);
+    set('--ts-sp', `${(-rand(0, 8)).toFixed(1)}s`);
+    set('--ts-t', `${rand(2.8, 6).toFixed(1)}s`);
+    set('--ts-tp', `${(-rand(0, 6)).toFixed(1)}s`);
+    set('--ts-ts', near ? '0.8' : '0.5');
+    motes.appendChild(mote);
+  }
+  field.appendChild(motes);
 }
 
 function stopHold(): void {
@@ -158,6 +212,7 @@ export function claimSplash(): void {
     live = el;
     el.classList.add(COVER_CLASS);
     quiet(el);
+    breathe(el);
     readyAt = reducedMotion() ? 0 : SPLASH_MIN_MS;
     applyNote();
     return;
@@ -180,6 +235,7 @@ export function presentCover(): void {
   if (!el) return;
   el.classList.add(COVER_CLASS);
   quiet(el);
+  breathe(el);
   live = el;
   document.body.appendChild(el);
   readyAt = reducedMotion() ? 0 : performance.now() + ENTRANCE_MS;
