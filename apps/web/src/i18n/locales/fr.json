@@ -1504,7 +1504,7 @@
   "combat.reanimer": "Réanimer",
   "combat.registre.en.cours.ligne_one": "En cours · 1 combattant",
   "combat.registre.en.cours.ligne_other": "En cours · {{count}} combattants",
-  "combat.registre.en.cours_one": "1 combat en cours",
+  "combat.registre.en.cours_one": "{{count}} combat en cours",
   "combat.registre.en.cours_other": "{{count}} combats en cours",
   "combat.registre.preparation.ligne_one": "Préparation · 1 combattant",
   "combat.registre.preparation.ligne_other": "Préparation · {{count}} combattants",

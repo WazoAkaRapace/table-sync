@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import i18next from 'i18next';
 import { COMBAT_OUTCOMES, isCombatOutcome } from '../packages/shared/src/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -572,6 +573,27 @@ check('catalogue : chaque issue a son libellé et son aide, en FR et en EN', () 
     }
     assert.ok(dict['combat.terminee.issue.tour.created'], `${locale}: ligne du registre`);
   }
+});
+
+// La tête du registre compte les combats en cours. Le pluriel français (CLDR)
+// range 0 au SINGULIER : une forme `_one` qui écrivait « 1 » en dur affichait
+// « 1 combat en cours » quand aucun combat ne l'était. Le singulier porte donc
+// {{count}} — tranché par le vrai moteur de pluriel d'i18next, avec les options
+// de l'app, pas par la forme de la chaîne.
+check('registre : « 0 combat en cours » quand aucun combat ne l’est', () => {
+  const fr = JSON.parse(
+    readFileSync(resolve(HERE, '../apps/web/src/i18n/locales/fr.json'), 'utf8'),
+  );
+  const i18n = i18next.createInstance();
+  i18n.init({
+    lng: 'fr',
+    resources: { fr: { translation: fr } },
+    interpolation: { escapeValue: false },
+    initImmediate: false, // ressources en ligne : `t` répond sans attendre
+  });
+  assert.equal(i18n.t('combat.registre.en.cours', { count: 0 }), '0 combat en cours');
+  assert.equal(i18n.t('combat.registre.en.cours', { count: 1 }), '1 combat en cours');
+  assert.equal(i18n.t('combat.registre.en.cours', { count: 2 }), '2 combats en cours');
 });
 
 console.log('Tous les tests passent.');
