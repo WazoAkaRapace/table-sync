@@ -23,6 +23,7 @@ import {
   encounters as encountersTable,
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
+import { NoBody } from '../../validation.ts';
 import { expireEphemeralEffects, mirrorAcToCombatants } from '../character-spell-effects.ts';
 import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { isPartyGM, requireUser } from '../lib/membership.ts';
@@ -34,6 +35,7 @@ export async function turnRoutes(app: FastifyInstance) {
   // ===== Next turn (GM only): advance turnIndex, handle round wrap + condition expiry =====
   app.post(
     '/encounters/:id/next-turn',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const ctx = loadTurnEncounter(req, reply);
       if (ctx === null) return;
@@ -101,6 +103,7 @@ export async function turnRoutes(app: FastifyInstance) {
   // current turn. The GM keeps next-turn; this route never starts a combat.
   app.post(
     '/encounters/:id/end-my-turn',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const ctx = loadTurnEncounter(req, reply);
       if (ctx === null) return;
@@ -160,6 +163,7 @@ export async function turnRoutes(app: FastifyInstance) {
   // non-goals): the undo covers the TURN state, damage stays table reality.
   app.post(
     '/encounters/:id/prev-turn',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const ctx = loadTurnEncounter(req, reply);
       if (ctx === null) return;

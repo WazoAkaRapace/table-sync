@@ -2,6 +2,15 @@
   {
     "version": null,
     "sha": null,
+    "date": "2026-12-15",
+    "title": "robustesse du traqueur",
+    "items": [
+      "Le traqueur de combat signale une demande inattendue par un message d'erreur clair au lieu d'échouer."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
     "date": "2026-12-14",
     "title": "tour de combat",
     "items": [

@@ -23,6 +23,7 @@ import {
   encounters as encountersTable,
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
+import { CreateEncounterBody, NoBody, UpdateEncounterBody } from '../../validation.ts';
 import { getUserId, isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
 import { settleTurn, sortCombatants } from '../lib/turn.ts';
 import { sendCachedJson } from '../httpCache.ts';
@@ -127,6 +128,7 @@ export async function encounterRoutes(app: FastifyInstance) {
   // ===== Create encounter (GM only) =====
   app.post(
     '/parties/:partyId/encounters',
+    { schema: { body: CreateEncounterBody } },
     async (
       req: FastifyRequest<{ Params: { partyId: string }; Body: CreateEncounterPayload }>,
       reply: FastifyReply,
@@ -265,6 +267,7 @@ export async function encounterRoutes(app: FastifyInstance) {
   // ===== Update encounter (GM only): name, status, round, turnIndex =====
   app.patch(
     '/encounters/:id',
+    { schema: { body: UpdateEncounterBody } },
     async (
       req: FastifyRequest<{ Params: { id: string }; Body: PatchEncounterPayload }>,
       reply: FastifyReply,
@@ -319,6 +322,7 @@ export async function encounterRoutes(app: FastifyInstance) {
   // ===== Delete encounter (GM only) =====
   app.delete(
     '/encounters/:id',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const ctx = getEncounterForGM(req, reply);
       if (ctx === null) return;

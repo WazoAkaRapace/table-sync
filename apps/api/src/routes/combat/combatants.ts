@@ -24,6 +24,7 @@ import {
   monsters,
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
+import { AddMonsterBody, AddPlayerBody, NoBody, SetInitiativeBody } from '../../validation.ts';
 import { trackerAcOf } from '../character-spell-effects.ts';
 import { isPartyGM } from '../lib/membership.ts';
 import { settleTurn } from '../lib/turn.ts';
@@ -41,6 +42,7 @@ export async function combatantRoutes(app: FastifyInstance) {
   // ===== Add monster combatant (GM only) =====
   app.post(
     '/encounters/:id/combatants/monster',
+    { schema: { body: AddMonsterBody } },
     async (
       req: FastifyRequest<{ Params: { id: string }; Body: AddMonsterPayload }>,
       reply: FastifyReply,
@@ -190,6 +192,7 @@ export async function combatantRoutes(app: FastifyInstance) {
   // ===== Add player combatant (GM only) =====
   app.post(
     '/encounters/:id/combatants/player',
+    { schema: { body: AddPlayerBody } },
     async (
       req: FastifyRequest<{ Params: { id: string }; Body: AddPlayerPayload }>,
       reply: FastifyReply,
@@ -328,6 +331,7 @@ export async function combatantRoutes(app: FastifyInstance) {
   // ===== Set initiative (player for own combatant, or GM for any) =====
   app.patch(
     '/encounters/:id/combatants/:cid/initiative',
+    { schema: { body: SetInitiativeBody } },
     async (
       req: FastifyRequest<{ Params: { id: string; cid: string }; Body: SetInitiativePayload }>,
       reply: FastifyReply,
@@ -398,6 +402,7 @@ export async function combatantRoutes(app: FastifyInstance) {
   // ===== Delete combatant (GM only). If grouped, deletes entire group. =====
   app.delete(
     '/combatants/:cid',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { cid: string } }>, reply: FastifyReply) => {
       const ctx = getCombatantForGM(req, reply, Number(req.params.cid));
       if (ctx === null) return;
