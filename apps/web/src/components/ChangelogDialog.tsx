@@ -18,7 +18,11 @@ function VersionBlock({ entry, first }: { entry: ChangelogEntry; first: boolean 
     <section className={first ? '' : 'mt-5 border-t border-parchment-200 pt-4'}>
       <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-display text-sm font-bold text-ink-700">{entry.title}</span>
-        <span className="font-mono text-[10px] text-gold-600">v{entry.version}</span>
+        {/* Entrée en attente (mergée, pas encore released) : pas de version —
+            le titre et la date portent seuls, pas de « vnull ». */}
+        {entry.version !== null && (
+          <span className="font-mono text-[10px] text-gold-600">v{entry.version}</span>
+        )}
         <span className="font-mono text-[10px] text-ink-400">{entry.date}</span>
       </h3>
       <ul className="mt-2 space-y-1.5">

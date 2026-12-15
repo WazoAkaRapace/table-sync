@@ -18,6 +18,15 @@
     ]
   },
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
+    "title": "popup « ce qui a changé » sur les builds de main",
+    "items": [
+      "La fenêtre des nouveautés remonte dès le rafraîchissement sur un build de main, sans attendre la release — et les entrées en attente ne s'affichent plus comme « vnull » dans le journal complet."
+    ]
+  },
+  {
     "version": "2026.12.15-4",
     "sha": "2b75aecb",
     "date": "2026-12-15",
