@@ -84,9 +84,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.versioning.outputs.lot_version }}"
+          # Ref = MAIN, pas le tag : le tag pointe le commit du PR, ANTÉRIEUR
+          # au commit de stamp (13ee030-style) que ce workflow vient de
+          # pousser sur main. Construire depuis le tag embarque un
+          # CHANGELOG.json non versionné → APP_VERSION absente du journal
+          # embarqué, popup « ce qui a changé » muet et journal incomplet
+          # dans l'app (vécu 2026-12-15, lot 2026.12.15-9). Main tip EST le
+          # commit de stamp à cet instant précis.
           if gh workflow run "Build & Push Docker Images" \
-            --ref "$GITHUB_REF_NAME" -f version="$VERSION"; then
-            echo "Build dispatché pour $VERSION (ref $GITHUB_REF_NAME)."
+            --ref main -f version="$VERSION"; then
+            echo "Build dispatché pour $VERSION (ref main = commit de stamp)."
           else
-            echo "::warning::dispatch refusé (GITHUB_TOKEN) — relancer : gh workflow run 'Build & Push Docker Images' --ref $GITHUB_REF_NAME -f version=$VERSION"
+            echo "::warning::dispatch refusé (GITHUB_TOKEN) — relancer : gh workflow run 'Build & Push Docker Images' --ref main -f version=$VERSION"
           fi

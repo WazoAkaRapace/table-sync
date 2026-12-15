@@ -97,7 +97,18 @@ function precacheSw(): Plugin {
 }
 
 const CHANGELOG = readChangelog();
-/** Entrées jusqu'à la version courante incluse (« dev » = tout). */
+/** Entrées embarquées :
+ *  — dev : tout le journal ;
+ *  — build dont la version ne figure PAS dans le journal (main sha non
+ *    released) : tout le journal — la zone en attente remonte côté client ;
+ *  — build versionné (calver de release) : le LOT versionné complet —
+ *    l'entrée du build + toutes les entrées du même stamp (même sha). Ne PAS
+ *    se limiter à l'entrée unique : un lot de release porte plusieurs
+ *    nouveautés et le joueur doit toutes les voir au popup.
+ *  Le défaut historique (2026-12-15) : l'image release était construite
+ *  depuis le TAG — commit ANTÉRIEUR au commit de stamp — donc APP_VERSION
+ *  n'existait pas dans le journal embarqué (idx=-1, périmètre entier mais
+ *  périmé) et le popup ne remontait jamais sur les builds calver. */
 const EMBEDDED =
   APP_VERSION === 'dev'
     ? CHANGELOG
@@ -109,7 +120,17 @@ const EMBEDDED =
             e.version === APP_VERSION ||
             (e.sha !== null && (e.sha === sha || sha.startsWith(e.sha))),
         );
-        return idx === -1 ? CHANGELOG : CHANGELOG.slice(0, idx + 1);
+        if (idx === -1) return CHANGELOG;
+        // Tout le lot du stamp : les entrées consécutives partageant le sha
+        // de l'entrée du build (unicité assurée par le gate — même
+        // jour-calver uniquement).
+        const lotSha = CHANGELOG[idx].sha;
+        if (lotSha === null) return CHANGELOG.slice(0, idx + 1);
+        let last = idx;
+        while (last + 1 < CHANGELOG.length && CHANGELOG[last + 1].sha === lotSha) {
+          last += 1;
+        }
+        return CHANGELOG.slice(0, last + 1);
       })();
 
 export default defineConfig({
