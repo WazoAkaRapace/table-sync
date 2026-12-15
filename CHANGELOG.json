@@ -3,6 +3,17 @@
     "version": null,
     "sha": null,
     "date": "2026-12-15",
+    "title": "issue du combat",
+    "items": [
+      "En terminant un combat, le MD choisit son issue, de la victoire épique à la défaite terrible.",
+      "L'issue reste affichée sur le combat terminé et dans la liste des rencontres.",
+      "Le MD peut modifier ou effacer l'issue d'un combat après coup."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
     "title": "son du tour des joueurs",
     "items": [
       "L'écran de table sonne un court carillon quand le tour passe à un joueur ; les tours de monstre restent silencieux."

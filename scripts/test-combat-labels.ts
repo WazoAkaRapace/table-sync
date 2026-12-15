@@ -7,6 +7,12 @@
  * Run: npx tsx scripts/test-combat-labels.ts
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COMBAT_OUTCOMES, isCombatOutcome } from '../packages/shared/src/index.ts';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 type C = {
   id: number;
@@ -25,7 +31,8 @@ function loadModule() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('../apps/web/src/combatDisplay.ts') as typeof import('../apps/web/src/combatDisplay.ts');
 }
-const { numberedCombatantLabels, groupMemberNumber, circularTurnOrder } = loadModule();
+const { numberedCombatantLabels, groupMemberNumber, circularTurnOrder, combatOutcomeLabel } =
+  loadModule();
 function loadTableModel() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('../apps/web/src/pages/table/tableModel.ts') as typeof import('../apps/web/src/pages/table/tableModel.ts');
@@ -528,6 +535,43 @@ check('isNext des camps : la carte du créneau suivant, tour après tour', () =>
   assert.deepEqual(camps(3), ['c-1:.', 'c-2:C', '|', 'g-7:.', 'c-31:N']);
   // Le courant clôt le tour : son suivant est déjà servi, de l'autre côté du filet.
   assert.deepEqual(camps(4), ['c-1:.', 'c-2:.', '|', 'g-7:N', 'c-31:C']);
+});
+
+console.log('Issue du combat — l’échelle et son libellé');
+
+// L'ordre de COMBAT_OUTCOMES est le contrat d'affichage (choix du MD, registre
+// des rencontres, écran de table) : du triomphe au désastre, six issues.
+check('échelle : six issues du triomphe au désastre, sans doublon', () => {
+  assert.deepEqual(
+    [...COMBAT_OUTCOMES],
+    ['epic_win', 'win', 'stop', 'flee', 'loss', 'terrible_loss'],
+  );
+  assert.equal(new Set(COMBAT_OUTCOMES).size, 6);
+  assert.equal(isCombatOutcome('win'), true);
+  assert.equal(isCombatOutcome('bogus'), false);
+  assert.equal(isCombatOutcome(null), false);
+  assert.equal(isCombatOutcome(undefined), false);
+});
+
+check('libellé : la clé i18n dérive de la valeur partagée', () => {
+  const t = (key: string) => key;
+  assert.equal(combatOutcomeLabel('epic_win', t), 'combat.issue.epic_win');
+  assert.equal(combatOutcomeLabel('terrible_loss', t), 'combat.issue.terrible_loss');
+});
+
+// Le choix du MD et le registre parlent le même mot dans les DEUX langues : une
+// issue sans libellé (ou sans aide) dans un catalogue ferait une clé nue à l'écran.
+check('catalogue : chaque issue a son libellé et son aide, en FR et en EN', () => {
+  for (const locale of ['fr', 'en']) {
+    const dict = JSON.parse(
+      readFileSync(resolve(HERE, `../apps/web/src/i18n/locales/${locale}.json`), 'utf8'),
+    );
+    for (const outcome of COMBAT_OUTCOMES) {
+      assert.ok(dict[`combat.issue.${outcome}`], `${locale}: combat.issue.${outcome}`);
+      assert.ok(dict[`combat.issue.${outcome}.aide`], `${locale}: combat.issue.${outcome}.aide`);
+    }
+    assert.ok(dict['combat.terminee.issue.tour.created'], `${locale}: ligne du registre`);
+  }
 });
 
 console.log('Tous les tests passent.');

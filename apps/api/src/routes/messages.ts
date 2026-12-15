@@ -140,6 +140,9 @@ const EN: Record<string, string> = {
   'Groupe introuvable.': 'Party not found.',
   'Identifiant de campagne invalide.': 'Invalid campaign id.',
   'Identifiant de groupe invalide.': 'Invalid party id.',
+  "Issue invalide ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')":
+    "Invalid outcome ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')",
+  "L'issue se renseigne sur un combat terminé": 'An outcome is recorded on an ended combat',
   'Le message est requis': 'Message is required',
   'Le nom est requis': 'Name is required',
   'Message trop long': 'Message too long',
