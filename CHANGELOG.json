@@ -1,5 +1,14 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
+    "title": "son du tour des joueurs",
+    "items": [
+      "L'écran de table sonne un court carillon quand le tour passe à un joueur ; les tours de monstre restent silencieux."
+    ]
+  },
+  {
     "version": "2026.12.15-4",
     "sha": "2b75aecb",
     "date": "2026-12-15",

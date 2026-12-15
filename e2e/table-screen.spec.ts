@@ -350,6 +350,137 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
   }
 });
 
+/**
+ * Le carillon du tour d'un joueur : un FAUX AudioContext qui compte les notes
+ * démarrées. Ce qu'on prouve, c'est QUI fait sonner (joueur vs monstre) et
+ * QUAND (transition de tour, apparition d'un combat) — pas le timbre. Le
+ * compteur est lu à chaque étape : « silence » = compteur inchangé, « sonne »
+ * = compteur qui monte.
+ */
+async function stubAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __tsNotes: number[] }).__tsNotes = [];
+    const notes = (window as unknown as { __tsNotes: number[] }).__tsNotes;
+    const param = () => ({
+      value: 0,
+      setValueAtTime: () => undefined,
+      linearRampToValueAtTime: () => undefined,
+      exponentialRampToValueAtTime: () => undefined,
+    });
+    class FakeAudioContext {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      resume(): Promise<void> {
+        return Promise.resolve();
+      }
+      createOscillator() {
+        return {
+          type: '',
+          frequency: { value: 0 },
+          connect: () => undefined,
+          start: () => notes.push(1),
+          stop: () => undefined,
+        };
+      }
+      createGain() {
+        return { gain: param(), connect: () => undefined };
+      }
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
+    (window as unknown as { webkitAudioContext: unknown }).webkitAudioContext = FakeAudioContext;
+  });
+}
+
+gmTest(
+  'écran de table : le carillon annonce le tour des joueurs, jamais celui des monstres',
+  async ({ page }) => {
+    await stubAudio(page);
+    await stubWakeLock(page);
+    const notes = (): Promise<number> =>
+      page.evaluate(() => (window as unknown as { __tsNotes: number[] }).__tsNotes.length);
+    const s = seed();
+    let encounterId: number | null = null;
+    let nextEncounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      const order = page.getByRole('region', { name: 'Ordre du tour' });
+      const current = order.locator("[aria-current='true']");
+
+      // ---------- Le combat s'affiche sur un tour de monstre : silence ----------
+      const staged = await stageFight();
+      encounterId = staged.id;
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
+      await expect(current).toContainText('Créature inconnue', { timeout: 20_000 });
+      expect(await notes()).toBe(0);
+
+      // ---------- Le tour passe à Mira : le carillon sonne ----------
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`);
+      await expect(current).toContainText(s.clerc.name);
+      await expect.poll(notes).toBeGreaterThan(0);
+
+      // ---------- L'ordre bouge pendant le tour de Mira : pas un son de plus ----------
+      // Le rang du tour est une POSITION dans une liste qui se re-trie ; le
+      // tour reste à son combattant (#369). Le carillon suit le COMBATTANT,
+      // pas sa position : kobold remonté au-dessus de Mira, elle garde le
+      // tour, l'écran se re-trie — et rien ne sonne.
+      const { encounter: full } = await gm<{
+        encounter: { combatants: { id: number; monsterSlug: string | null }[] };
+      }>('GET', `/api/encounters/${encounterId}`);
+      const kobold = full.combatants.find((c) => c.monsterSlug === 'kobold');
+      if (!kobold) throw new Error('Écran de table : kobold absent');
+      const afterMira = await notes();
+      const relist = nextListRead(page);
+      await gm('PATCH', `/api/encounters/${encounterId}/combatants/${kobold.id}/initiative`, {
+        initiative: 15,
+      });
+      await relist;
+      // L'écran a BIEN re-trié : le kobold passe derrière (manche 2), le
+      // suivant de Mira est désormais Vesper — et pourtant, aucun son.
+      await expect(order.locator('.table-spine-row--next')).toContainText(s.occultiste.name);
+      await expect(current).toContainText(s.clerc.name);
+      expect(await notes()).toBe(afterMira);
+
+      // ---------- Le tour passe à Vesper : le carillon recommence ----------
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`);
+      await expect(current).toContainText(s.occultiste.name);
+      await expect.poll(notes).toBeGreaterThan(afterMira);
+      const afterVesper = await notes();
+
+      // ---------- Retour au groupe masqué (manche 2) : silence ----------
+      await gm('POST', `/api/encounters/${encounterId}/next-turn`);
+      await expect(current).toContainText('Créature inconnue');
+      await expect(page.locator('.table-band-round')).toHaveText('Tour 2');
+      expect(await notes()).toBe(afterVesper);
+
+      // ---------- Un combat qui S'AFFICHE sur un tour de joueur sonne aussi ----------
+      // Le combat se termine (la couverture se repose), un nouveau combat est
+      // ouvert sur Mira (initiative du groupe masqué descendue) : son tour est
+      // annoncé dès l'apparition du combat, sans attendre une transition.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+      const encore = await stageFight();
+      nextEncounterId = encore.id;
+      const masked = encore.maskedIds[0];
+      await gm('PATCH', `/api/encounters/${encore.id}/combatants/${masked}/initiative`, {
+        initiative: 2,
+      });
+      const beforeEncore = await notes();
+      await gm('POST', `/api/encounters/${encore.id}/next-turn`); // setup → actif
+      await expect(current).toContainText(s.clerc.name, { timeout: 20_000 });
+      await expect(page.locator('.table-band-round')).toHaveText('Tour 1');
+      await expect.poll(notes).toBeGreaterThan(beforeEncore);
+    } finally {
+      for (const id of [encounterId, nextEncounterId]) {
+        if (id !== null) await gm('DELETE', `/api/encounters/${id}`);
+      }
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
 gmTest('écran de table : le direct survit au réveil de session du boot', async ({ page }) => {
   await stubWakeLock(page);
   await delaySessionWake(page);
