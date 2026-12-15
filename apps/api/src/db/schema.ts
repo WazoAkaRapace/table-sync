@@ -63,6 +63,13 @@ export const users = sqliteTable('users', {
   // jamais visité. Distinct de tutorialSeenAt (qui date l'adoption) : la
   // désactivation survive au reset et inversement.
   tutorialDisabled: integer('tutorial_disabled').notNull().default(0),
+  // Verrou d'écran DÉSACTIVÉ pour ce compte (« Garder l'écran allumé »,
+  // Mon compte) : quand il vaut 1, l'app ne demande plus à l'OS de garder
+  // l'écran allumé tant qu'elle est visible — la veille de l'appareil
+  // reprend la main, sur tous les écrans et tous les appareils. Par défaut
+  // l'écran reste allumé : c'est l'écran de table et la fiche qui vivent
+  // posés pendant la session.
+  wakeLockDisabled: integer('wake_lock_disabled').notNull().default(0),
   createdAt: text('created_at')
     .notNull()
     .default(sql`(datetime('now'))`),

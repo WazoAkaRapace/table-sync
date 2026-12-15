@@ -184,6 +184,10 @@ export interface User {
   /** Visite guidée DÉSACTIVÉE pour ce compte (Mon compte) — coupe tout
    *  déclenchement, tous appareils. Indépendant de tutorialSeenAt. */
   tutorialDisabled: boolean;
+  /** Verrou d'écran DÉSACTIVÉ pour ce compte (Mon compte) — l'app ne
+   *  demande plus à l'OS de garder l'écran allumé, sur aucun écran ni
+   *  appareil. Faux par défaut : l'écran reste allumé pendant la session. */
+  wakeLockDisabled: boolean;
   createdAt: string;
 }
 
@@ -221,6 +225,10 @@ export interface UpdateProfilePayload {
   tutorialSeenAt?: string | null;
   tutorialTabsDone?: string[];
   tutorialDisabled?: boolean;
+  /** Coupe/rétablit la demande de verrou d'écran pour le compte, tous
+   *  appareils. Pris en compte à chaud : couper libère le verrou tenu,
+   *  réactiver le redemande sans reconnexion. */
+  wakeLockDisabled?: boolean;
 }
 
 /** POST /api/auth/password */

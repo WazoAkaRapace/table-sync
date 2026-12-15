@@ -77,6 +77,7 @@ export function sanitizeUser(row: any): User {
     tutorialSeenAt: row.tutorial_seen_at ?? null,
     tutorialTabsDone,
     tutorialDisabled: !!row.tutorial_disabled,
+    wakeLockDisabled: !!row.wake_lock_disabled,
     createdAt: row.created_at,
   };
 }

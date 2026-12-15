@@ -116,6 +116,9 @@ export const UpdateProfileBody = Type.Object({
   tutorialTabsDone: Type.Optional(Type.Unknown()),
   // Vérité quelconque (« coupe TOUT ») : la route tranche, pas le schéma.
   tutorialDisabled: Type.Optional(Type.Unknown()),
+  // Idem : vérité quelconque, la route tranche (1/0). « false » réactive le
+  // verrou d'écran, tout le reste le coupe — le schéma ne juge pas.
+  wakeLockDisabled: Type.Optional(Type.Unknown()),
 });
 
 // ---------- Schémas : parties ----------

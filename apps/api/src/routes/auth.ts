@@ -25,6 +25,7 @@ import {
   sanitizeUser,
   setSessionCookies,
 } from '../auth/account.ts';
+import { profileFlagValues } from './lib/profileFlags.ts';
 import {
   ACCESS_COOKIE_NAME,
   accessCookieOptions,
@@ -218,6 +219,7 @@ export async function authRoutes(app: FastifyInstance) {
         tutorialSeenAt?: string | null;
         tutorialTabsDone?: string;
         tutorialDisabled?: number;
+        wakeLockDisabled?: number;
       } = {};
       // Post-traitement une fois la ligne mise à jour : adresse à vérifier
       // (changement direct ou en attente), abandon de changement en attente
@@ -314,12 +316,9 @@ export async function authRoutes(app: FastifyInstance) {
         const ids = [...new Set(body.tutorialTabsDone.filter((id) => typeof id === 'string'))];
         values.tutorialTabsDone = JSON.stringify(ids);
       }
-      if (body.tutorialDisabled !== undefined) {
-        // Coupe/rétablit TOUT déclenchement de visite pour le compte, tous
-        // appareils. Réactiver ne rejoue rien d'elle-même (la visite ne
-        // redémarre que via « Réinitialiser »).
-        values.tutorialDisabled = body.tutorialDisabled ? 1 : 0;
-      }
+      // Drapeaux booléens du compte (tutoriels, verrou d'écran) : vérité
+      // quelconque tranchée dans la lib, « couper » l'emporte.
+      Object.assign(values, profileFlagValues(body));
       if (Object.keys(values).length === 0) {
         return reply.code(400).send({ error: apiMsg(req, 'aucun champ à mettre à jour') });
       }

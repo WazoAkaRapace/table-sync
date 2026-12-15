@@ -18,7 +18,8 @@
  *
  * Le MD y lit SA rencontre comme la table : le détail arrive en vue « table »
  * (monstres rédigés, personnages entiers) — un nom masqué ne quitte jamais
- * le serveur. L'écran reste allumé tant qu'il est visible (useWakeLock), se
+ * le serveur. L'écran reste allumé tant qu'il est visible (veilleur global
+ * de App.tsx, préférence de compte « Garder l'écran allumé »), se
  * resynchronise tout seul (sonde, reconnexion, retour au premier plan).
  */
 
@@ -45,7 +46,6 @@ import { AdversaryCard, HeroCard, RowMark, useCombatantName, useSlotName } from 
 import { buildTableBoard, tableCamps, tableDensity } from './tableModel';
 import { playPlayerTurnChime, primeAudioOnGesture } from './turnSound';
 import { useTableFight } from './useTableFight';
-import { useWakeLock } from './useWakeLock';
 
 type Phase = 'loading' | 'cover' | 'fight' | 'forbidden' | 'error';
 
@@ -132,7 +132,6 @@ export default function TableCombatScreen() {
   // Hors réseau vu par le navigateur, ou socket tombé : l'écran peut ne
   // plus être à jour — il le dit (bande de nuit, ou trait d'encre de la couverture).
   const offline = !useIsOnline() || status === 'disconnected';
-  useWakeLock(true);
 
   // Le droit d'ouvrir l'écran : MD du groupe, et rien d'autre.
   const access = useQuery({
