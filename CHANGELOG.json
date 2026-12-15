@@ -1,7 +1,7 @@
 [
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.15-9",
+    "sha": "2df65d67",
     "date": "2026-12-15",
     "title": "issue du combat",
     "items": [
@@ -10,8 +10,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.15-8",
+    "sha": "2df65d67",
     "date": "2026-12-15",
     "title": "son du tour des joueurs",
     "items": [
@@ -19,8 +19,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.15-7",
+    "sha": "2df65d67",
     "date": "2026-12-15",
     "title": "verrou d'écran global",
     "items": [
@@ -28,8 +28,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.15-6",
+    "sha": "2df65d67",
     "date": "2026-12-15",
     "title": "popup « ce qui a changé » sur les builds de main",
     "items": [
@@ -37,8 +37,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.15-5",
+    "sha": "2df65d67",
     "date": "2026-12-15",
     "title": "compteurs à zéro",
     "items": [
