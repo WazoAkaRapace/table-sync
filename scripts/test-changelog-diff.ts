@@ -133,13 +133,16 @@ void (async () => {
     JOURNAL_RELEASE,
   );
 
-  // ---------- Stamps inconnus (comportement historique conservé) ----------
+  // ---------- Stamps inconnus ----------
+  // Calver inconnu : tout ce que le build embarque depuis son entrée (le
+  // lot du stamp dans un vrai build release, dont l'embarqué est borné au
+  // lot — voir vite.config.ts).
   check(
     diffEntriesFrom,
-    "stamp calver inconnu → build calver : l'entrée du build seule",
+    'stamp calver inconnu → build calver : tout le journal embarqué depuis le sommet du build',
     '2026.11.01-1',
     '2026.12.15-4',
-    ['écran de table au tour suivant'],
+    ['écran de table au tour suivant', 'robustesse du traqueur', 'lot de la veille'],
   );
   check(
     diffEntriesFrom,
@@ -147,6 +150,40 @@ void (async () => {
     '2026.11.01-1',
     SHA_MERGE,
     ['verrou', 'carillon'],
+  );
+
+  // ---------- Embarqué d'un vrai build release (lot seul, vite.config) ----------
+  // L'embarqué d'un build calver est borné au lot stampé : un stamp inconnu
+  // doit remonter TOUT le lot, pas l'entrée du build seule (vécu
+  // 2026-12-15 : le lot -5..-9 invisible, popup réduit à « issue du combat »).
+  const EMBEDDED_LOT: ChangelogEntry[] = [
+    e('2026.12.16-2', '740d0118', 'verrou'),
+    e('2026.12.16-1', '740d0118', 'carillon'),
+    e('2026.12.15-4', '2b75aecb', 'écran de table au tour suivant'),
+  ];
+  check(
+    diffEntriesFrom,
+    'embarqué lot seul, stamp inconnu : tout le lot remonte',
+    '2026.11.01-1',
+    '2026.12.16-2',
+    ['verrou', 'carillon', 'écran de table au tour suivant'],
+    EMBEDDED_LOT,
+  );
+  check(
+    diffEntriesFrom,
+    'embarqué lot seul, stamp du lot précédent : tout le lot remonte',
+    '2026.12.14-2',
+    '2026.12.16-2',
+    ['verrou', 'carillon', 'écran de table au tour suivant'],
+    EMBEDDED_LOT,
+  );
+  check(
+    diffEntriesFrom,
+    'embarqué lot seul, stamp du build courant : rien',
+    '2026.12.16-2',
+    '2026.12.16-2',
+    [],
+    EMBEDDED_LOT,
   );
 
   // ---------- Builds sans entrée ni zone en attente ----------

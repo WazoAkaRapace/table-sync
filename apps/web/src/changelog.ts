@@ -62,11 +62,14 @@ export function diffEntriesFrom(
   if (top === -1) return [];
   const seenIdx = entries.findIndex((e) => isBuildEntry(e, seen));
   if (seenIdx === -1) {
-    // Stamp inconnu du journal. Calver inconnu (stamp perdu, import) :
-    // l'entrée du build seule, comportement historique. Stamp sha jamais
-    // released (popup fermé sur un build main) : la zone en attente — tout
-    // ce qu'un build sha peut annoncer.
-    return isShaBuild ? entries.filter((e) => e.version === null) : [entries[top]];
+    // Stamp inconnu du journal. Stamp sha jamais released (popup fermé sur
+    // un build main) : la zone en attente — tout ce qu'un build sha peut
+    // annoncer. Calver inconnu (stamp perdu, stamp d'un lot dont l'entrée
+    // n'est plus dans l'embarqué — ex. vu un lot précédent, ou import) :
+    // tout ce que le build embarque depuis son entrée — le lot complet du
+    // stamp, pas une seule entrée (le lot de release porte souvent
+    // plusieurs nouveautés).
+    return isShaBuild ? entries.filter((e) => e.version === null) : entries.slice(top);
   }
   if (seenIdx <= top) return []; // « vu » plus récent que courant : rien
   return entries.slice(top, seenIdx);
