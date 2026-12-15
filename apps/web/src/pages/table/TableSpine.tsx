@@ -26,6 +26,11 @@
  * Tout est WAAPI : aucune animation CSS sur les créneaux (Chromium rejoue les
  * animations finies d'un élément DÉPLACÉ — leçon du rail). Sous
  * prefers-reduced-motion : réassise immédiate.
+ *
+ * LE GEL (`frozen`) — le combat vient de se terminer : plus personne ne
+ * joue. La pilule du courant s'ÉTEINT (le posé de la relève : teintes et
+ * taille fondent ensemble), les vols en cours se posent, « Ensuite » se
+ * retire, et plus rien ne bouge — le verdict se prononce sur cette file-là.
  */
 
 import { memo, useLayoutEffect, useRef } from 'react';
@@ -104,6 +109,9 @@ type Snapshot = {
   nextKey: string | null;
 };
 
+/** Le créneau courant tel qu'il est rendu — de quoi l'éteindre au gel. */
+type LiveNow = { key: string; box: Style; tints: Map<HTMLElement, Style> };
+
 const isSlot = (it: TableSpineItem): it is TableSpineSlot => it.kind === 'slot';
 const currentKeyOf = (items: TableSpineItem[]): string | null =>
   items.find((it): it is TableSpineSlot => isSlot(it) && it.isCurrent)?.key ?? null;
@@ -119,10 +127,13 @@ const onSettled = (finished: Promise<unknown>, effect: () => void): void => {
 function TableSpine({
   items,
   encounterKey,
+  frozen,
 }: {
   items: TableSpineItem[];
   /** Identité de la rencontre : un changement de combat est une arrivée, pas un glissement. */
   encounterKey: number;
+  /** Le combat est terminé : la file se fige, plus personne ne joue (le verdict se prononce dessus). */
+  frozen: boolean;
 }) {
   const { t } = useTranslation();
   const nameOf = useCombatantName();
@@ -131,11 +142,18 @@ function TableSpine({
   const listRef = useRef<HTMLOListElement>(null);
   /** Chaque élément de la file, créneau ou filet de manche — tous glissent ensemble. */
   const rowEls = useRef(new Map<string, HTMLElement>());
-  const prev = useRef<{ key: number; snap: Snapshot } | null>(null);
+  const prev = useRef<{
+    key: number;
+    snap: Snapshot;
+    frozen: boolean;
+    now: LiveNow | null;
+  } | null>(null);
   /** L'animation en cours de chaque élément (relève, cascade, arrivée). */
   const animating = useRef(new Map<string, Animation>());
   /** Les vols en cours : à poser (rendre l'habit du créneau servi) quand ils finissent. */
   const flights = useRef(new Map<string, Animation>());
+  /** Ce que le gel éteint : les fondus de la pilule du dernier courant. */
+  const hushing = useRef<Animation[]>([]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -162,6 +180,8 @@ function TableSpine({
     const settleNow = (): void => {
       animating.current.forEach((a) => a.cancel());
       animating.current.clear();
+      hushing.current.forEach((a) => a.cancel());
+      hushing.current = [];
       // `land` retire la clé courante pendant l'itération : la carte le permet.
       for (const key of flights.current.keys()) land(key).forEach((a) => a.cancel());
     };
@@ -175,10 +195,49 @@ function TableSpine({
       currentKey: currentKeyOf(items),
       nextKey: items.find((it): it is TableSpineSlot => isSlot(it) && it.isNext)?.key ?? null,
     };
+    // Le créneau courant, lu à chaque rendu EN DIRECT : la pilule telle
+    // qu'elle est, de quoi l'éteindre quand le combat se fige.
+    const nowEl = frozen || snap.currentKey === null ? undefined : rows.get(snap.currentKey);
+    const now: LiveNow | null =
+      nowEl && snap.currentKey
+        ? {
+            key: snap.currentKey,
+            box: read(nowEl, BOX),
+            tints: new Map(
+              Array.from(
+                nowEl.querySelectorAll<HTMLElement>(TINTED),
+                (node) => [node, read(node, TINT)] as const,
+              ),
+            ),
+          }
+        : null;
     const before = prev.current;
-    prev.current = { key: encounterKey, snap };
+    prev.current = { key: encounterKey, snap, frozen, now };
     if (!before || before.key !== encounterKey || reducedMotion()) {
       settleNow();
+      return;
+    }
+
+    // LE GEL — le combat vient de se terminer. Plus personne ne joue : la
+    // pilule du courant s'éteint (le posé de la relève — teintes et taille
+    // fondent ensemble, vers l'encre pâle d'un créneau servi), les vols en
+    // cours se posent, et plus rien ne bouge.
+    if (frozen) {
+      if (before.frozen) return;
+      animating.current.forEach((a) => a.cancel());
+      animating.current.clear();
+      for (const key of flights.current.keys()) land(key);
+      const was = before.now;
+      const el = was ? rows.get(was.key) : undefined;
+      hushing.current = [];
+      if (was && el) {
+        for (const [node, tint] of was.tints) {
+          const fade = morph(node, tint, LAND_MS);
+          if (fade) hushing.current.push(fade);
+        }
+        const fade = morph(el, was.box, LAND_MS);
+        if (fade) hushing.current.push(fade);
+      }
       return;
     }
 
@@ -304,8 +363,9 @@ function TableSpine({
         : t('combat.initiative.n', { n: slot.initiative }),
     ];
     if (slot.defeated) parts.push(t('combat.vaincu'));
-    if (slot.isCurrent) parts.push(t('combat.tour.en.cours'));
-    if (slot.isNext) parts.push(t('table.ensuite'));
+    // Figé, le tour n'appartient plus à personne : personne ne joue, personne ne suit.
+    if (!frozen && slot.isCurrent) parts.push(t('combat.tour.en.cours'));
+    if (!frozen && slot.isNext) parts.push(t('table.ensuite'));
     return parts.join(', ');
   };
 
@@ -313,6 +373,10 @@ function TableSpine({
     <ol ref={listRef} className="table-spine">
       {items.map((item) => {
         const key = item.kind === 'round' ? `round-${item.nextRound}` : item.key;
+        // Figé : plus de courant ni de suivant — l'ancien courant lit servi.
+        const current = item.kind === 'slot' && item.isCurrent && !frozen;
+        const next = item.kind === 'slot' && item.isNext && !frozen;
+        const served = item.kind === 'slot' && (item.served || (frozen && item.isCurrent));
         return (
           <li
             key={key}
@@ -323,20 +387,12 @@ function TableSpine({
             className={
               item.kind === 'round'
                 ? 'table-spine-round'
-                : `table-spine-row ${item.isCurrent ? 'table-spine-row--now' : ''} ${
-                    item.served ? 'table-spine-row--served' : ''
-                  } ${item.isNext ? 'table-spine-row--next' : ''}`
+                : `table-spine-row ${current ? 'table-spine-row--now' : ''} ${
+                    served ? 'table-spine-row--served' : ''
+                  } ${next ? 'table-spine-row--next' : ''}`
             }
-            aria-current={item.kind === 'slot' && item.isCurrent ? 'true' : undefined}
-            data-turn={
-              item.kind === 'slot'
-                ? item.isCurrent
-                  ? 'now'
-                  : item.isNext
-                    ? 'next'
-                    : undefined
-                : undefined
-            }
+            aria-current={current ? 'true' : undefined}
+            data-turn={current ? 'now' : next ? 'next' : undefined}
           >
             {item.kind === 'round' ? (
               t('combat.tour', { round: item.nextRound })
@@ -344,7 +400,7 @@ function TableSpine({
               <>
                 <span className="sr-only">{verbal(item)}</span>
                 <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-3">
-                  {item.isNext && <RowMark kind="next" className="table-ensuite" />}
+                  {next && <RowMark kind="next" className="table-ensuite" />}
                   <span
                     className="table-spine-mark"
                     style={
@@ -363,7 +419,7 @@ function TableSpine({
                   <span className="table-spine-label">
                     <OneLine
                       text={nameOf({ name: item.label, nameHidden: item.nameHidden })}
-                      tier={item.isCurrent}
+                      tier={current}
                       className={item.defeated ? 'line-through' : ''}
                     />
                     {item.count > 1 && <span className="table-count">×{item.count}</span>}

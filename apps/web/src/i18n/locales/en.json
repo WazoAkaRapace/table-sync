@@ -2359,6 +2359,8 @@
   "table.cond.duree_other": "{{count}} turns",
   "table.resume.avec.suivant": "{{name}}'s turn. Up next: {{next}}. Round {{round}}.",
   "table.resume.seul": "{{name}}'s turn. Round {{round}}.",
+  "table.verdict.annonce": "The fight is over: {{outcome}}.",
+  "table.verdict.termine": "The fight is over.",
   "table.reserve.md": "The table screen is for the DM only",
   "table.reserve.texte": "Only the dungeon master can open it.",
   "table.hors.ligne": "Offline — the fight on screen may be out of date",

@@ -12,6 +12,11 @@
  *
  * La rencontre de chaque spec est créée puis supprimée : rien de l'état
  * seedé (Embuscade gobeline en attente) n'est touché.
+ *
+ * LE VERDICT (un combat se termine → son issue s'écrit à la table) s'épingle
+ * ici en LOGIQUE seulement : quel mot pour quelle issue, quand il se tait,
+ * ce que les lecteurs d'écran entendent, ce que le repos sème. Jamais le
+ * geste — ni image, ni chronomètre.
  */
 import { expect, type Locator, type Page } from 'playwright/test';
 import { gm } from './combat-state';
@@ -366,10 +371,13 @@ async function stubAudio(page: Page): Promise<void> {
       setValueAtTime: () => undefined,
       linearRampToValueAtTime: () => undefined,
       exponentialRampToValueAtTime: () => undefined,
+      setTargetAtTime: () => undefined,
     });
+    const wire = () => ({ connect: () => undefined });
     class FakeAudioContext {
       state = 'running';
       currentTime = 0;
+      sampleRate = 44100;
       destination = {};
       resume(): Promise<void> {
         return Promise.resolve();
@@ -377,7 +385,8 @@ async function stubAudio(page: Page): Promise<void> {
       createOscillator() {
         return {
           type: '',
-          frequency: { value: 0 },
+          frequency: param(),
+          detune: param(),
           connect: () => undefined,
           start: () => notes.push(1),
           stop: () => undefined,
@@ -385,6 +394,30 @@ async function stubAudio(page: Page): Promise<void> {
       }
       createGain() {
         return { gain: param(), connect: () => undefined };
+      }
+      // La voix du verdict (voice.ts) : la salle, les filtres et le garde-fou
+      // sont des fils nus — seuls les oscillateurs comptent, comme pour le carillon.
+      createBiquadFilter() {
+        return { type: '', frequency: param(), Q: param(), ...wire() };
+      }
+      createConvolver() {
+        return { buffer: null, ...wire() };
+      }
+      createDynamicsCompressor() {
+        return {
+          threshold: param(),
+          knee: param(),
+          ratio: param(),
+          attack: param(),
+          release: param(),
+          ...wire(),
+        };
+      }
+      createBuffer(_channels: number, length: number) {
+        return { getChannelData: () => new Float32Array(length) };
+      }
+      createBufferSource() {
+        return { buffer: null, ...wire(), start: () => undefined, stop: () => undefined };
       }
     }
     (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudioContext;
@@ -1114,6 +1147,313 @@ gmTest.describe('écran de table en portrait (820×1180)', () => {
       await expect(spine.locator("[aria-current='true']")).toContainText('Kobold');
       await page.waitForTimeout(800);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  });
+});
+
+// ── Le verdict ───────────────────────────────────────────────────────────────
+
+/** Ce que l'écran prononce pour chaque issue : son mot, et la partition qu'il lit. */
+const SAID: readonly (readonly [outcome: string, word: string, punctuation: string])[] = [
+  ['epic_win', 'Victoire épique', 'ring'],
+  ['win', 'Victoire', 'under'],
+  ['stop', 'Sans suite', 'broken'],
+  ['flee', 'Fuite', 'trail'],
+  ['loss', 'Défaite', 'over'],
+  ['terrible_loss', 'Défaite terrible', 'close'],
+];
+
+/**
+ * Un témoin dans la page : le verdict est-il APPARU, et qu'a dit le statut ?
+ * L'HISTOIRE, pas l'instant — un verdict qui n'avait pas à se prononcer ne se
+ * prouve pas par une attente.
+ */
+async function watchVerdict(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const history = { words: [] as string[], status: [] as string[] };
+    (window as unknown as { __verdict: typeof history }).__verdict = history;
+    const read = (): void => {
+      for (const word of document.querySelectorAll('.table-verdict-ink')) {
+        const text = word.textContent ?? '';
+        if (text && !history.words.includes(text)) history.words.push(text);
+      }
+      const said = document.querySelector('.table-band [role="status"]')?.textContent ?? '';
+      if (said && history.status.at(-1) !== said) history.status.push(said);
+    };
+    new MutationObserver(read).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+}
+
+const verdictHistory = (page: Page): Promise<{ words: string[]; status: string[] }> =>
+  page.evaluate(
+    () => (window as unknown as { __verdict: { words: string[]; status: string[] } }).__verdict,
+  );
+
+/** Le champ qui respire : assez de poussières pour vivre, jamais assez pour bruire. */
+async function expectBreathing(rest: Locator): Promise<void> {
+  const count = await rest.locator('.tmote--idle').count();
+  expect(count).toBeGreaterThanOrEqual(10);
+  expect(count).toBeLessThanOrEqual(30);
+  // Les six poussières de la gravure restent, intactes.
+  await expect(rest.locator('.tmote:not(.tmote--idle)')).toHaveCount(6);
+}
+
+/**
+ * Monte un combat et le démarre : l'écran le montre, au tour du groupe masqué
+ * — la couverture LEVÉE. Le bandeau est rangé dessous avant que la couverture
+ * ne se lève (elle attend son plancher de 1,75 s) : un combat terminé avant
+ * ce lever ne passerait jamais par le verdict.
+ */
+async function showFight(page: Page): Promise<number> {
+  const staged = await stageFight();
+  await gm('POST', `/api/encounters/${staged.id}/next-turn`); // setup → actif
+  await expect(page.locator('header.table-band')).toContainText('Garde du trône', {
+    timeout: 20_000,
+  });
+  await expect(cover(page)).toHaveCount(0, { timeout: 20_000 });
+  return staged.id;
+}
+
+/** Attend que l'écran ait appris (par la liste) que cette rencontre est terminée. */
+function learnedEnd(page: Page, encounterId: number): Promise<void> {
+  return page
+    .waitForResponse(
+      async (r) => {
+        if (!isEncounterList(r.url(), r.request().method())) return false;
+        const body = await r.json().catch(() => null);
+        return (
+          body?.encounters?.some(
+            (e: { id: number; status: string }) => e.id === encounterId && e.status === 'ended',
+          ) ?? false
+        );
+      },
+      { timeout: 15_000 },
+    )
+    .then(() => undefined);
+}
+
+gmTest(
+  'écran de table : le verdict prononce l’issue — et un combat qui reprend l’écran le referme',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      // Au repos, la gravure du boot — réclamée — respire déjà.
+      await expectBreathing(cover(page));
+      encounterId = await showFight(page);
+      const band = page.locator('header.table-band');
+      const word = page.locator('.table-verdict-ink');
+      const saying = page.locator('.table-verdict-saying');
+      const status = page.locator('.table-band [role="status"]');
+      const order = page.getByRole('region', { name: 'Ordre du tour' });
+
+      for (const [outcome, text, punctuation] of SAID) {
+        await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome });
+        await expect(word).toHaveText(text, { timeout: 15_000 });
+        await expect(saying).toHaveAttribute('data-punctuation', punctuation);
+        // Le verdict parle SUR le combat, qui reste figé dessous : la table lit
+        // encore le nom de la rencontre.
+        await expect(band).toContainText('Garde du trône');
+        // La couche du verdict est muette pour les lecteurs d'écran : le statut
+        // dit l'issue.
+        await expect(status).toHaveText(`Le combat est terminé : ${text}.`);
+
+        // Un combat qui reprend l'écran referme le verdict : le plateau revient,
+        // sans verdict.
+        await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
+        await expect(word).toHaveCount(0, { timeout: 15_000 });
+        await expect(order).toBeVisible();
+      }
+
+      // La dernière issue reste : le verdict se referme seul, la couverture se
+      // repose — et respire à son tour.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'stop' });
+      await expect(word).toHaveText('Sans suite', { timeout: 15_000 });
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.table-verdict')).toHaveCount(0);
+      await expectBreathing(cover(page));
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest(
+  'écran de table : sans issue, le combat se referme sans verdict — les lecteurs d’écran l’entendent',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      await watchVerdict(page);
+
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+      const history = await verdictHistory(page);
+      expect(history.words).toEqual([]);
+      expect(history.status).toContain('Le combat est terminé.');
+      await expectBreathing(cover(page));
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest(
+  'écran de table : une correction d’issue re-prononce le verdict, l’effacement le referme',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      await watchVerdict(page);
+      const word = page.locator('.table-verdict-ink');
+      const saying = page.locator('.table-verdict-saying');
+
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
+      await expect(word).toHaveText('Victoire', { timeout: 15_000 });
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+
+      // Le MD corrige depuis le registre : le combat est refermé depuis quelques
+      // secondes, sa clôture est encore fraîche — l'autre issue se prononce.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { outcome: 'loss' });
+      await expect(word).toHaveText('Défaite', { timeout: 15_000 });
+      await expect(saying).toHaveAttribute('data-punctuation', 'over');
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+
+      // L'issue est effacée : le pont — rien ne se prononce, l'écran le dit.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { outcome: null });
+      await expect
+        .poll(async () => (await verdictHistory(page)).status, { timeout: 15_000 })
+        .toContain('Le combat est terminé.');
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+      expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest(
+  'écran de table : un combat que l’écran ne montrait pas se termine en silence',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let otherId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      await watchVerdict(page);
+
+      // Un AUTRE combat — en préparation, jamais montré à l'écran — se termine
+      // côté MD avec la plus belle issue.
+      const s = seed();
+      const { encounter } = await gm<{ encounter: { id: number } }>(
+        'POST',
+        `/api/parties/${s.partyId}/encounters`,
+        { name: 'Siège de la citadelle' },
+      );
+      otherId = encounter.id;
+      await gm('PATCH', `/api/encounters/${otherId}`, { status: 'ended', outcome: 'epic_win' });
+      await learnedEnd(page, otherId);
+
+      // L'écran ne bouge pas : son combat continue, aucun verdict ne se prononce.
+      await expect(page.locator('header.table-band')).toContainText('Garde du trône');
+      await expect(page.getByRole('region', { name: 'Ordre du tour' })).toBeVisible();
+      await expect(page.locator('.table-verdict')).toHaveCount(0);
+      expect((await verdictHistory(page)).words).toEqual([]);
+    } finally {
+      for (const id of [encounterId, otherId]) {
+        if (id !== null) await gm('DELETE', `/api/encounters/${id}`);
+      }
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest('écran de table : le verdict a sa voix, le pont se tait', async ({ page }) => {
+  await stubAudio(page);
+  await stubWakeLock(page);
+  const notes = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { __tsNotes: number[] }).__tsNotes.length);
+  let encounterId: number | null = null;
+  let suspended: number[] = [];
+  try {
+    suspended = await suspendActiveEncounters();
+    await openKiosk(page);
+    encounterId = await showFight(page);
+    // Le groupe masqué joue : silence.
+    expect(await notes()).toBe(0);
+
+    // Le verdict sonne — le timbre n'est jamais épingle, seulement QU'il sonne.
+    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
+    await expect(page.locator('.table-verdict-ink')).toHaveText('Victoire', { timeout: 15_000 });
+    await expect.poll(notes).toBeGreaterThan(0);
+    await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+    const said = await notes();
+
+    // Sans issue, le pont ne sonne pas : à la clôture du pont (plus tard que
+    // l'instant où un motif partirait), le compte n'a pas bougé.
+    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
+    await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole('region', { name: 'Ordre du tour' })).toBeVisible();
+    expect(await notes()).toBe(said); // toujours le tour du groupe masqué : pas de carillon
+    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+    expect(await notes()).toBe(said);
+  } finally {
+    if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+    await resumeEncounters(suspended);
+  }
+});
+
+gmTest.describe('écran de table en motion réduite — le verdict', () => {
+  gmTest.use({ reducedMotion: 'reduce' });
+
+  gmTest('le verdict s’écrit d’une pièce, et la couverture ne sème rien', async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      await expect(cover(page).locator('.tmote--idle')).toHaveCount(0);
+      encounterId = await showFight(page);
+
+      await gm('PATCH', `/api/encounters/${encounterId}`, {
+        status: 'ended',
+        outcome: 'epic_win',
+      });
+      await expect(page.locator('.table-verdict-ink')).toHaveText('Victoire épique', {
+        timeout: 15_000,
+      });
+      await expect(page.locator('.table-band [role="status"]')).toHaveText(
+        'Le combat est terminé : Victoire épique.',
+      );
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+      await expect(cover(page).locator('.tmote--idle')).toHaveCount(0);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
       await resumeEncounters(suspended);

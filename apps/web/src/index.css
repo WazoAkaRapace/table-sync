@@ -1284,8 +1284,74 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .ts-cover-note:empty {
   display: none;
 }
+/* La couverture respire. Au repos, la gravure n'est pas figée : ses six
+   poussières d'or sont menues, à peine visibles du fond de la table — la
+   couverture en sème un champ (`breathe`, cover.ts : la classe tmote--idle ne
+   vit qu'ici), qui monte lentement en se balançant et en scintillant, DERRIÈRE
+   le sceau et le wordmark : le fond bouge, la gravure reste posée. Le champ
+   passe sous la scène pendant la couverture ET son retrait — le rang ne change
+   pas d'un état à l'autre. */
+#ts-splash.ts-splash--cover .ts-motes,
+#ts-splash.ts-splash--reverse .ts-motes {
+  z-index: -1;
+}
+/* L'or du THEME suit la lumière : or profond sur le parchemin (un éclat pâle
+   s'y perd), or nourri à la bougie — et son halo, taillé dans l'or clair. */
+#ts-splash .tmote--idle {
+  background: var(--color-gold-600);
+  box-shadow: 0 0 9px 1px color-mix(in srgb, var(--color-gold-400) 55%, transparent);
+}
+#ts-splash .tmote--near {
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--color-gold-400) 40%, transparent);
+}
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Trois animations par poussière, chacune SA propriété compositor : la
+     montée et son fonde sur `translate` et `opacity` — un seul cycle : elle
+     s'efface en haut de sa course avant de renaître à sa place —, le
+     balancement sur `transform`, le scintillement sur `scale`. Des périodes
+     incommensurables : le champ ne se répète jamais à l'œil. La règle ne
+     connaît AUCUN état de la couverture : elle ne change jamais, donc rien ne
+     se rejoue au passage d'un état à l'autre. */
+  #ts-splash .tmote--idle {
+    animation:
+      cover-rise var(--ts-d, 20s) linear var(--ts-dl, 0s) infinite,
+      cover-sway var(--ts-s, 6s) ease-in-out var(--ts-sp, 0s) infinite alternate,
+      cover-twinkle var(--ts-t, 4s) ease-in-out var(--ts-tp, 0s) infinite;
+  }
+  @keyframes cover-rise {
+    0% {
+      translate: 0 0;
+      opacity: 0;
+    }
+    14% {
+      opacity: var(--ts-mo, 0.4);
+    }
+    82% {
+      opacity: var(--ts-mo, 0.4);
+    }
+    100% {
+      translate: 0 var(--ts-dy, -200px);
+      opacity: 0;
+    }
+  }
+  @keyframes cover-sway {
+    from {
+      transform: translateX(calc(var(--ts-sw, 12px) * -1));
+    }
+    to {
+      transform: translateX(var(--ts-sw, 12px));
+    }
+  }
+  @keyframes cover-twinkle {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: var(--ts-ts, 0.5);
+    }
+  }
   /* La couverture se lève : les entrées one-shot du splash se rejouent À
      L'ENDROIT — l'encre du wordmark se retire, la double règle se referme,
      l'anneau se dé-trace, le halo s'éteint, le tampon se soulève — puis la
@@ -1372,6 +1438,11 @@ html.ts-calm #ts-splash.ts-splash--reverse {
   --turn-leading: 1.1;
   /* Et qui vient ensuite, sous le nom de qui joue. */
   --t-next: 2rem;
+  /* L'issue du combat, en grand : le plus grand mot de l'écran — c'est LE
+     moment où la table lève les yeux, et la table est loin (le mot se lit à
+     trois mètres : 7,5 rem au plafond, un quart de plus que la lecture à
+     portée de main). */
+  --t-verdict: 7.5rem;
   @apply fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden text-ink-900;
 }
 /* Combat court (≤ 5 combattants) : tout monte d'un cran. */
@@ -1425,6 +1496,8 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .table-stage {
   @apply flex min-h-0 flex-col;
   container-type: inline-size;
+  /* Le cadre sert de repère au verdict, qui se pose par-dessus le plateau. */
+  position: relative;
 }
 .table-scene {
   @apply m-auto flex min-h-0 w-full shrink flex-col;
@@ -1484,6 +1557,41 @@ html.ts-calm #ts-splash.ts-splash--reverse {
    combat tressautait de trois pixels entre un nom seul et un groupe. */
 .table-turn .table-count {
   line-height: 0;
+}
+/* Le combat se termine : le nom de qui jouait SE RETIRE — son encre se
+   retire, le geste de la couverture (ts-ink à l'envers), et « Ensuite »
+   s'éteint. Le bloc garde sa boîte : le plateau figé ne bouge pas d'un poil. */
+.table-turn[data-withdraw] .table-turn-name {
+  /* Au repos (motion réduite) : RETIRÉ. Le geste part de l'autre bout — ses
+     images clés ont les deux bouts : celles de la couverture n'en ont qu'un
+     (leur arrivée est la valeur du mot), à l'envers il lui faut la sienne. */
+  --ts-ink-x: -25%;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 var(--ts-ink-x),
+    transparent calc(var(--ts-ink-x) + 24%)
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 var(--ts-ink-x),
+    transparent calc(var(--ts-ink-x) + 24%)
+  );
+}
+.table-turn[data-withdraw] .table-turn-next {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .table-turn[data-withdraw] .table-turn-name {
+    /* L'encre hésite, puis se retire : la courbe standard de la couverture,
+       MIRÉE — à l'envers (`reverse`) le navigateur la mirait tout seul, et
+       prenait son départ de la valeur du mot. */
+    animation: table-ink-withdraw var(--spine-withdraw) cubic-bezier(0.6, 1, 0.8, 0) 0s both;
+  }
+  .table-turn[data-withdraw] .table-turn-next {
+    transition: opacity 0.3s linear;
+  }
 }
 /* Un camp vide (duel entre personnages seuls, embuscade sans héros…) ne
    laisse pas un tiers blanc : les colonnes restantes se serrent au centre,
@@ -1636,6 +1744,15 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 }
 .table-rowmark--next {
   @apply text-ink-600;
+}
+/* Le combat se fige : le repère s'ÉTEINT en fondant, au lieu de sauter. */
+.table-rowmark--out {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .table-rowmark--out {
+    transition: opacity 0.3s linear;
+  }
 }
 /* Sur une carte, le repère est posé À CHEVAL sur le bord supérieur — une
    légende dans le trait, interrompu par le fond du parchemin. Il ne prend
@@ -1792,6 +1909,286 @@ html.ts-calm #ts-splash.ts-splash--reverse {
 .table-spine-row--now .table-count,
 .table-spine-row--flight .table-count {
   @apply text-night-100;
+}
+
+/* ---------- Le verdict : l'issue du combat, prononcée à la table ----------
+   Le troisième moment de l'écran, entre la relève et la couverture. Le
+   combat se fige, son sang se retire, et l'issue S'ÉCRIT à la place du nom
+   de qui jouait — les gestes de la couverture : balayage d'encre, double
+   règle, anneau de braise. Convention du splash : chaque propriété vit à sa
+   valeur FINALE, les keyframes n'entrent depuis l'invisible que sous
+   prefers-reduced-motion: no-preference. Les temps viennent de la grammaire
+   (--spine-*, posés sur .table-root) ; ce qui distingue une issue se lit sur
+   la phrase (data-polarity, data-punctuation). */
+
+/* La couche : par-dessus le plateau figé, muette, hors de portée du doigt.
+   Le verdict se prononce À LA PLACE du nom de qui jouait (TableVerdict la
+   mesure) ; sans cette place — un combat dense, le portrait —, en haut du cadre. */
+.table-verdict {
+  @apply pointer-events-none absolute inset-0 z-10 flex items-start justify-center;
+  padding-top: var(--verdict-top, 3rem);
+}
+/* La toile (cloth.ts) passe AU-DESSUS du mot : l'or traverse la page entière. */
+.table-verdict-cloth {
+  @apply absolute inset-0 z-20 h-full w-full;
+}
+/* La phrase : l'emblème du mot, la règle, la ligne serif — une colonne, sur
+   la page entière : le plateau s'en est allé en lumière, rien ne se lit sous
+   le mot. */
+.table-verdict-saying {
+  @apply relative z-10 flex max-w-full shrink-0 flex-col items-stretch px-6 text-center;
+  min-width: min(40rem, 100%);
+}
+/* L'emblème : le mot et l'air de son anneau. Il porte la taille du mot —
+   seule, sur UNE ligne, plafonnée (le plus grand mot de l'écran) ; l'air et
+   les voyages s'y lisent en em. La largeur qui reste lui est mesurée : une
+   capitale de Cinzel tient 0,61 em (les issues mesurent 0,54 à 0,62, dans
+   les deux langues) et 14 rem d'air restent sur la ligne. L'air du contour
+   est en em : l'anneau grandit avec le mot. */
+.table-verdict-wordbox {
+  @apply relative self-center px-[0.35em] py-[0.18em] font-display font-semibold leading-tight text-ink-900;
+  font-size: clamp(
+    2rem,
+    calc((100cqi - 14rem) / (0.61 * var(--verdict-chars, 12))),
+    var(--t-verdict)
+  );
+}
+/* Le mot se révèle par le balayage d'encre du splash (ts-ink). Le raccord
+   vertical est élargi puis repris en marge négative : un accent haut, une
+   descente basse passent toujours sous le masque. */
+.table-verdict-word {
+  @apply relative m-0 whitespace-nowrap;
+  line-height: 1.1;
+  --ts-ink-x: 105%;
+  -webkit-mask-image: linear-gradient(
+    var(--verdict-ink-angle, 90deg),
+    #000 0%,
+    #000 var(--ts-ink-x),
+    transparent calc(var(--ts-ink-x) + 24%)
+  );
+  mask-image: linear-gradient(
+    var(--verdict-ink-angle, 90deg),
+    #000 0%,
+    #000 var(--ts-ink-x),
+    transparent calc(var(--ts-ink-x) + 24%)
+  );
+}
+/* Le sens du geste : d'où vient l'encre, et d'où vient le mot. L'encre
+   MONTE pour un triomphe (le mot vient d'en bas), elle passe pour un combat
+   sans vainqueur (le mot se pose), elle GLISSE pour une fuite (le mot vient
+   de la droite, tout file à gauche), elle TOMBE pour une défaite (le mot
+   vient d'en haut). */
+.table-verdict-saying[data-polarity='win'] {
+  --verdict-ink-angle: 0deg;
+  --verdict-from-y: 0.2em;
+}
+.table-verdict-saying[data-polarity='stop'] {
+  --verdict-ink-angle: 90deg;
+}
+.table-verdict-saying[data-polarity='flee'] {
+  --verdict-ink-angle: 270deg;
+  --verdict-from-x: 0.3em;
+}
+.table-verdict-saying[data-polarity='loss'] {
+  --verdict-ink-angle: 180deg;
+  --verdict-from-y: -0.2em;
+}
+/* Le désastre tombe de plus haut et pose plus lourd : la course du mot
+   accélère jusqu'au sol. Le cran porte le poids, la polarité le sens. */
+.table-verdict-saying[data-polarity='loss'][data-grade='extreme'] {
+  --verdict-from-y: -0.5em;
+  --verdict-word-ease: cubic-bezier(0.5, 0, 0.85, 0.4);
+}
+/* L'éclat : le mot une seconde fois, en or, que traverse une fenêtre — il ne
+   se voit que dans la bande qui passe. À la bougie, l'or se fonce : il doit
+   se lire sur l'encre retournée. */
+.table-verdict-glint {
+  @apply pointer-events-none absolute inset-0 block;
+  color: #ffe7a3;
+  clip-path: inset(-15% 100% -15% -22%);
+}
+html.ts-dark .table-verdict-glint {
+  color: #d9b854;
+}
+/* L'anneau de braise : deux moitiés qui partent du bas et se referment en
+   haut — l'anneau MONTE, comme le mot qu'il couronne (TableVerdict le trace). */
+.table-verdict-ring {
+  @apply pointer-events-none absolute inset-0 h-full w-full overflow-visible;
+}
+.table-verdict-ring path {
+  stroke-width: 3;
+  stroke-dasharray: 1;
+}
+/* La ponctuation : la double règle de tête (or pâle + filet profond à 3 px),
+   large comme la phrase, à un souffle du contour du mot. Dessous, le mot est
+   affirmé ; dessus, il y pend — et le souffle passe sous le filet. */
+.table-verdict-rule {
+  @apply relative block;
+  height: 6px;
+  margin-top: 1.5rem;
+  border-top: 2px solid var(--color-parchment-400);
+  transform-origin: 50% 50%;
+}
+.table-verdict-rule::after {
+  content: '';
+  position: absolute;
+  inset: 3px 0 auto 0;
+  border-top: 1px solid var(--color-parchment-300);
+}
+.table-verdict-saying[data-punctuation='over'] .table-verdict-rule {
+  order: -1;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+}
+/* La ponctuation interrompue : la même double règle, en deux segments qui
+   partent des deux bords et s'ARRÊTENT avant de se rejoindre — deux camps
+   qui ne se joignent pas. Chaque segment porte la règle entière (or pâle +
+   filet profond), et se trace depuis son bord. */
+.table-verdict-saying[data-punctuation='broken'] .table-verdict-rule {
+  border-top: 0;
+}
+.table-verdict-saying[data-punctuation='broken'] .table-verdict-rule::before,
+.table-verdict-saying[data-punctuation='broken'] .table-verdict-rule::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  /* Le filet fin du haut de la règle ordinaire (`::after`) ne s'ajoute pas
+     ici : chaque segment porte la règle ENTIÈRE, la même des deux côtés. */
+  border-top: 0;
+  background:
+    linear-gradient(var(--color-parchment-400), var(--color-parchment-400)) top / 100% 2px
+      no-repeat,
+    linear-gradient(var(--color-parchment-300), var(--color-parchment-300)) 0 3px / 100% 1px
+      no-repeat;
+  transform-origin: 0 50%;
+}
+.table-verdict-saying[data-punctuation='broken'] .table-verdict-rule::after {
+  inset: 0 0 0 auto;
+  transform-origin: 100% 50%;
+}
+/* La ponctuation filante : le filet part du bord gauche et FILE vers la
+   droite, où il s'éteint — la traîne de ce qui s'en va. La même double règle,
+   sous un masque. */
+.table-verdict-saying[data-punctuation='trail'] .table-verdict-rule {
+  transform-origin: 0 50%;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 28%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 28%, transparent 100%);
+}
+/* La ponctuation qui referme : la phrase se referme sur son filet — sous
+   elle, À L'ENCRE, lui seul après la ligne serif. Le désastre laisse une
+   marque. */
+.table-verdict-saying[data-punctuation='close'] .table-verdict-rule {
+  order: 9;
+  border-top-color: var(--color-ink-700);
+}
+.table-verdict-saying[data-punctuation='close'] .table-verdict-rule::after {
+  border-top-color: var(--color-ink-400);
+}
+/* La ligne serif : la voix du verdict — l'aide de l'issue, celle que le MD a
+   lue en la choisissant. La même encre que la note de la couverture. Elle se
+   lit du fond de la table : 1,75 rem. */
+.table-verdict-aside {
+  @apply m-0;
+  margin-top: 1.375rem;
+  font-family: var(--font-body);
+  font-size: 1.75rem;
+  line-height: 1.45;
+  color: var(--color-ink-600);
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table-verdict-wordbox {
+    animation:
+      verdict-travel var(--spine-word) var(--verdict-word-ease, cubic-bezier(0.22, 1, 0.36, 1))
+        var(--spine-word-at) both;
+  }
+  .table-verdict-word {
+    animation: ts-ink var(--spine-word) cubic-bezier(0.33, 1, 0.68, 1) var(--spine-word-at) both;
+  }
+  .table-verdict-rule {
+    animation: ts-rule var(--spine-rule) cubic-bezier(0.22, 1, 0.36, 1) var(--spine-rule-at) both;
+  }
+  /* Qui referme : le filet referme la PHRASE — il se trace une fois la ligne
+     posée, jamais sous un emplacement vide. */
+  .table-verdict-saying[data-punctuation='close'] .table-verdict-rule {
+    animation-delay: var(--spine-close-at);
+  }
+  /* Interrompue : le filet ne se trace pas d'un bloc — ses deux segments se
+     tracent chacun depuis leur bord, et s'arrêtent. */
+  .table-verdict-saying[data-punctuation='broken'] .table-verdict-rule {
+    animation: none;
+  }
+  .table-verdict-saying[data-punctuation='broken'] .table-verdict-rule::before,
+  .table-verdict-saying[data-punctuation='broken'] .table-verdict-rule::after {
+    animation: ts-rule var(--spine-rule) cubic-bezier(0.22, 1, 0.36, 1) var(--spine-rule-at) both;
+  }
+  .table-verdict-aside {
+    animation: verdict-settle var(--spine-aside) cubic-bezier(0.22, 1, 0.36, 1)
+      var(--spine-aside-at) both;
+  }
+  .table-verdict-ring path {
+    animation:
+      ts-draw var(--spine-accent) cubic-bezier(0.33, 1, 0.68, 1) var(--spine-accent-at) both,
+      verdict-ember 3.2s ease-in-out calc(var(--spine-accent-at) + var(--spine-accent)) infinite;
+  }
+  .table-verdict-glint {
+    animation: verdict-glint 0.7s cubic-bezier(0.33, 1, 0.68, 1)
+      calc(var(--spine-accent-at) + 0.25s) both;
+  }
+  @keyframes table-ink-withdraw {
+  from {
+    --ts-ink-x: 105%;
+  }
+  to {
+    --ts-ink-x: -25%;
+  }
+}
+  @keyframes verdict-travel {
+    from {
+      transform: translate(var(--verdict-from-x, 0px), var(--verdict-from-y, 0px));
+    }
+  }
+  @keyframes verdict-settle {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes verdict-ember {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.62;
+    }
+  }
+  /* La fenêtre de l'éclat garde sa largeur d'un bord à l'autre : le bord
+     droit SORT de la boîte (-22 %) quand le bord gauche y entre. */
+  @keyframes verdict-glint {
+    from {
+      clip-path: inset(-15% 100% -15% -22%);
+    }
+    to {
+      clip-path: inset(-15% -22% -15% 100%);
+    }
+  }
+}
+
+/* La clôture : la page se referme comme le splash de boot se retire (fondu,
+   flou, un souffle de grandissement). Sous motion réduite : retrait sec. */
+@media (prefers-reduced-motion: no-preference) {
+  .table-root[data-closing] {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(1.012);
+    transition:
+      opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+      filter 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 /* États calmes : réservé au MD, chargement impossible. */

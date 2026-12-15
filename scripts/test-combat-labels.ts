@@ -11,7 +11,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import i18next from 'i18next';
-import { COMBAT_OUTCOMES, isCombatOutcome } from '../packages/shared/src/index.ts';
+import {
+  COMBAT_OUTCOMES,
+  isCombatOutcome,
+  type CombatOutcome,
+  type EncounterDetail,
+  type EncounterSummary,
+} from '../packages/shared/src/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -594,6 +600,335 @@ check('registre : « 0 combat en cours » quand aucun combat ne l’est', () => 
   assert.equal(i18n.t('combat.registre.en.cours', { count: 0 }), '0 combat en cours');
   assert.equal(i18n.t('combat.registre.en.cours', { count: 1 }), '1 combat en cours');
   assert.equal(i18n.t('combat.registre.en.cours', { count: 2 }), '2 combats en cours');
+});
+
+console.log('Verdict de l’écran de table — la décision, pure');
+
+function loadVerdictModel() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../apps/web/src/pages/table/verdict/model.ts') as typeof import('../apps/web/src/pages/table/verdict/model.ts');
+}
+function loadVerdictGrammar() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../apps/web/src/pages/table/verdict/grammar.ts') as typeof import('../apps/web/src/pages/table/verdict/grammar.ts');
+}
+function loadTurnSound() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../apps/web/src/pages/table/turnSound.ts') as typeof import('../apps/web/src/pages/table/turnSound.ts');
+}
+function loadDates() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../apps/web/src/dates.ts') as typeof import('../apps/web/src/dates.ts');
+}
+function loadCover() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../apps/web/src/cover.ts') as typeof import('../apps/web/src/cover.ts');
+}
+const { tableVerdict, endedSource, VERDICT_FRESH_MS } = loadVerdictModel();
+type VerdictSource = import('../apps/web/src/pages/table/verdict/model.ts').VerdictSource;
+const { SPINE, SPINE_CSS, VERDICT_SCORES, clothBudget, composedAt } = loadVerdictGrammar();
+const { VERDICT_MOTIFS } = loadTurnSound();
+const { idleMoteCount } = loadCover();
+const { parseSqliteDate } = loadDates();
+
+check('les temps du serveur se lisent en UTC, les dates seules en local', () => {
+  assert.equal(parseSqliteDate('2026-05-21 15:30:00').getTime(), Date.UTC(2026, 4, 21, 15, 30));
+  assert.equal(parseSqliteDate('2026-05-21T15:30:00').getTime(), Date.UTC(2026, 4, 21, 15, 30));
+  assert.equal(
+    parseSqliteDate('2026-05-21T15:30:00+02:00').getTime(),
+    Date.UTC(2026, 4, 21, 13, 30),
+  );
+  const day = parseSqliteDate('2026-05-21');
+  assert.deepEqual([day.getFullYear(), day.getMonth(), day.getDate()], [2026, 4, 21]);
+  assert.ok(Number.isNaN(parseSqliteDate('pas une date').getTime()));
+});
+
+// Une clôture « maintenant », telle que le serveur la sert : l'heure SQLite
+// UTC sans marqueur (« YYYY-MM-DD HH:MM:SS »).
+const NOW = Date.UTC(2026, 11, 15, 19, 0, 0);
+const sqlite = (ms: number): string => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+type Closed = Partial<Pick<VerdictSource, 'status' | 'outcome' | 'endedAt'>> & {
+  id?: number;
+};
+const closed = (over: Closed = {}): VerdictSource => ({
+  id: 7,
+  name: 'Garde du trône',
+  round: 3,
+  status: 'ended',
+  outcome: 'win',
+  endedAt: sqlite(NOW),
+  ...over,
+});
+const asSummary = (src: VerdictSource): EncounterSummary => src as unknown as EncounterSummary;
+const asDetail = (src: VerdictSource): EncounterDetail => src as unknown as EncounterDetail;
+
+check('rien à prononcer : sans combat montré, sans nouvelle, ou pour un autre combat', () => {
+  assert.equal(tableVerdict(null, { source: closed(), at: NOW }), null);
+  assert.equal(tableVerdict(7, null), null);
+  assert.equal(tableVerdict(8, { source: closed(), at: NOW }), null);
+  assert.equal(tableVerdict(7, { source: closed({ status: 'active' }), at: NOW }), null);
+});
+
+check(
+  'la clôture fraîche se prononce : le combat, son issue, sous une clé qui les porte tous deux',
+  () => {
+    assert.deepEqual(tableVerdict(7, { source: closed(), at: NOW + 12_000 }), {
+      key: `7:${sqlite(NOW)}:win`,
+      encounterId: 7,
+      outcome: 'win',
+    });
+    assert.equal(
+      tableVerdict(7, { source: closed({ outcome: 'terrible_loss' }), at: NOW })?.outcome,
+      'terrible_loss',
+    );
+  },
+);
+
+check('sans issue, le combat se referme quand même : le pont est un verdict sans mot', () => {
+  assert.deepEqual(tableVerdict(7, { source: closed({ outcome: null }), at: NOW + 1000 }), {
+    key: `7:${sqlite(NOW)}:none`,
+    encounterId: 7,
+    outcome: null,
+  });
+});
+
+check('une clôture sans date — antérieure à l’issue du combat — ne se prononce jamais', () => {
+  assert.equal(tableVerdict(7, { source: closed({ endedAt: null }), at: NOW }), null);
+});
+
+check(
+  'une clôture ne se prononce que fraîche : une tablette qui se réveille une demi-heure plus tard ne rejoue rien',
+  () => {
+    assert.equal(tableVerdict(7, { source: closed(), at: NOW + VERDICT_FRESH_MS })?.outcome, 'win');
+    assert.equal(tableVerdict(7, { source: closed(), at: NOW + VERDICT_FRESH_MS + 1 }), null);
+  },
+);
+
+check('l’horloge du serveur peut devancer celle de la tablette — dans une marge', () => {
+  assert.equal(tableVerdict(7, { source: closed(), at: NOW - 30_000 })?.outcome, 'win');
+  assert.equal(tableVerdict(7, { source: closed(), at: NOW - 120_000 }), null);
+});
+
+check('une date illisible ne prononce rien', () => {
+  assert.equal(tableVerdict(7, { source: closed({ endedAt: 'pas une date' }), at: NOW }), null);
+});
+
+check(
+  'le même verdict ne se prononce jamais deux fois : une correction, une seconde clôture, chacun le sien',
+  () => {
+    const first = tableVerdict(7, { source: closed(), at: NOW })?.key;
+    assert.equal(tableVerdict(7, { source: closed(), at: NOW + 5000 })?.key, first);
+    assert.notEqual(tableVerdict(7, { source: closed({ outcome: 'loss' }), at: NOW })?.key, first);
+    assert.notEqual(tableVerdict(7, { source: closed({ outcome: null }), at: NOW })?.key, first);
+    assert.notEqual(
+      tableVerdict(7, { source: closed({ endedAt: sqlite(NOW + 60_000) }), at: NOW })?.key,
+      first,
+    );
+  },
+);
+
+check('la liste dit la fin la première ; sans elle, le détail ; sinon rien', () => {
+  const listAt = NOW + 1000;
+  const detailAt = NOW + 2000;
+  const listed = endedSource(7, [asSummary(closed())], listAt, null, detailAt);
+  assert.equal(listed?.at, listAt);
+  assert.equal(listed?.source.outcome, 'win');
+  // La liste dit encore « actif » (sa réponse est plus ancienne) : le détail a le dernier mot.
+  const byDetail = endedSource(
+    7,
+    [asSummary(closed({ status: 'active' }))],
+    listAt,
+    asDetail(closed({ outcome: 'loss' })),
+    detailAt,
+  );
+  assert.equal(byDetail?.at, detailAt);
+  assert.equal(byDetail?.source.outcome, 'loss');
+  assert.equal(
+    endedSource(
+      7,
+      [asSummary(closed({ status: 'active' }))],
+      listAt,
+      asDetail(closed({ status: 'active' })),
+      detailAt,
+    ),
+    null,
+  );
+  // Un autre combat, dans la liste comme dans le détail : rien.
+  assert.equal(endedSource(7, undefined, listAt, asDetail({ ...closed(), id: 8 }), detailAt), null);
+  assert.equal(endedSource(7, undefined, listAt, undefined, detailAt), null);
+});
+
+console.log('Verdict — la grammaire : une phrase, six tons');
+
+check('les six issues ont leur partition, dans l’ordre de la gamme', () => {
+  assert.deepEqual(Object.keys(VERDICT_SCORES), [...COMBAT_OUTCOMES]);
+});
+
+check(
+  'le sens suit l’issue : ce qui a gagné se soulève, ce qui a cédé se pose, la fuite glisse',
+  () => {
+    const sense = (o: CombatOutcome): string =>
+      `${VERDICT_SCORES[o].polarity}/${VERDICT_SCORES[o].departure}`;
+    assert.equal(sense('epic_win'), 'win/up');
+    assert.equal(sense('win'), 'win/up');
+    assert.equal(sense('stop'), 'stop/fade');
+    assert.equal(sense('flee'), 'flee/side');
+    assert.equal(sense('loss'), 'loss/down');
+    assert.equal(sense('terrible_loss'), 'loss/down');
+  },
+);
+
+check('le poids suit le cran : l’accent sur les deux bouts, et le temps de lecture avec', () => {
+  assert.equal(VERDICT_SCORES.epic_win.grade, 'extreme');
+  assert.equal(VERDICT_SCORES.terrible_loss.grade, 'extreme');
+  assert.equal(VERDICT_SCORES.stop.grade, 'quiet');
+  for (const o of ['win', 'flee', 'loss'] as const) assert.equal(VERDICT_SCORES[o].grade, 'plain');
+  assert.ok(SPINE.reading.extreme > SPINE.reading.plain);
+  assert.ok(SPINE.reading.plain > SPINE.reading.quiet);
+});
+
+check('une issue, une signature : les six ponctuations sont distinctes', () => {
+  const marks = COMBAT_OUTCOMES.map((o) => VERDICT_SCORES[o].punctuation);
+  assert.equal(new Set(marks).size, COMBAT_OUTCOMES.length);
+});
+
+check(
+  'la toile suit le sens : l’or ne monte que pour le triomphe, la braise ne tombe que pour les défaites',
+  () => {
+    assert.equal(VERDICT_SCORES.epic_win.cloth, 'gold-updraft');
+    for (const o of ['win', 'stop', 'flee'] as const) assert.equal(VERDICT_SCORES[o].cloth, 'none');
+    for (const o of ['loss', 'terrible_loss'] as const)
+      assert.notEqual(VERDICT_SCORES[o].cloth, 'none');
+  },
+);
+
+check('la pluie du désastre est plus forte que la braise de la défaite ; sans toile, rien', () => {
+  assert.equal(clothBudget('none'), 0);
+  assert.ok(clothBudget('gold-updraft') > 0);
+  assert.ok(clothBudget('ember-fall') >= clothBudget('gold-updraft'));
+  assert.ok(clothBudget('ink-fall') > clothBudget('ember-fall'));
+});
+
+check(
+  'la phrase est posée après le mot : l’anneau et le filet qui referme comptent dans sa pose',
+  () => {
+    for (const o of COMBAT_OUTCOMES) {
+      const { punctuation } = VERDICT_SCORES[o];
+      const expected =
+        punctuation === 'ring'
+          ? SPINE.accentAt + SPINE.accent
+          : punctuation === 'close'
+            ? SPINE.closeAt + SPINE.rule
+            : SPINE.asideAt + SPINE.aside;
+      assert.equal(composedAt(VERDICT_SCORES[o]), expected, o);
+      assert.ok(composedAt(VERDICT_SCORES[o]) >= SPINE.wordAt + SPINE.word, o);
+    }
+  },
+);
+
+check('le stylesheet ne recopie aucun temps : chaque variable est lue dans SPINE', () => {
+  const vars = SPINE_CSS as unknown as Record<string, string>;
+  const spine = SPINE as unknown as Record<string, number>;
+  for (const [name, value] of Object.entries(vars)) {
+    const field = name
+      .replace(/^--spine-/, '')
+      .replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+    assert.equal(value, `${spine[field]}ms`, name);
+  }
+  assert.equal(Object.keys(vars).length, 10);
+});
+
+console.log('Verdict — la voix : un motif par issue');
+
+type Baton = Parameters<(typeof VERDICT_MOTIFS)[CombatOutcome]>[0];
+interface Note {
+  kind: 'horn' | 'drum' | 'bell' | 'drone';
+  freq: number;
+  at: number;
+  hold: number;
+  volume: number;
+}
+
+/** Le motif écrit sur une baguette qui retient tout — le son n'est jamais fabriqué. */
+function score(outcome: CombatOutcome): Note[] {
+  const notes: Note[] = [];
+  const baton: Baton = {
+    horn: (freq, at, hold, volume) => void notes.push({ kind: 'horn', freq, at, hold, volume }),
+    drum: (at, volume) => void notes.push({ kind: 'drum', freq: 0, at, hold: 0, volume }),
+    bell: (freq, at, hold, volume) => void notes.push({ kind: 'bell', freq, at, hold, volume }),
+    drone: (freqs, at, hold, volume) =>
+      void notes.push({ kind: 'drone', freq: freqs[0], at, hold, volume }),
+  };
+  VERDICT_MOTIFS[outcome](baton);
+  return notes;
+}
+const horns = (notes: Note[]): number[] =>
+  notes.filter((n) => n.kind === 'horn').map((n) => n.freq);
+const rises = (freqs: number[]): boolean => freqs.every((f, i) => i === 0 || f > freqs[i - 1]);
+const falls = (freqs: number[]): boolean => freqs.every((f, i) => i === 0 || f < freqs[i - 1]);
+
+check(
+  'chaque issue a son motif, et il a fini de parler avant que la couverture ne revienne',
+  () => {
+    assert.deepEqual(Object.keys(VERDICT_MOTIFS), [...COMBAT_OUTCOMES]);
+    for (const o of COMBAT_OUTCOMES) {
+      const notes = score(o);
+      assert.ok(notes.length > 0, o);
+      for (const n of notes) {
+        assert.ok(n.at >= 0 && n.hold >= 0 && n.volume > 0, `${o} : ${n.kind}`);
+        if (n.kind !== 'drum') assert.ok(n.freq >= 60 && n.freq <= 2100, `${o} : ${n.freq} Hz`);
+      }
+      const last = Math.max(...notes.map((n) => n.at + n.hold)) + 0.03;
+      const room =
+        (composedAt(VERDICT_SCORES[o]) + SPINE.reading[VERDICT_SCORES[o].grade] - SPINE.wordAt) /
+        1000;
+      assert.ok(
+        last <= room,
+        `${o} : le motif dure ${last.toFixed(2)} s, le verdict tient ${room.toFixed(2)} s`,
+      );
+    }
+  },
+);
+
+check('ce qui monte a gagné, ce qui descend a cédé', () => {
+  assert.ok(rises(horns(score('win'))));
+  assert.ok(rises(horns(score('epic_win')).slice(0, 3)));
+  assert.ok(falls(horns(score('loss'))));
+  assert.ok(falls(horns(score('terrible_loss')).slice(0, 3)));
+  // La fuite : une seconde qui monte — et rien d'autre.
+  const flight = horns(score('flee'));
+  assert.equal(flight.length, 2);
+  assert.ok(flight[1] > flight[0]);
+  // Sans suite : l'unisson, deux coups.
+  const flat = horns(score('stop'));
+  assert.equal(flat.length, 2);
+  assert.equal(flat[0], flat[1]);
+});
+
+check(
+  'le poids suit le cran : le bourdon aux deux bouts, l’éclat au seul triomphe, rien ne frappe sans issue tranchée',
+  () => {
+    const of = (o: CombatOutcome, kind: Note['kind']): number =>
+      score(o).filter((n) => n.kind === kind).length;
+    for (const o of COMBAT_OUTCOMES)
+      assert.equal(of(o, 'drone') > 0, VERDICT_SCORES[o].grade === 'extreme', o);
+    assert.equal(of('epic_win', 'bell'), 1);
+    for (const o of COMBAT_OUTCOMES) if (o !== 'epic_win') assert.equal(of(o, 'bell'), 0);
+    assert.equal(of('stop', 'drum'), 0);
+    assert.equal(of('flee', 'drum'), 0);
+    assert.ok(of('epic_win', 'drum') > 0);
+    assert.ok(of('terrible_loss', 'drum') > 0);
+  },
+);
+
+console.log('Couverture de l’écran de table — le champ qui respire');
+
+check('le champ suit la surface du cadre, entre deux rives', () => {
+  assert.equal(idleMoteCount(1180, 820), 25);
+  assert.equal(idleMoteCount(820, 1180), 25);
+  assert.equal(idleMoteCount(320, 480), 10); // un téléphone : jamais moins de dix
+  assert.equal(idleMoteCount(3840, 2160), 30); // un grand écran : jamais plus de trente
+  assert.equal(idleMoteCount(0, 0), 10);
 });
 
 console.log('Tous les tests passent.');

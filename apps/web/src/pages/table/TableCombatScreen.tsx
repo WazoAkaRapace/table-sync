@@ -10,7 +10,9 @@
  *     joue EN GRAND en tête du combat — qui vient ensuite se lit sous lui —,
  *     quand la scène a la place pour lui.
  * Un combat démarre → la couverture se joue à l'envers et le combat déjà
- * rangé dessous apparaît ; il se termine → la couverture se repose.
+ * rangé dessous apparaît ; il se termine → LE VERDICT : le combat se fige,
+ * son issue s'écrit à la table (pages/table/verdict/), puis la couverture se
+ * repose.
  *
  * Page NUE : l'app montée autour (App.tsx) ne rend ici NI en-tête NI veilleurs
  * globaux — un bandeau de message ou une popup de journal s'afficherait
@@ -31,12 +33,14 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth';
+import { combatOutcomeLabel } from '../../combatDisplay';
 import { useIsOnline } from '../../components/OfflineBanner';
 import { claimSplash, presentCover, releaseSplash, reverseCover, setCoverNote } from '../../cover';
 import { useSync } from '../../sync';
@@ -46,8 +50,10 @@ import { AdversaryCard, HeroCard, RowMark, useCombatantName, useSlotName } from 
 import { buildTableBoard, tableCamps, tableDensity } from './tableModel';
 import { playPlayerTurnChime, primeAudioOnGesture } from './turnSound';
 import { useTableFight } from './useTableFight';
+import TableVerdict from './verdict/TableVerdict';
+import { SPINE_CSS } from './verdict/grammar';
 
-type Phase = 'loading' | 'cover' | 'fight' | 'forbidden' | 'error';
+type Phase = 'loading' | 'cover' | 'fight' | 'verdict' | 'forbidden' | 'error';
 
 /** Portrait ou écran étroit : les colonnes s'empilent et la page défile — la
  * scène n'a plus de cadre à mesurer (le même seuil que index.css). */
@@ -144,21 +150,36 @@ export default function TableCombatScreen() {
     !!access.data && access.data.members.some((m) => m.userId === user?.id && m.role === 'gm');
 
   const fight = useTableFight(partyId, access.isSuccess && isGm);
-  const { encounter, summary } = fight;
+  const { encounter, summary, verdict, dismissVerdict } = fight;
+  // Un combat en direct reprend l'écran, même en plein verdict : celui-ci se
+  // referme vite et lui cède la place.
+  const cut = verdict !== null && encounter !== null;
 
   // La couverture ne se lève que sur un combat RANGÉ dessous : la liste
   // décide de QUI est affiché, le détail (vue table) doit être en main.
   // L'écran ne montre jamais un bandeau sur un plateau vide — en attendant,
-  // la couverture reste posée.
+  // la couverture reste posée. Le verdict, lui, parle sur le combat FIGÉ tel
+  // que l'écran l'a montré : il ne passe jamais par la couverture.
   const phase: Phase = access.isPending
     ? 'loading'
     : access.isError
       ? 'error'
       : !isGm
         ? 'forbidden'
-        : encounter
-          ? 'fight'
-          : 'cover';
+        : verdict
+          ? 'verdict'
+          : encounter
+            ? 'fight'
+            : 'cover';
+
+  // La clôture du verdict : la page fond (le retrait du splash de boot),
+  // puis il rend le combat — à la couverture, ou au combat qui l'a repris.
+  const [closing, setClosing] = useState(false);
+  const startClosing = useCallback(() => setClosing(true), []);
+  const closeVerdict = useCallback(() => {
+    setClosing(false);
+    dismissVerdict();
+  }, [dismissVerdict]);
 
   // ---------- La couverture ----------
   // Prise en main au montage : le splash du boot reste, tel quel. Chaque
@@ -180,7 +201,11 @@ export default function TableCombatScreen() {
   }, [phase, offline, t]);
 
   // ---------- Le combat ----------
-  const board = useMemo(() => (encounter ? buildTableBoard(encounter) : null), [encounter]);
+  // Le plateau : le combat en direct — ou FIGÉ, tel que l'écran l'a montré en
+  // dernier, sous son verdict. Rien n'y bouge plus : ni relève, ni repère.
+  const shown = (phase === 'verdict' && verdict?.frozen) || encounter;
+  const frozen = verdict !== null;
+  const board = useMemo(() => (shown ? buildTableBoard(shown) : null), [shown]);
   // Paliers de densité : un combat court se lit PLUS GRAND (l'écran a de la
   // place, la table est tout aussi loin), un combat dense resserre d'un cran.
   const heroesCount = board?.heroes.length ?? 0;
@@ -198,7 +223,7 @@ export default function TableCombatScreen() {
   const colsRef = useRef<HTMLDivElement>(null);
   const turnRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLParagraphElement>(null);
-  const turnKey = encounter ? `${encounter.id}:${encounter.turnIndex}:${encounter.round}` : null;
+  const turnKey = shown ? `${shown.id}:${shown.turnIndex}:${shown.round}` : null;
 
   // ---------- À qui le tour, en grand ----------
   // Le nom du combattant courant ouvre le combat, et qui vient ensuite se lit
@@ -320,8 +345,11 @@ export default function TableCombatScreen() {
   const sized = (name: string, count: number): number => name.length + (count > 1 ? 3 : 0);
   const nowChars = sized(nowName, current?.count ?? 1);
   const nextChars = Math.max(sized(nextName, next?.count ?? 1), 8);
-  const srSummary =
-    current && encounter
+  const srSummary = verdict
+    ? verdict.verdict.outcome === null
+      ? t('table.verdict.termine')
+      : t('table.verdict.annonce', { outcome: combatOutcomeLabel(verdict.verdict.outcome, t) })
+    : current && encounter
       ? next
         ? t('table.resume.avec.suivant', {
             name: spoken(current),
@@ -353,10 +381,16 @@ export default function TableCombatScreen() {
   if (phase === 'loading' || phase === 'cover') return null;
 
   return (
-    <div ref={rootRef} className="table-root" data-density={density}>
+    <div
+      ref={rootRef}
+      className="table-root"
+      data-density={density}
+      data-closing={closing ? '' : undefined}
+      style={SPINE_CSS}
+    >
       <header className="table-band">
         <div className="table-band-in">
-          <h1 className="table-band-name">{encounter?.name ?? summary?.name}</h1>
+          <h1 className="table-band-name">{shown?.name ?? summary?.name}</h1>
           <p className="sr-only" role="status" aria-live="polite">
             {srSummary}
           </p>
@@ -371,7 +405,7 @@ export default function TableCombatScreen() {
             )}
           </div>
           <span className="table-band-round">
-            {t('combat.tour', { round: encounter?.round ?? summary?.round ?? 0 })}
+            {t('combat.tour', { round: shown?.round ?? summary?.round ?? 0 })}
           </span>
         </div>
       </header>
@@ -381,12 +415,14 @@ export default function TableCombatScreen() {
       <div ref={stageRef} className="table-stage">
         <div className="table-scene">
           {/* À qui le tour, en grand — et qui vient ensuite sous lui ; muet
-              pour les lecteurs d'écran : le résumé du bandeau le dit déjà. */}
+              pour les lecteurs d'écran : le résumé du bandeau le dit déjà.
+              Le combat terminé, son encre se retire : la place est au verdict. */}
           {current && (
             <div
               ref={turnRef}
               className="table-turn"
               aria-hidden="true"
+              data-withdraw={verdict ? '' : undefined}
               style={{ '--turn-chars': nowChars, '--next-chars': nextChars } as CSSProperties}
             >
               <p className="table-turn-name">
@@ -406,7 +442,7 @@ export default function TableCombatScreen() {
           )}
           <div ref={colsRef} className="table-cols" data-camps={camps}>
             {(camps === 'both' || camps === 'heroes') && (
-              <section className="table-col" aria-labelledby="table-col-heroes">
+              <section className="table-col" aria-labelledby="table-col-heroes" data-camp="heroes">
                 <h2 id="table-col-heroes" className="table-colhead">
                   {t('table.les.heros')}
                 </h2>
@@ -414,24 +450,36 @@ export default function TableCombatScreen() {
                   {board?.heroes.map((hero) => (
                     <li
                       key={hero.key}
-                      data-turn={hero.isCurrent ? 'now' : hero.isNext ? 'next' : undefined}
+                      data-turn={
+                        !frozen && hero.isCurrent
+                          ? 'now'
+                          : !frozen && hero.isNext
+                            ? 'next'
+                            : undefined
+                      }
                     >
-                      <HeroCard hero={hero} />
+                      <HeroCard hero={hero} frozen={frozen} />
                     </li>
                   ))}
                 </ul>
               </section>
             )}
 
-            <section className="table-col table-spine-col" aria-labelledby="table-col-order">
+            <section
+              className="table-col table-spine-col"
+              aria-labelledby="table-col-order"
+              data-camp="order"
+            >
               <h2 id="table-col-order" className="table-colhead">
                 {t('table.ordre.du.tour')}
               </h2>
-              {board && encounter && <TableSpine items={board.spine} encounterKey={encounter.id} />}
+              {board && shown && (
+                <TableSpine items={board.spine} encounterKey={shown.id} frozen={frozen} />
+              )}
             </section>
 
             {(camps === 'both' || camps === 'foes') && (
-              <section className="table-col" aria-labelledby="table-col-foes">
+              <section className="table-col" aria-labelledby="table-col-foes" data-camp="foes">
                 <h2 id="table-col-foes" className="table-colhead">
                   {t('table.les.adversaires')}
                 </h2>
@@ -439,9 +487,15 @@ export default function TableCombatScreen() {
                   {board?.adversaries.map((entry) => (
                     <li
                       key={entry.key}
-                      data-turn={entry.isCurrent ? 'now' : entry.isNext ? 'next' : undefined}
+                      data-turn={
+                        !frozen && entry.isCurrent
+                          ? 'now'
+                          : !frozen && entry.isNext
+                            ? 'next'
+                            : undefined
+                      }
                     >
-                      <AdversaryCard entry={entry} />
+                      <AdversaryCard entry={entry} frozen={frozen} />
                     </li>
                   ))}
                 </ul>
@@ -449,6 +503,17 @@ export default function TableCombatScreen() {
             )}
           </div>
         </div>
+        {/* LE VERDICT — l'issue du combat, par-dessus le plateau figé. */}
+        {verdict && (
+          <TableVerdict
+            key={verdict.verdict.encounterId}
+            verdict={verdict.verdict}
+            cut={cut}
+            stageRef={stageRef}
+            onClosing={startClosing}
+            onDone={closeVerdict}
+          />
+        )}
       </div>
     </div>
   );
