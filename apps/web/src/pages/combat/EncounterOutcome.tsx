@@ -12,11 +12,14 @@
  *    « Terminée · tour N » — pour le MD la pastille EST le contrôle ; le
  *    joueur la lit.
  *  - endedMeta : la ligne du registre — l'historique des combats du groupe.
+ *  - useOutcomeSheet : l'état de la feuille (ouverte en clôture ou en
+ *    correction, occupée par une sauvegarde) — chaque ouverture porte un
+ *    numéro, un succès ne ferme qu'elle.
  */
-import type { CombatOutcome, EncounterSummary } from '@table-sync/shared';
+import type { CombatOutcome, EncounterSummary, PatchEncounterPayload } from '@table-sync/shared';
 import { COMBAT_OUTCOMES } from '@table-sync/shared';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { combatOutcomeLabel } from '../../combatDisplay';
 import { Glyph } from '../../components/Glyph';
@@ -176,4 +179,44 @@ export function endedMeta(
     round: enc.round,
     created,
   });
+}
+
+/**
+ * L'état de la feuille d'issue d'UNE rencontre : fermée, ouverte en clôture
+ * ('end', ⏹ Fin) ou en correction ('edit', la pastille d'un combat terminé),
+ * et occupée par une sauvegarde. CHAQUE ouverture porte un numéro : la feuille
+ * peut se fermer (✕, Échap) et se rouvrir PENDANT la requête — un succès ne
+ * ferme que l'ouverture qui a lancé la sauvegarde, jamais une plus récente.
+ */
+export function useOutcomeSheet() {
+  const [sheet, setSheet] = useState<{ mode: 'end' | 'edit'; opening: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const openings = useRef(0);
+
+  const open = useCallback((mode: 'end' | 'edit') => {
+    setSheet({ mode, opening: ++openings.current });
+  }, []);
+  const close = useCallback(() => setSheet(null), []);
+
+  /**
+   * Enregistre le choix : à la clôture, statut et issue partent d'UNE requête
+   * (un seul événement — l'écran de table reçoit la fin ET son issue) ; en
+   * correction, seul le patch de l'issue. `save` rend false quand le serveur
+   * refuse : la feuille reste alors ouverte (le toast, lui, parle déjà).
+   */
+  const pick = async (
+    choice: CombatOutcome | null,
+    save: (patch: PatchEncounterPayload) => Promise<boolean>,
+  ) => {
+    if (sheet === null) return;
+    setBusy(true);
+    const { mode, opening } = sheet;
+    const saved = await save(
+      mode === 'end' ? { status: 'ended', outcome: choice } : { outcome: choice },
+    );
+    setBusy(false);
+    if (saved) setSheet((current) => (current?.opening === opening ? null : current));
+  };
+
+  return { sheet, busy, open, close, pick };
 }

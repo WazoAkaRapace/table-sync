@@ -165,6 +165,62 @@ gmTest.describe('Issue du combat (MD)', () => {
     await expect(edit).toBeHidden();
     await expect(page.getByRole('button', { name: "Modifier l'issue : Sans suite" })).toBeVisible();
   });
+
+  gmTest(
+    'l’issue reste reprise quand le combat terminé est vidé de ses combattants',
+    async ({ page }) => {
+      const id = await activeFight(created, 'Issue — combat vidé');
+      await gm('PATCH', `/api/encounters/${id}`, { status: 'ended', outcome: 'flee' });
+      // Rien n'interdit de vider un combat terminé : son dernier combattant
+      // se retire (un groupe part entier).
+      const d = await gm<Detail>('GET', `/api/encounters/${id}`);
+      await gm('DELETE', `/api/combatants/${d.encounter.combatants[0].id}`);
+      const emptied = await gm<Detail>('GET', `/api/encounters/${id}`);
+      expect(emptied.encounter.combatants).toHaveLength(0);
+
+      // Plus de panneau de scène : le banc vide garde le pilier ET la marque —
+      // la pastille reste le contrôle du MD.
+      await openFight(page, id);
+      await expect(page.getByText('Aucun combattant', { exact: true })).toBeVisible();
+      await expect(page.getByText('Terminée · tour 1').first()).toBeVisible();
+      const pill = page.getByRole('button', { name: "Modifier l'issue : Fuite" });
+      await expect(pill).toBeVisible();
+      await pill.click();
+      await tile(page, 'Défaite').click();
+      await expect(page.getByRole('button', { name: "Modifier l'issue : Défaite" })).toBeVisible();
+      expect((await gm<Detail>('GET', `/api/encounters/${id}`)).encounter.outcome).toBe('loss');
+    },
+  );
+
+  gmTest('une sauvegarde lente ne ferme pas une feuille rouverte', async ({ page }) => {
+    const id = await activeFight(created, 'Issue — feuille rouverte');
+    await openFight(page, id);
+    // La sauvegarde de l'issue met du temps à répondre.
+    await page.route(`**/api/encounters/${id}`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.getByRole('button', { name: '⏹ Fin' }).click();
+    const saved = page.waitForResponse(
+      (res) => res.url().includes(`/api/encounters/${id}`) && res.request().method() === 'PATCH',
+    );
+    await tile(page, 'Victoire épique').click();
+
+    // Pendant la requête : le MD ferme la feuille, puis la rouvre.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: '⏹ Fin' }).click();
+    const reopened = page.getByRole('dialog', { name: 'Issue du combat' });
+    await expect(reopened).toBeVisible();
+
+    // La réponse arrive : le combat est clos avec l'issue choisie — et la
+    // feuille ROUVERTE reste, ses choix se réactivent.
+    expect((await saved).ok()).toBe(true);
+    await expect(tile(page, 'Fuite')).toBeEnabled();
+    await expect(reopened).toBeVisible();
+    expect((await gm<Detail>('GET', `/api/encounters/${id}`)).encounter.outcome).toBe('epic_win');
+  });
 });
 
 playerTest.describe('Issue du combat (joueur)', () => {

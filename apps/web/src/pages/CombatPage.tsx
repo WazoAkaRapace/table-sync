@@ -21,7 +21,6 @@
 
 import type {
   Combatant,
-  CombatOutcome,
   EncounterDetail,
   EncounterStatus,
   EncounterSummary,
@@ -64,7 +63,12 @@ import { toRoman } from '../utils';
 import { Glyph } from '../components/Glyph';
 import TableScreenLink from './table/TableScreenLink';
 import NewEncounterForm from './combat/NewEncounterForm';
-import { CombatOutcomeModal, endedMeta, OutcomePill } from './combat/EncounterOutcome';
+import {
+  CombatOutcomeModal,
+  endedMeta,
+  OutcomePill,
+  useOutcomeSheet,
+} from './combat/EncounterOutcome';
 
 import {
   CARD_COLORS,
@@ -86,10 +90,9 @@ export default function CombatPage() {
   const [showAddMonster, setShowAddMonster] = useState(false);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [showNewEncounter, setShowNewEncounter] = useState(false);
-  // L'issue du combat : 'end' = la feuille de clôture (⏹ Fin), 'edit' = la
-  // correction depuis la pastille d'un combat terminé, null = fermée.
-  const [outcomeMode, setOutcomeMode] = useState<'end' | 'edit' | null>(null);
-  const [outcomeBusy, setOutcomeBusy] = useState(false);
+  // La feuille d'issue du MD : clôture (⏹ Fin) ou correction depuis la pastille.
+  const outcome = useOutcomeSheet();
+  const closeOutcome = outcome.close; // identité stable : dépendance de backToList
 
   // Stage focus: which combatant the stage shows. Null = follow the turn.
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -138,9 +141,9 @@ export default function CombatPage() {
     setFocusId(null);
     setStatPanelSlug(null);
     setStatModalSlug(null);
-    setOutcomeMode(null);
+    closeOutcome();
     setActiveEncounter(null);
-  }, []);
+  }, [closeOutcome]);
   // "Ma fiche" targets the ACTIVE sheet: hidden (secret prep) characters are
   // skipped — the shortcut always returns to a character the table can see.
   const myCharacter = party?.characters.find((c) => c.ownerId === user?.id && !c.hidden) ?? null;
@@ -334,20 +337,6 @@ export default function CombatPage() {
       pushToast(err.response?.data?.error || t('combat.erreur'), 'error');
       return false;
     }
-  };
-
-  // L'issue du combat : à la clôture, statut et issue partent d'UNE requête
-  // (un seul événement — l'écran de table reçoit la fin ET son issue) ; en
-  // correction, seul le patch de l'issue. Le combat reste ouvert tant que le
-  // MD n'a pas tranché.
-  const pickOutcome = async (outcome: CombatOutcome | null) => {
-    if (outcomeMode === null) return;
-    setOutcomeBusy(true);
-    const saved = await patchEncounter(
-      outcomeMode === 'end' ? { status: 'ended', outcome } : { outcome },
-    );
-    if (saved) setOutcomeMode(null);
-    setOutcomeBusy(false);
   };
 
   const nextTurn = async () => {
@@ -596,8 +585,8 @@ export default function CombatPage() {
           onPrevTurn={prevTurn}
           onEndMyTurn={endMyTurn}
           endMyTurnBusy={endingTurn}
-          onEnd={() => setOutcomeMode('end')}
-          onEditOutcome={() => setOutcomeMode('edit')}
+          onEnd={() => outcome.open('end')}
+          onEditOutcome={() => outcome.open('edit')}
           onAddMonster={() => setShowAddMonster(true)}
           onAddPlayer={() => setShowAddPlayer(true)}
           canAddPlayer={availableChars.length > 0}
@@ -645,13 +634,13 @@ export default function CombatPage() {
       </Modal>
 
       {/* Issue du combat — la feuille du MD : clôture (⏹ Fin) ou correction (pastille) */}
-      {outcomeMode && activeEncounter && (
+      {outcome.sheet && activeEncounter && (
         <CombatOutcomeModal
-          mode={outcomeMode}
+          mode={outcome.sheet.mode}
           encounter={activeEncounter}
-          busy={outcomeBusy}
-          onPick={pickOutcome}
-          onClose={() => setOutcomeMode(null)}
+          busy={outcome.busy}
+          onPick={(choice) => outcome.pick(choice, patchEncounter)}
+          onClose={outcome.close}
         />
       )}
 
@@ -1178,7 +1167,19 @@ function CombatTheatre({
                   {t('combat.tour', { round: encounter.round })}
                 </span>
               )}
+              {status === 'ended' && (
+                <span className="rounded-full bg-parchment-200 px-2.5 py-1 text-xs font-medium text-ink-500">
+                  {t('combat.terminee.tour', { round: encounter.round })}
+                </span>
+              )}
             </div>
+            {/* Terminé SANS combattant : la scène n'a plus de panneau, la marque
+                garde ici son contrôle — le MD reprend ou efface l'issue. */}
+            {status === 'ended' && (
+              <div className="pt-3">
+                <OutcomePill outcome={encounter.outcome} editable={isGM} onEdit={onEditOutcome} />
+              </div>
+            )}
             <EmptyState
               icon={<Glyph name="masks" />}
               title={t('combat.aucun.combattant')}

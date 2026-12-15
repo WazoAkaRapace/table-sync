@@ -5,9 +5,7 @@
     "date": "2026-12-15",
     "title": "issue du combat",
     "items": [
-      "En terminant un combat, le MD choisit son issue, de la victoire épique à la défaite terrible.",
-      "L'issue reste affichée sur le combat terminé et dans la liste des rencontres.",
-      "Le MD peut modifier ou effacer l'issue d'un combat après coup.",
+      "En terminant un combat, le MD choisit son issue, de la victoire épique à la défaite terrible ; elle reste affichée et modifiable.",
       "Le registre des rencontres n'affiche plus « 1 combat en cours » quand aucun combat ne l'est."
     ]
   },
