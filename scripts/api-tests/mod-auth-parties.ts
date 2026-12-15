@@ -186,6 +186,36 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   });
   eq(r.status, 400, 'patch me invalid tutorialSeenAt → 400');
 
+  // ---------- verrou d'écran : préférence par compte, tous appareils ----------
+  r = await api(base, 'GET', '/api/auth/me', { token: eve.token });
+  eq(r.data.user.wakeLockDisabled, false, 'me: wakeLockDisabled false par défaut');
+
+  r = await api(base, 'PATCH', '/api/auth/me', {
+    token: eve.token,
+    body: { wakeLockDisabled: true },
+  });
+  eq(r.status, 200, 'patch me wakeLockDisabled true → 200');
+  eq(r.data.user.wakeLockDisabled, true, 'patch me returns wakeLockDisabled true');
+  // La coupe survive à un patch sans rapport (changement de nom affiché)
+  r = await api(base, 'PATCH', '/api/auth/me', {
+    token: eve.token,
+    body: { displayName: 'Eve la Veilleuse' },
+  });
+  eq(r.data.user.wakeLockDisabled, true, 'wakeLockDisabled true survive à un autre patch');
+  // Réactivation : « Garder l'écran allumé » revient
+  r = await api(base, 'PATCH', '/api/auth/me', {
+    token: eve.token,
+    body: { wakeLockDisabled: false },
+  });
+  eq(r.status, 200, 'patch me wakeLockDisabled false → 200');
+  eq(r.data.user.wakeLockDisabled, false, 'patch me returns wakeLockDisabled false');
+  // Vérité quelconque : la route tranche, pas le schéma (miroir tutoriel)
+  r = await api(base, 'PATCH', '/api/auth/me', {
+    token: eve.token,
+    body: { wakeLockDisabled: 'vrai' },
+  });
+  eq(r.status, 200, 'wakeLockDisabled truthy non-bool accepté (coerce)');
+
   r = await api(base, 'PATCH', '/api/auth/me', {
     token: eve.token,
     body: { tutorialTabsDone: 'survival' },

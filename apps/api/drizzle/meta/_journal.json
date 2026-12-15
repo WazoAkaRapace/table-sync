@@ -309,6 +309,13 @@
       "when": 1797285521380,
       "tag": "0043_lumpy_nomad",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797334385134,
+      "tag": "0044_green_enchantress",
+      "breakpoints": true
     }
   ]
 }

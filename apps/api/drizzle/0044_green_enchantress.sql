@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `wake_lock_disabled` integer DEFAULT 0 NOT NULL;

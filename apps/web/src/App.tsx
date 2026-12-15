@@ -18,6 +18,7 @@ import { isTableScreenPath } from './cover';
 import { HeaderProvider, useHeaderState } from './headerContext';
 import i18next from './i18n';
 import { useSync, useSyncEvent } from './sync';
+import { useWakeLock } from './useWakeLock';
 
 // Route pages are code-split: each lazy() becomes its own chunk so the login
 // screen doesn't pay for the GM dashboard / combat tracker / spell catalog.
@@ -489,16 +490,46 @@ function AppRoutes() {
   );
 }
 
+/**
+ * Garde l'écran allumé sur TOUTE page authentifiée (veilleur global) : la
+ * tablette du MD posée face aux joueurs vit des heures sans un tap, la fiche
+ * du joueur reste lisible entre deux tours. La préférence est PAR COMPTE
+ * (« Garder l'écran allumé », Mon compte) — activée par défaut, elle suit
+ * l'utilisateur sur tous ses appareils. Sans un mot : un navigateur peut
+ * refuser le verrou (économie d'énergie, contexte non sûr) ou ne pas le
+ * connaître — la veille de l'appareil fait alors foi, aucun bandeau ne
+ * l'annonce. Rendu dans les DEUX coquilles (app ET écran de table nu) :
+ * le kiosque est le premier concerné.
+ */
+function WakeLockKeeper() {
+  const { user, loading } = useAuth();
+  // `loading` ne retombe qu'une fois /me venue converger le user : le cache
+  // localStorage peut être périmé (préférence coupée sur un autre appareil)
+  // — on ne demande JAMAIS le verrou sur une préférence pas à jour, la
+  // coupe n'aurait qu'une seconde de retard.
+  useWakeLock(!loading && !!user && !user.wakeLockDisabled);
+  return null;
+}
+
 export default function App() {
   // Deux coquilles. L'app : en-tête, bandeau hors ligne, marge de page et
   // les veilleurs globaux. L'écran de table (/party/:id/combat/table) : page
-  // NUE — rien à naviguer, rien à toucher, et AUCUN veilleur : un bandeau de
-  // message ou une popup de journal s'afficherait devant les joueurs.
+  // NUE — rien à naviguer, rien à toucher, et AUCUN veilleur VISIBLE : un
+  // bandeau de message ou une popup de journal s'afficherait devant les
+  // joueurs. Seul WakeLockKeeper (rendu null) veille dans les deux coquilles.
   const { pathname } = useLocation();
-  if (isTableScreenPath(pathname)) return <ShellRoutes />;
+  if (isTableScreenPath(pathname)) {
+    return (
+      <>
+        <WakeLockKeeper />
+        <ShellRoutes />
+      </>
+    );
+  }
   return (
     <HeaderProvider>
       {/* iOS standalone : garde le dock ancré au bas visible (bug clavier iOS 26) */}
+      <WakeLockKeeper />
       <IOSViewportAnchor />
       <Nav />
       <OfflineBanner />

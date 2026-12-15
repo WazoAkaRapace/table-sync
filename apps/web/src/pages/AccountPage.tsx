@@ -122,6 +122,34 @@ export default function AccountPage() {
     }
   }, [tutorialsDisabled, t, pushToast, refreshUser]);
 
+  // Verrou d'écran (suivi au compte serveur — la valeur affichée part de
+  // l'état Auth pour converger avec /me). Couper libère l'écran à chaud :
+  // le veilleur global de App.tsx lit le drapeau via useAuth, rafraîchi ici.
+  const [wakeLockDisabled, setWakeLockDisabled] = useState(!!user?.wakeLockDisabled);
+  const [wakeLockBusy, setWakeLockBusy] = useState(false);
+  useEffect(() => {
+    setWakeLockDisabled(!!user?.wakeLockDisabled);
+  }, [user?.wakeLockDisabled]);
+  const toggleWakeLockDisabled = useCallback(async () => {
+    setWakeLockBusy(true);
+    try {
+      const res = await api.patch<{ user: UpdateProfilePayload }>('/api/auth/me', {
+        wakeLockDisabled: !wakeLockDisabled,
+      });
+      setWakeLockDisabled(!!res.data.user?.wakeLockDisabled);
+      void refreshUser();
+      pushToast(
+        wakeLockDisabled
+          ? t('account.verrouEcran.reactiver.toast')
+          : t('account.verrouEcran.desactiver.toast'),
+      );
+    } catch (err: any) {
+      pushToast(err.response?.data?.error || t('account.erreur.de.mise.a.jour'), 'error');
+    } finally {
+      setWakeLockBusy(false);
+    }
+  }, [wakeLockDisabled, t, pushToast, refreshUser]);
+
   const onBack = useCallback(() => {
     nav('/parties');
   }, [nav]);
@@ -522,6 +550,33 @@ export default function AccountPage() {
         </div>
         {tutorialsDisabled && (
           <p className="text-xs text-ink-400 mt-3">{t('account.tutoriel.desactive.note')}</p>
+        )}
+      </section>
+
+      {/* ---------- Écran — verrou d'écran (suivi au compte) ---------- */}
+      <section className="card p-5 sm:p-6" aria-labelledby="account-wakelock-title">
+        <h2 id="account-wakelock-title" className="section-title mb-4">
+          {t('account.verrouEcran')}
+        </h2>
+        <p className="text-sm text-ink-700 mb-4">{t('account.verrouEcran.aide')}</p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          {/* Coupe la demande de verrou d'écran pour le compte (tous
+              appareils) — la veille de l'appareil reprend la main à chaud,
+              sans recharger la page. */}
+          <button
+            type="button"
+            onClick={() => void toggleWakeLockDisabled()}
+            disabled={wakeLockBusy}
+            aria-pressed={wakeLockDisabled}
+            className="btn-secondary"
+          >
+            {wakeLockDisabled
+              ? t('account.verrouEcran.reactiver')
+              : t('account.verrouEcran.desactiver')}
+          </button>
+        </div>
+        {wakeLockDisabled && (
+          <p className="text-xs text-ink-400 mt-3">{t('account.verrouEcran.desactive.note')}</p>
         )}
       </section>
 

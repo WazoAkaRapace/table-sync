@@ -9,6 +9,15 @@
     ]
   },
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
+    "title": "verrou d'écran global",
+    "items": [
+      "L'app garde l'écran allumé tant qu'elle est ouverte et visible — activé par défaut, à couper depuis « Mon compte » pour tous vos appareils."
+    ]
+  },
+  {
     "version": "2026.12.15-4",
     "sha": "2b75aecb",
     "date": "2026-12-15",
