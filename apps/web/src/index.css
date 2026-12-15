@@ -2178,16 +2178,20 @@ html.ts-dark .table-verdict-glint {
 }
 
 /* La clôture : la page se referme comme le splash de boot se retire (fondu,
-   flou, un souffle de grandissement). Sous motion réduite : retrait sec. */
+   flou, un souffle de grandissement). Sous motion réduite : retrait sec.
+   Le mouvement vit sur la racine, pas sur l'état : une correction de l'issue
+   pendant le fondu rend la page par le même mouvement, sans saut. */
 @media (prefers-reduced-motion: no-preference) {
-  .table-root[data-closing] {
-    opacity: 0;
-    filter: blur(2px);
-    transform: scale(1.012);
+  .table-root {
     transition:
       opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1),
       filter 0.38s cubic-bezier(0.4, 0, 0.2, 1),
       transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .table-root[data-closing] {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(1.012);
   }
 }
 

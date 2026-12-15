@@ -174,8 +174,11 @@ export default function TableCombatScreen() {
 
   // La clôture du verdict : la page fond (le retrait du splash de boot),
   // puis il rend le combat — à la couverture, ou au combat qui l'a repris.
+  // Une correction de l'issue pendant ce fondu ramène la page : le verdict se
+  // re-prononce.
   const [closing, setClosing] = useState(false);
   const startClosing = useCallback(() => setClosing(true), []);
+  const againVerdict = useCallback(() => setClosing(false), []);
   const closeVerdict = useCallback(() => {
     setClosing(false);
     dismissVerdict();
@@ -510,6 +513,7 @@ export default function TableCombatScreen() {
             verdict={verdict.verdict}
             cut={cut}
             stageRef={stageRef}
+            onAgain={againVerdict}
             onClosing={startClosing}
             onDone={closeVerdict}
           />

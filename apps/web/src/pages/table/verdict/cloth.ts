@@ -36,6 +36,10 @@ export interface Spot {
   at: number;
   span: number;
   count: number;
+  /** Combien de lueurs cette rangée a déjà rendues. Le travail vit sur le
+   *  plan lui-même : une toile REPRISE (une clôture annulée par une
+   *  correction de l'issue) continue au lieu de rendre deux fois la même encre. */
+  emitted: number;
 }
 
 /** Le plateau rendu à la toile, à l'instant où il commence de s'en aller. */
@@ -172,8 +176,9 @@ function playCloth(canvas: HTMLCanvasElement, material: Material, release: Relea
   };
 
   const motes: Mote[] = [];
-  /** Ce que chaque rangée a déjà rendu — le plan de release, en travail. */
-  const spots = release.spots.map((spot) => ({ ...spot, emitted: 0 }));
+  /** Le plan de release, en travail — lu sur le plan lui-même : une toile
+   *  reprise continue où elle en était, elle ne rend pas deux fois l'encre. */
+  const spots = release.spots;
   /** Une lueur née de l'encre du plateau : plus large, plus vive — elle
    *  vient de quelque chose, et s'ouvre en naissant. */
   const bornOfInk = (x: number, y: number): Mote => {

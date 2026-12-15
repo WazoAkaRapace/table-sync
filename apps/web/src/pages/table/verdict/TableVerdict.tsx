@@ -14,26 +14,28 @@
  * plateau, le mot, la ligne serif, les temps, la clôture ; ce qui distingue
  * une issue est sa partition (`grammar.ts`) : le sens du geste, la
  * ponctuation, la toile. Une correction de l'issue re-prononce le mot sans
- * recommencer le départ.
+ * recommencer le départ — et si elle tombe pendant la fermeture, le verdict
+ * repart de la phrase : la page revient, la correction doit être lue.
  *
- * Un combat qui reprend l'écran (`cut`) referme le verdict vite. Sous
- * prefers-reduced-motion, le verdict est écrit d'une pièce : mêmes temps,
- * aucun geste — et la couverture se repose sans chorégraphie. La couche est
- * muette pour les lecteurs d'écran : le résumé du bandeau dit l'issue.
+ * Un combat qui reprend l'écran (`cut`) referme le verdict vite, et coupe son
+ * motif. Sous prefers-reduced-motion, le verdict est écrit d'une pièce :
+ * mêmes temps de lecture, aucun geste — et la couverture se repose sans
+ * chorégraphie. La couche est muette pour les lecteurs d'écran : le résumé du
+ * bandeau dit l'issue.
  */
 
 import type { CSSProperties, RefObject } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { combatOutcomeLabel } from '../../../combatDisplay';
 import { reducedMotion } from '../motion';
-import { playVerdictMotif } from '../turnSound';
+import { playVerdictMotif, type Playing } from '../turnSound';
 import { useVerdictCloth, type Direction, type Release, type Spot } from './cloth';
 import {
   SPINE,
   VERDICT_SCORES,
   clothBudget,
-  composedAt,
+  verdictHold,
   type Cloth,
   type Departure,
 } from './grammar';
@@ -143,6 +145,7 @@ function useVerdictScene(
           at,
           span: SPINE.dissolveRow,
           count,
+          emitted: 0,
         });
       }
     };
@@ -269,6 +272,7 @@ export default function TableVerdict({
   verdict,
   cut,
   stageRef,
+  onAgain,
   onClosing,
   onDone,
 }: {
@@ -277,13 +281,15 @@ export default function TableVerdict({
   cut: boolean;
   /** Le cadre du plateau figé — il s'y dissout, la toile le couvre. */
   stageRef: RefObject<HTMLElement | null>;
+  /** Le verdict se re-prononce (une correction pendant la fermeture) : la
+   *  page revient. */
+  onAgain: () => void;
   onClosing: () => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const outcome = verdict.outcome;
   const score = outcome === null ? null : VERDICT_SCORES[outcome];
-  const cloth: Cloth = score?.cloth ?? 'none';
   const label = outcome === null ? '' : combatOutcomeLabel(outcome, t);
   const aside = outcome === null ? '' : t(`combat.issue.${outcome}.aide`);
   const [beat, setBeat] = useState<Beat>('saying');
@@ -291,12 +297,23 @@ export default function TableVerdict({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Ce que le plateau rend à la toile — posé par le départ, lu par la toile. */
   const release = useRef<Release | null>(null);
+  /**
+   * Le départ du plateau — et la toile qui en naît — appartiennent à la
+   * CLÔTURE, pas à la partition : ils se jouent une fois, à la pose du
+   * verdict. Une correction de l'issue change le mot, sa ponctuation, jamais
+   * le départ : le plateau ne revient pas. (Passée la couverture, un verdict
+   * corrigé se remonte, plateau repeint : nouveau départ.)
+   */
+  const scene = useRef({ departure: score?.departure ?? 'fade', cloth: score?.cloth ?? 'none' });
+  /** Le motif du verdict : celui qui joue, et le délai de celui qui vient. */
+  const motif = useRef<Playing | null>(null);
+  const motifTimer = useRef(0);
 
   useVerdictScene(
     stageRef,
     canvasRef,
-    score?.departure ?? 'fade',
-    cloth,
+    scene.current.departure,
+    scene.current.cloth,
     verdict.encounterId,
     release,
   );
@@ -317,14 +334,38 @@ export default function TableVerdict({
   // correction de l'issue (une autre partition) recommence ce temps — le mot
   // se re-prononce.
   useEffect(() => {
-    const hold = score ? composedAt(score) + SPINE.reading[score.grade] : SPINE.bridge;
-    const id = window.setTimeout(() => setBeat('closing'), hold);
+    const id = window.setTimeout(() => setBeat('closing'), verdictHold(score, reducedMotion()));
     return () => window.clearTimeout(id);
   }, [outcome, score]);
 
+  /** Le motif se tait : celui qui vient encore, et celui qui joue, sur un
+   *  fondu. */
+  const hush = useCallback((): void => {
+    window.clearTimeout(motifTimer.current);
+    motif.current?.stop();
+    motif.current = null;
+  }, []);
+
+  // Une AUTRE clôture arrive pendant que le verdict referme — le MD corrige
+  // l'issue dans le fondu : il repart de la phrase, et la page avec lui.
+  // Sans cela, le minuteur de l'ancienne clôture effaçait la correction avant
+  // qu'elle soit lue — et, déjà prononcée, elle ne se représentait plus.
+  const saidKey = useRef(verdict.key);
   useEffect(() => {
-    if (cut) setBeat('closing');
-  }, [cut]);
+    if (saidKey.current === verdict.key) return;
+    saidKey.current = verdict.key;
+    hush();
+    setBeat('saying');
+    onAgain();
+  }, [verdict.key, hush, onAgain]);
+
+  // Un combat qui reprend l'écran : le verdict se referme vite, et son motif
+  // avec lui — le son du verdict ne joue pas sur le combat revenu.
+  useEffect(() => {
+    if (!cut) return;
+    hush();
+    setBeat('closing');
+  }, [cut, verdict.key, hush]);
 
   // La clôture : la page se referme (l'écran la fond), puis le verdict rend
   // le combat — à la couverture, ou au combat qui l'a repris.
@@ -336,14 +377,19 @@ export default function TableVerdict({
     return () => window.clearTimeout(id);
   }, [beat, cut, onClosing, onDone]);
 
-  // Le motif sonore, au moment où le mot s'écrit.
+  // Le motif sonore, au moment où le mot s'écrit. Une correction lui
+  // substitue le motif de la nouvelle issue, une reprise du combat le coupe.
+  // Seule la clôture naturelle le laisse finir : sa queue de salle s'éteint
+  // sous la couverture — le démontage ne coupe donc que le délai.
   useEffect(() => {
     if (outcome === null) return;
-    const id = window.setTimeout(() => playVerdictMotif(outcome), SPINE.wordAt);
-    return () => window.clearTimeout(id);
+    motifTimer.current = window.setTimeout(() => {
+      motif.current = playVerdictMotif(outcome);
+    }, SPINE.wordAt);
+    return () => window.clearTimeout(motifTimer.current);
   }, [outcome]);
 
-  useVerdictCloth(canvasRef, cloth, beat === 'saying', release);
+  useVerdictCloth(canvasRef, scene.current.cloth, beat === 'saying', release);
 
   return (
     <div ref={rootRef} className="table-verdict" aria-hidden="true" data-beat={beat}>

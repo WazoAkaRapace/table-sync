@@ -111,7 +111,8 @@ export function RowMark({
 }: {
   kind: 'now' | 'next';
   className?: string;
-  /** Le combat se fige : le repère s'éteint en fondant, au lieu de sauter. */
+  /** Le combat se fige : le repère s'éteint en fondant, au lieu de sauter —
+   *  et il se tait pour les lecteurs d'écran : rien n'est plus « en jeu ». */
   out?: boolean;
 }) {
   const { t } = useTranslation();
@@ -120,6 +121,7 @@ export function RowMark({
       className={`table-rowmark table-rowmark--${kind} ${out ? 'table-rowmark--out' : ''} ${
         className ?? ''
       }`}
+      aria-hidden={out || undefined}
     >
       {t(kind === 'now' ? 'table.en.jeu' : 'table.ensuite')}
     </span>

@@ -137,6 +137,18 @@ export function composedAt(score: Score): number {
 }
 
 /**
+ * Combien de temps le verdict tient l'écran avant de se refermer. Le temps
+ * de lecture court depuis la phrase POSÉE — et sous motion réduite la phrase
+ * est écrite d'une pièce : elle est posée dès l'origine, le délai de
+ * composition n'existe pas. Sans issue (le pont), la page s'estompe et rend
+ * la couverture.
+ */
+export function verdictHold(score: Score | null, reduced: boolean): number {
+  if (!score) return SPINE.bridge;
+  return (reduced ? 0 : composedAt(score)) + SPINE.reading[score.grade];
+}
+
+/**
  * Les six partitions, dans l'ordre de la gamme — du triomphe au désastre. Deux
  * axes les lisent en facing : le sens (monter · se poser · glisser · tomber)
  * et le poids (l'accent sur les deux bouts) ; la toile suit le sens — l'or ne

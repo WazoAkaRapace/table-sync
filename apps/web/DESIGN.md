@@ -793,9 +793,12 @@ retrait du splash de boot) et la couverture se repose.
   prononce jamais. Une issue nulle ne prononce pas de mot : l'écran referme
   le combat sans verdict (le pont). Une CORRECTION de l'issue, une seconde
   clôture, font chacun un autre verdict — le même ne se prononce jamais deux
-  fois. Un combat qui reprend l'écran referme le verdict vite. La décision
-  se prend pendant le rendu : l'écran ne passe jamais par la couverture
-  entre la dernière relève et son verdict.
+  fois. Un combat qui reprend l'écran referme le verdict vite. Une
+  correction se prononce même tombée pendant la fermeture : le verdict repart
+  de la phrase, la page revient — et le plateau, lui, ne revient pas : son
+  départ s'est joué une fois, à la pose du verdict. La décision se prend
+  pendant le rendu : l'écran ne passe jamais par la couverture entre la
+  dernière relève et son verdict.
 - **La voix (`turnSound.ts` pour les notes, `voice.ts` pour les timbres).**
   Un motif par issue, synthétisé — aucun fichier à livrer : ce qui monte a
   gagné, ce qui descend a cédé. L'arpège majeur du triomphe (cors, timbale,
@@ -807,12 +810,16 @@ retrait du splash de boot) et la couverture se repose.
   mineur tenu. Une salle de pierre, engendrée, fait le lointain. Épique
   sans être fort : −15 LUFS pour les deux bouts, −20 pour les issues
   simples, −23 pour la plus calme (crête −5 dB) — la tablette vit à côté de
-  la table, pas sur l'estrade. Le pont se tait. Sur une tablette laissée
-  sans interaction, le navigateur peut garder le son suspendu : silence
-  jusqu'au premier tap, jamais un plantage.
+  la table, pas sur l'estrade. Le pont se tait. Chaque motif a sa propre
+  voix : une correction de l'issue le tait pendant que l'autre prend la
+  suite, un combat qui reprend l'écran le coupe avec le verdict — le son ne
+  joue jamais sur le combat revenu —, et une clôture naturelle le laisse
+  finir. Sur une tablette laissée sans interaction, le navigateur peut
+  garder le son suspendu : silence jusqu'au premier tap, jamais un plantage.
 - **Réduit** : sous `prefers-reduced-motion`, le verdict est écrit d'une
-  pièce — mêmes temps de lecture, aucun geste, ni toile ni éclat — et la
-  couverture ne sème rien.
+  pièce — mêmes temps de lecture (la phrase y est posée dès l'origine, rien
+  n'y attend un geste), aucun geste, ni toile ni éclat — et la couverture ne
+  sème rien.
 
 **Rédaction.** Le MD y lit SA rencontre comme la table : le détail arrive
 en `?view=table` (monstres rédigés côté serveur — nom masqué, vie → état
@@ -946,4 +953,6 @@ N. »), chaque créneau déclare son verbal en sr-only et le courant porte
 verdict, lui, est muet pour les lecteurs d'écran (`aria-hidden` : un mot
 qui voyage ne s'entend pas) : c'est le résumé du bandeau qui dit l'issue
 (« Le combat est terminé : Victoire épique. »), ou la fin sans issue
-(« Le combat est terminé. ») — le pont compris.
+(« Le combat est terminé. ») — le pont compris. Le combat figé sous le
+verdict ne dit plus « En jeu » ni « Ensuite » : ses repères, retirés, sont
+`aria-hidden`.

@@ -16,11 +16,9 @@
  */
 
 import type { CombatOutcome } from '@table-sync/shared';
-import { baton, buildVoice, type Baton, type Voice } from './voice';
+import { baton, buildVoice, type Baton } from './voice';
 
 let ctx: AudioContext | null = null;
-/** La voix de ce contexte — la salle ne se bâtit qu'une fois. */
-let voice: Voice | null = null;
 
 function context(): AudioContext | null {
   if (ctx) return ctx;
@@ -168,16 +166,44 @@ export const VERDICT_MOTIFS: Record<CombatOutcome, (b: Baton) => void> = {
   },
 };
 
-/** Le motif d'une issue — au moment où le verdict s'écrit. */
-export function playVerdictMotif(outcome: CombatOutcome): void {
-  const motif = VERDICT_MOTIFS[outcome];
+/** Un motif en lecture — et de quoi le faire taire. */
+export interface Playing {
+  /** Le coupe sur un fondu court : la scène et sa salle ensemble. */
+  stop(): void;
+}
+
+/** Le fondu d'une coupe, et le temps de rendre la voix après. */
+const HUSH_MS = 120;
+/** Au-delà, un motif a fini de parler — ses notes et la queue de sa salle :
+ *  sa voix se rend, qu'il ait été coupé ou non. */
+const MOTIF_TAIL_MS = 8_000;
+
+/**
+ * Le motif d'une issue — au moment où le verdict s'écrit. Chaque motif a sa
+ * PROPRE voix, sa propre salle : il peut se taire (une correction de l'issue,
+ * un combat qui reprend l'écran) sans emporter le carillon ni laisser traîner
+ * sa queue de réverbération. Rend de quoi le couper ; sans contexte, rien.
+ */
+export function playVerdictMotif(outcome: CombatOutcome): Playing | null {
   try {
     const c = context();
-    if (!c) return;
+    if (!c) return null;
     if (c.state === 'suspended') void c.resume().catch(() => undefined);
-    voice ??= buildVoice(c, c.destination);
-    motif(baton(c, voice, c.currentTime + 0.03));
+    const bus = c.createGain();
+    bus.connect(c.destination);
+    VERDICT_MOTIFS[outcome](baton(c, buildVoice(c, bus), c.currentTime + 0.03));
+    const done = (): void => bus.disconnect();
+    const tail = window.setTimeout(done, MOTIF_TAIL_MS);
+    return {
+      stop: () => {
+        window.clearTimeout(tail);
+        const now = c.currentTime;
+        bus.gain.setValueAtTime(bus.gain.value, now);
+        bus.gain.linearRampToValueAtTime(0, now + HUSH_MS / 1000);
+        window.setTimeout(done, HUSH_MS + 40);
+      },
+    };
   } catch {
-    /* Le son ne casse jamais l'écran de table. */
+    return null; /* Le son ne casse jamais l'écran de table. */
   }
 }

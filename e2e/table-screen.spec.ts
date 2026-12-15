@@ -15,8 +15,10 @@
  *
  * LE VERDICT (un combat se termine → son issue s'écrit à la table) s'épingle
  * ici en LOGIQUE seulement : quel mot pour quelle issue, quand il se tait,
- * ce que les lecteurs d'écran entendent, ce que le repos sème. Jamais le
- * geste — ni image, ni chronomètre.
+ * ce que les lecteurs d'écran entendent, ce que le repos sème — et ce qu'il
+ * fait d'une correction (elle se prononce, le motif de l'ancienne issue se
+ * tait) ou d'un combat qui le reprend (il se referme, son motif se coupe).
+ * Jamais le geste — ni image, ni chronomètre.
  */
 import { expect, type Locator, type Page } from 'playwright/test';
 import { gm } from './combat-state';
@@ -361,18 +363,32 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
  * QUAND (transition de tour, apparition d'un combat) — pas le timbre. Le
  * compteur est lu à chaque étape : « silence » = compteur inchangé, « sonne »
  * = compteur qui monte.
+ *
+ * Les motifs du verdict, eux, peuvent se taire : le faux contexte compte aussi
+ * les voix COUPÉES — un gain qui a fondu vers le silence, puis s'est rendu.
+ * Rendu sans fondu, c'est un motif qui a fini tout seul : il ne compte pas.
  */
 async function stubAudio(page: Page): Promise<void> {
   await page.addInitScript(() => {
     (window as unknown as { __tsNotes: number[] }).__tsNotes = [];
     const notes = (window as unknown as { __tsNotes: number[] }).__tsNotes;
-    const param = () => ({
-      value: 0,
-      setValueAtTime: () => undefined,
-      linearRampToValueAtTime: () => undefined,
-      exponentialRampToValueAtTime: () => undefined,
-      setTargetAtTime: () => undefined,
-    });
+    const cuts: number[] = [];
+    (window as unknown as { __tsCuts: number[] }).__tsCuts = cuts;
+    const param = () => {
+      let ramps = 0;
+      return {
+        get ramped(): boolean {
+          return ramps > 0;
+        },
+        value: 0,
+        setValueAtTime: () => undefined,
+        linearRampToValueAtTime: () => {
+          ramps += 1;
+        },
+        exponentialRampToValueAtTime: () => undefined,
+        setTargetAtTime: () => undefined,
+      };
+    };
     const wire = () => ({ connect: () => undefined });
     class FakeAudioContext {
       state = 'running';
@@ -393,7 +409,15 @@ async function stubAudio(page: Page): Promise<void> {
         };
       }
       createGain() {
-        return { gain: param(), connect: () => undefined };
+        const gain = param();
+        return {
+          gain,
+          connect: () => undefined,
+          // La voix d'un motif, coupée : son gain a fondu avant de se rendre.
+          disconnect: () => {
+            if (gain.ramped) cuts.push(1);
+          },
+        };
       }
       // La voix du verdict (voice.ts) : la salle, les filtres et le garde-fou
       // sont des fils nus — seuls les oscillateurs comptent, comme pour le carillon.
@@ -1196,6 +1220,13 @@ const verdictHistory = (page: Page): Promise<{ words: string[]; status: string[]
     () => (window as unknown as { __verdict: { words: string[]; status: string[] } }).__verdict,
   );
 
+/** Ce qu'a joué le faux contexte : les notes démarrées, les voix coupées. */
+const soundLog = (page: Page): Promise<{ notes: number; cuts: number }> =>
+  page.evaluate(() => ({
+    notes: (window as unknown as { __tsNotes: number[] }).__tsNotes.length,
+    cuts: (window as unknown as { __tsCuts: number[] }).__tsCuts.length,
+  }));
+
 /** Le champ qui respire : assez de poussières pour vivre, jamais assez pour bruire. */
 async function expectBreathing(rest: Locator): Promise<void> {
   const count = await rest.locator('.tmote--idle').count();
@@ -1267,12 +1298,21 @@ gmTest(
         // La couche du verdict est muette pour les lecteurs d'écran : le statut
         // dit l'issue.
         await expect(status).toHaveText(`Le combat est terminé : ${text}.`);
+        // Le combat est fini : les repères « En jeu » et « Ensuite » des cartes
+        // ont fondu pour l'œil — ils se taisent aussi pour les lecteurs
+        // d'écran. (Le « Ensuite » du nom en grand, lui, est né muet.)
+        const marks = page.locator('.table-cols .table-rowmark');
+        expect(await marks.count()).toBeGreaterThan(0);
+        for (const mark of await marks.all()) {
+          await expect(mark).toHaveAttribute('aria-hidden', 'true');
+        }
 
         // Un combat qui reprend l'écran referme le verdict : le plateau revient,
-        // sans verdict.
+        // sans verdict — et ses repères reparlent.
         await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
         await expect(word).toHaveCount(0, { timeout: 15_000 });
         await expect(order).toBeVisible();
+        await expect(marks.first()).not.toHaveAttribute('aria-hidden', 'true');
       }
 
       // La dernière issue reste : le verdict se referme seul, la couverture se
@@ -1301,7 +1341,6 @@ gmTest(
       encounterId = await showFight(page);
       await watchVerdict(page);
 
-      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
       await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
       await expect(cover(page)).toBeVisible({ timeout: 15_000 });
       const history = await verdictHistory(page);
@@ -1355,6 +1394,97 @@ gmTest(
 );
 
 gmTest(
+  'écran de table : une correction pendant la lecture coupe le motif et prononce l’autre issue',
+  async ({ page }) => {
+    await stubAudio(page);
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      await watchVerdict(page);
+      const word = page.locator('.table-verdict-ink');
+      const status = page.locator('.table-band [role="status"]');
+
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
+      await expect(word).toHaveText('Victoire', { timeout: 15_000 });
+      await expect.poll(async () => (await soundLog(page)).notes).toBeGreaterThan(0);
+      const first = await soundLog(page);
+
+      // Le MD reprend son choix pendant la lecture : le motif de la victoire se
+      // tait, celui de la défaite prend la suite — jamais l'un sur l'autre.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { outcome: 'loss' });
+      await expect(word).toHaveText('Défaite', { timeout: 15_000 });
+      await expect(status).toHaveText('Le combat est terminé : Défaite.');
+      await expect
+        .poll(
+          async () => {
+            const log = await soundLog(page);
+            return log.cuts === 1 && log.notes > first.notes;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(true);
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+      expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest(
+  'écran de table : une correction pendant la fermeture du verdict se prononce quand même',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      await watchVerdict(page);
+      const word = page.locator('.table-verdict-ink');
+      const status = page.locator('.table-band [role="status"]');
+
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
+      await expect(word).toHaveText('Victoire', { timeout: 15_000 });
+
+      // Le verdict se referme : le MD corrige PENDANT le fondu de la page —
+      // au bord même de la fermeture, image par image, pour arriver dans la
+      // fenêtre des 600 ms même sur une machine lente. La correction doit
+      // alors repartir de la phrase : le verdict revient à sa lecture au lieu
+      // de laisser l'ancienne clôture l'effacer. (Si elle déborde la fenêtre,
+      // le verdict s'est refermé : il se remonte depuis la couverture et
+      // reprend sa lecture pareil — le test ne raterait que si la correction
+      // ne se prononçait pas.)
+      await page.waitForFunction(
+        () => document.querySelector('.table-verdict')?.getAttribute('data-beat') === 'closing',
+        null,
+        { polling: 'raf', timeout: 15_000 },
+      );
+      await gm('PATCH', `/api/encounters/${encounterId}`, { outcome: 'loss' });
+
+      // L'ancienne clôture ne l'efface pas : la correction se prononce — et
+      // l'écran rend la couverture après l'avoir laissée lire.
+      await expect(word).toHaveText('Défaite', { timeout: 15_000 });
+      await expect(page.locator('.table-verdict')).toHaveAttribute('data-beat', 'saying', {
+        timeout: 15_000,
+      });
+      await expect(status).toHaveText('Le combat est terminé : Défaite.');
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+      expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
+
+gmTest(
   'écran de table : un combat que l’écran ne montrait pas se termine en silence',
   async ({ page }) => {
     await stubWakeLock(page);
@@ -1393,41 +1523,61 @@ gmTest(
   },
 );
 
-gmTest('écran de table : le verdict a sa voix, le pont se tait', async ({ page }) => {
-  await stubAudio(page);
-  await stubWakeLock(page);
-  const notes = (): Promise<number> =>
-    page.evaluate(() => (window as unknown as { __tsNotes: number[] }).__tsNotes.length);
-  let encounterId: number | null = null;
-  let suspended: number[] = [];
-  try {
-    suspended = await suspendActiveEncounters();
-    await openKiosk(page);
-    encounterId = await showFight(page);
-    // Le groupe masqué joue : silence.
-    expect(await notes()).toBe(0);
+gmTest(
+  'écran de table : le verdict a sa voix, la reprise du combat la coupe, le pont se tait',
+  async ({ page }) => {
+    await stubAudio(page);
+    await stubWakeLock(page);
+    let encounterId: number | null = null;
+    let suspended: number[] = [];
+    try {
+      suspended = await suspendActiveEncounters();
+      await openKiosk(page);
+      encounterId = await showFight(page);
+      const word = page.locator('.table-verdict-ink');
+      const order = page.getByRole('region', { name: 'Ordre du tour' });
+      // Le groupe masqué joue : silence.
+      expect(await soundLog(page)).toEqual({ notes: 0, cuts: 0 });
 
-    // Le verdict sonne — le timbre n'est jamais épingle, seulement QU'il sonne.
-    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
-    await expect(page.locator('.table-verdict-ink')).toHaveText('Victoire', { timeout: 15_000 });
-    await expect.poll(notes).toBeGreaterThan(0);
-    await expect(cover(page)).toBeVisible({ timeout: 20_000 });
-    const said = await notes();
+      // Le verdict sonne — le timbre n'est jamais épinglé, seulement QU'il sonne.
+      // Sa clôture naturelle ne coupe rien : le motif finit sous la couverture.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'win' });
+      await expect(word).toHaveText('Victoire', { timeout: 15_000 });
+      await expect.poll(async () => (await soundLog(page)).notes).toBeGreaterThan(0);
+      await expect(cover(page)).toBeVisible({ timeout: 20_000 });
+      const said = await soundLog(page);
+      expect(said.cuts).toBe(0);
 
-    // Sans issue, le pont ne sonne pas : à la clôture du pont (plus tard que
-    // l'instant où un motif partirait), le compte n'a pas bougé.
-    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
-    await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.getByRole('region', { name: 'Ordre du tour' })).toBeVisible();
-    expect(await notes()).toBe(said); // toujours le tour du groupe masqué : pas de carillon
-    await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
-    await expect(cover(page)).toBeVisible({ timeout: 15_000 });
-    expect(await notes()).toBe(said);
-  } finally {
-    if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-    await resumeEncounters(suspended);
-  }
-});
+      // Le combat revient : la couverture se lève, sans un son de plus (toujours
+      // le tour du groupe masqué : pas de carillon).
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
+      await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
+      await expect(order).toBeVisible();
+      expect(await soundLog(page)).toEqual(said);
+
+      // Un autre verdict sonne — et un combat qui le reprend PENDANT qu'il
+      // parle le referme, et coupe son motif : le son du verdict ne joue pas
+      // sur le combat revenu.
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended', outcome: 'loss' });
+      await expect(word).toHaveText('Défaite', { timeout: 15_000 });
+      await expect.poll(async () => (await soundLog(page)).notes).toBeGreaterThan(said.notes);
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'active' });
+      await expect(word).toHaveCount(0, { timeout: 15_000 });
+      await expect(order).toBeVisible();
+      await expect.poll(async () => (await soundLog(page)).cuts).toBe(1);
+
+      // Sans issue, le pont ne sonne pas : à la clôture du pont (plus tard que
+      // l'instant où un motif partirait), rien n'a joué ni coupé.
+      const before = await soundLog(page);
+      await gm('PATCH', `/api/encounters/${encounterId}`, { status: 'ended' });
+      await expect(cover(page)).toBeVisible({ timeout: 15_000 });
+      expect(await soundLog(page)).toEqual(before);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+      await resumeEncounters(suspended);
+    }
+  },
+);
 
 gmTest.describe('écran de table en motion réduite — le verdict', () => {
   gmTest.use({ reducedMotion: 'reduce' });

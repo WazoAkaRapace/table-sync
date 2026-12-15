@@ -626,7 +626,8 @@ function loadCover() {
 }
 const { tableVerdict, endedSource, VERDICT_FRESH_MS } = loadVerdictModel();
 type VerdictSource = import('../apps/web/src/pages/table/verdict/model.ts').VerdictSource;
-const { SPINE, SPINE_CSS, VERDICT_SCORES, clothBudget, composedAt } = loadVerdictGrammar();
+const { SPINE, SPINE_CSS, VERDICT_SCORES, clothBudget, composedAt, verdictHold } =
+  loadVerdictGrammar();
 const { VERDICT_MOTIFS } = loadTurnSound();
 const { idleMoteCount } = loadCover();
 const { parseSqliteDate } = loadDates();
@@ -825,6 +826,24 @@ check(
     }
   },
 );
+
+check(
+  'le temps de lecture court depuis la phrase posée — sous motion réduite, elle est posée dès l’origine',
+  () => {
+    for (const o of COMBAT_OUTCOMES) {
+      const score = VERDICT_SCORES[o];
+      assert.equal(verdictHold(score, false), composedAt(score) + SPINE.reading[score.grade], o);
+      // Écrit d'une pièce : plus aucun délai de composition, le temps de lecture seul.
+      assert.equal(verdictHold(score, true), SPINE.reading[score.grade], o);
+      assert.ok(verdictHold(score, true) < verdictHold(score, false), o);
+    }
+  },
+);
+
+check('sans issue, le pont s’estompe sans s’attarder — quelle que soit la motion', () => {
+  assert.equal(verdictHold(null, false), SPINE.bridge);
+  assert.equal(verdictHold(null, true), SPINE.bridge);
+});
 
 check('le stylesheet ne recopie aucun temps : chaque variable est lue dans SPINE', () => {
   const vars = SPINE_CSS as unknown as Record<string, string>;
