@@ -43,6 +43,7 @@ import { useSceneGlide } from './motion';
 import TableSpine from './TableSpine';
 import { AdversaryCard, HeroCard, RowMark, useCombatantName, useSlotName } from './TableParts';
 import { buildTableBoard, tableCamps, tableDensity } from './tableModel';
+import { playPlayerTurnChime, primeAudioOnGesture } from './turnSound';
 import { useTableFight } from './useTableFight';
 import { useWakeLock } from './useWakeLock';
 
@@ -289,6 +290,27 @@ export default function TableCombatScreen() {
     window.addEventListener('resize', followTurn);
     return () => window.removeEventListener('resize', followTurn);
   }, [followTurn]);
+
+  // ---------- Le carillon du tour d'un joueur ----------
+  // Un signal pour la table : « aux joueurs de jouer ». Il sonne quand le
+  // combattant courant CHANGE et que c'est un joueur ; les tours de monstre
+  // restent silencieux. La clé suivie est le combattant courant lui-même
+  // (sa carte), pas son rang dans l'ordre : un ré-ordonnancement de
+  // l'initiative laisse le tour à son combattant, donc pas de son. La
+  // première apparition d'un combat compte comme une transition — un combat
+  // qui s'affiche sur un tour de joueur s'annonce aussi.
+  const lastCurrentKey = useRef<string | null>(null);
+  useEffect(() => {
+    const slot = board?.currentSlot ?? null;
+    const key = slot?.key ?? null;
+    const changed = key !== lastCurrentKey.current;
+    lastCurrentKey.current = key;
+    if (changed && slot?.type === 'player') playPlayerTurnChime();
+  }, [board]);
+  // Déverrouille l'audio au premier geste (politique autoplay des tablettes).
+  useEffect(() => {
+    primeAudioOnGesture();
+  }, []);
 
   const current = board?.currentSlot ?? null;
   const next = board?.nextSlot ?? null;
