@@ -27,6 +27,15 @@
     ]
   },
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-15",
+    "title": "compteurs à zéro",
+    "items": [
+      "Les compteurs de combattants, de séances et de personnages n'affichent plus « 1 » quand il n'y en a aucun."
+    ]
+  },
+  {
     "version": "2026.12.15-4",
     "sha": "2b75aecb",
     "date": "2026-12-15",
