@@ -7,7 +7,8 @@
  *   - REPOS : le splash de démarrage de l'app (cover.ts) couvre l'écran ;
  *   - COMBAT : trois colonnes — les héros | l'ordre du tour | les adversaires
  *     — sous un bandeau nuit (nom de la rencontre, Tour N), et le nom de qui
- *     joue EN GRAND en tête du combat, quand la scène a la place pour lui.
+ *     joue EN GRAND en tête du combat — qui vient ensuite se lit sous lui —,
+ *     quand la scène a la place pour lui.
  * Un combat démarre → la couverture se joue à l'envers et le combat déjà
  * rangé dessous apparaît ; il se termine → la couverture se repose.
  *
@@ -40,7 +41,7 @@ import { claimSplash, presentCover, releaseSplash, reverseCover, setCoverNote } 
 import { useSync } from '../../sync';
 import { useSceneGlide } from './motion';
 import TableSpine from './TableSpine';
-import { AdversaryCard, HeroCard, useCombatantName, useSlotName } from './TableParts';
+import { AdversaryCard, HeroCard, RowMark, useCombatantName, useSlotName } from './TableParts';
 import { buildTableBoard, tableCamps, tableDensity } from './tableModel';
 import { useTableFight } from './useTableFight';
 import { useWakeLock } from './useWakeLock';
@@ -51,8 +52,12 @@ type Phase = 'loading' | 'cover' | 'fight' | 'forbidden' | 'error';
  * scène n'a plus de cadre à mesurer (le même seuil que index.css). */
 const STACKED = '(max-width: 900px), (orientation: portrait)';
 /** L'air que la scène garde autour d'elle quand elle accueille le nom de qui
- * joue : 24 px au-dessus de lui, 24 px sous le combat. */
-const TURN_AIR = 48;
+ * joue : 16 px au-dessus de lui, 16 px sous le combat. Le nom en tête est ce
+ * que la table lit en premier — il reste tant que la scène peut l'accueillir. */
+const TURN_AIR = 32;
+/** L'air autour d'une rangée à garder en vue (le repère d'une carte à cheval
+ * sur son bord supérieur dépasse d'un demi-repère). */
+const ROW_AIR = 10;
 
 /** Le message d'erreur de l'API (français, déjà formulé par le serveur), sinon rien. */
 function apiErrorMessage(err: unknown): string {
@@ -94,6 +99,25 @@ function boardHeight(cols: HTMLElement): number {
 /** La place d'une rangée dans sa liste, telle que défilée (0 : en tête). */
 const topOf = (list: HTMLElement, row: HTMLElement): number =>
   row.offsetTop - list.scrollTop + (anchorsRows(list) ? list.clientTop : -list.offsetTop);
+
+/** Garde en vue, dans une colonne qui défile, le combattant courant — et son
+ * suivant quand la colonne les tient d'un même regard (il prépare son tour) ;
+ * sinon le courant seul, centré. Rien ne se passe dans une colonne qui tient
+ * entière : le combat est déjà tout là. */
+function keepTurnInView(list: HTMLElement, smooth: boolean): void {
+  if (neededHeight(list) <= list.clientHeight + 1) return;
+  const rows = Array.from(list.querySelectorAll<HTMLElement>(':scope > li[data-turn]'));
+  const current = rows.find((row) => row.dataset.turn === 'now');
+  if (!current) return;
+  const span = (of: HTMLElement[]): { top: number; bottom: number } => ({
+    top: Math.min(...of.map((row) => topOf(list, row))) - ROW_AIR,
+    bottom: Math.max(...of.map((row) => topOf(list, row) + row.offsetHeight)) + ROW_AIR,
+  });
+  let { top, bottom } = span(rows);
+  if (bottom - top > list.clientHeight) ({ top, bottom } = span([current]));
+  const delta = top - (list.clientHeight - (bottom - top)) / 2;
+  list.scrollTo({ top: list.scrollTop + delta, behavior: smooth ? 'smooth' : 'auto' });
+}
 
 export default function TableCombatScreen() {
   const { t } = useTranslation();
@@ -172,28 +196,56 @@ export default function TableCombatScreen() {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const colsRef = useRef<HTMLDivElement>(null);
-  const turnRef = useRef<HTMLParagraphElement>(null);
+  const turnRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLParagraphElement>(null);
   const turnKey = encounter ? `${encounter.id}:${encounter.turnIndex}:${encounter.round}` : null;
 
   // ---------- À qui le tour, en grand ----------
-  // Le nom du combattant courant ouvre le combat ; la scène ne l'accueille
-  // que si elle a la place — le combat doit tenir ENTIER, à la hauteur dont
-  // il a besoin (aucune colonne ne défile), avec de l'air autour. Sinon le
-  // nom sort du flux et le combat recentre, sans un mot. Décision prise sur
-  // la mise en page, AVANT la peinture et avant le glissement de la scène
-  // (`useSceneGlide` l'appelle en premier) : le nom se pose ou se retire, et
-  // la scène glisse d'un bloc. En portrait, les colonnes s'empilent : toujours.
+  // Le nom du combattant courant ouvre le combat, et qui vient ensuite se lit
+  // sous lui. La scène ne les accueille que si elle a la place — le combat
+  // doit tenir ENTIER, à la hauteur dont il a besoin (aucune colonne ne
+  // défile), avec de l'air autour. Par ordre de sacrifice : la ligne « Ensuite »
+  // se retire d'abord (le suivant reste marqué dans son camp et dans la
+  // colonne du tour), le nom descend d'un cran (`data-size='petit'`), puis
+  // sort du flux (`data-out`) et le combat recentre, sans un mot. Le nom en
+  // grand est ce que la table lit en premier : il reste tant qu'il peut. La
+  // hauteur du combat ne dépend pas de qui joue (repères sans hauteur, place
+  // du filet réservée, noms sur une ligne) : la décision est donc LA MÊME d'un
+  // tour à l'autre — le nom ne s'efface plus parce qu'un joueur vient de
+  // prendre son tour. En portrait, les colonnes s'empilent : toujours hors du
+  // flux. Décision prise sur la mise en page, AVANT la peinture et avant le
+  // glissement de la scène (`useSceneGlide` l'appelle en premier). Rend vrai
+  // quand ce que le bloc prend dans la scène a changé.
   const fitTurn = useCallback((): boolean => {
     const stage = stageRef.current;
     const cols = colsRef.current;
     const turn = turnRef.current;
+    const next = nextRef.current;
     if (!stage || !cols || !turn) return false;
-    const out =
-      !window.matchMedia(STACKED).matches &&
-      stage.clientHeight - boardHeight(cols) < turn.offsetHeight + TURN_AIR;
-    const flipped = turn.hasAttribute('data-out') !== out;
-    if (flipped) turn.toggleAttribute('data-out', out);
-    return flipped;
+    const taken = (): number => (turn.hasAttribute('data-out') ? 0 : turn.offsetHeight);
+    const before = taken();
+    // Hors du flux, le bloc reste mesurable (caché, jamais display none).
+    turn.setAttribute('data-out', '');
+    const free = window.matchMedia(STACKED).matches ? -1 : stage.clientHeight - boardHeight(cols);
+    /** Le bloc, à ce cran et avec ou sans sa ligne « Ensuite », tient-il ? */
+    const fits = (petit: boolean, withNext: boolean): boolean => {
+      turn.dataset.size = petit ? 'petit' : 'grand';
+      next?.toggleAttribute('data-out', !withNext);
+      return turn.offsetHeight + TURN_AIR <= free;
+    };
+    let out = true;
+    for (const [petit, withNext] of [
+      [false, true],
+      [false, false],
+      [true, false],
+    ] as const) {
+      if (fits(petit, withNext)) {
+        out = false;
+        break;
+      }
+    }
+    turn.toggleAttribute('data-out', out);
+    return taken() !== before;
   }, []);
   // La scène glisse au lieu de sauter quand une carte gagne ou perd une ligne.
   const restScene = useSceneGlide(rootRef, fitTurn);
@@ -212,30 +264,41 @@ export default function TableCombatScreen() {
     return () => observer.disconnect();
   }, [board, fitTurn, restScene]);
 
-  // Le combattant courant reste dans son camp et dans la colonne du tour,
-  // même quand un combat dense fait défiler une colonne.
-  useEffect(() => {
-    if (!turnKey || !rootRef.current) return;
+  // Le combattant courant — et son suivant — restent dans leur camp et dans
+  // la colonne du tour, même quand un combat dense fait défiler une colonne.
+  const followTurn = useCallback((): void => {
+    const root = rootRef.current;
+    if (!root) return;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Seule une colonne qui DÉBORDE défile, et elle seule — jamais la page :
     // en portrait (colonnes empilées, page défilante), un `scrollIntoView`
     // naïf remontait le bandeau de nuit hors du cadre.
-    rootRef.current.querySelectorAll<HTMLElement>("[aria-current='true']").forEach((el) => {
-      const list = el.closest<HTMLElement>('.table-list, .table-spine');
-      const row = el.closest<HTMLElement>('li') ?? el;
-      if (!list) return;
-      if (neededHeight(list) <= list.clientHeight + 1) return;
-      const delta = topOf(list, row) - (list.clientHeight - row.clientHeight) / 2;
-      list.scrollTo({ top: list.scrollTop + delta, behavior: smooth ? 'smooth' : 'auto' });
-    });
-  }, [turnKey]);
+    const lists = new Set<HTMLElement>();
+    for (const row of root.querySelectorAll<HTMLElement>("li[data-turn='now']")) {
+      const list = row.closest<HTMLElement>('.table-list, .table-spine');
+      if (list) lists.add(list);
+    }
+    lists.forEach((list) => keepTurnInView(list, smooth));
+  }, []);
+  useEffect(() => {
+    if (turnKey) followTurn();
+  }, [turnKey, followTurn]);
+  // Le cadre change (rotation, fenêtre) : une colonne qui se met à défiler
+  // ramène le courant — et son suivant.
+  useEffect(() => {
+    window.addEventListener('resize', followTurn);
+    return () => window.removeEventListener('resize', followTurn);
+  }, [followTurn]);
 
   const current = board?.currentSlot ?? null;
   const next = board?.nextSlot ?? null;
   const nowName = current ? nameOf({ name: current.label, nameHidden: current.nameHidden }) : '';
-  /** De quoi dimensionner le nom pour qu'il tienne sur UNE ligne : ses
+  const nextName = next ? nameOf({ name: next.label, nameHidden: next.nameHidden }) : '';
+  /** De quoi dimensionner un nom pour qu'il tienne sur UNE ligne : ses
    * caractères, le compte d'un groupe (« ×3 ») compris. */
-  const nowChars = nowName.length + (current && current.count > 1 ? 3 : 0);
+  const sized = (name: string, count: number): number => name.length + (count > 1 ? 3 : 0);
+  const nowChars = sized(nowName, current?.count ?? 1);
+  const nextChars = Math.max(sized(nextName, next?.count ?? 1), 8);
   const srSummary =
     current && encounter
       ? next
@@ -296,18 +359,29 @@ export default function TableCombatScreen() {
           milieu de l'écran, il ne se blottit pas sous le bandeau. */}
       <div ref={stageRef} className="table-stage">
         <div className="table-scene">
-          {/* À qui le tour, en grand — muet pour les lecteurs d'écran : le
-              résumé du bandeau le dit déjà. */}
+          {/* À qui le tour, en grand — et qui vient ensuite sous lui ; muet
+              pour les lecteurs d'écran : le résumé du bandeau le dit déjà. */}
           {current && (
-            <p
+            <div
               ref={turnRef}
               className="table-turn"
               aria-hidden="true"
-              style={{ '--turn-chars': nowChars } as CSSProperties}
+              style={{ '--turn-chars': nowChars, '--next-chars': nextChars } as CSSProperties}
             >
-              <span className={current.defeated ? 'line-through' : ''}>{nowName}</span>
-              {current.count > 1 && <span className="table-count">×{current.count}</span>}
-            </p>
+              <p className="table-turn-name">
+                <span className={current.defeated ? 'line-through' : ''}>{nowName}</span>
+                {current.count > 1 && <span className="table-count">×{current.count}</span>}
+              </p>
+              {next && (
+                <p ref={nextRef} className="table-turn-next">
+                  <RowMark kind="next" />
+                  <span>
+                    {nextName}
+                    {next.count > 1 && <span className="table-count">×{next.count}</span>}
+                  </span>
+                </p>
+              )}
+            </div>
           )}
           <div ref={colsRef} className="table-cols" data-camps={camps}>
             {(camps === 'both' || camps === 'heroes') && (
@@ -317,7 +391,10 @@ export default function TableCombatScreen() {
                 </h2>
                 <ul className="table-list">
                   {board?.heroes.map((hero) => (
-                    <li key={hero.key}>
+                    <li
+                      key={hero.key}
+                      data-turn={hero.isCurrent ? 'now' : hero.isNext ? 'next' : undefined}
+                    >
                       <HeroCard hero={hero} />
                     </li>
                   ))}
@@ -339,7 +416,10 @@ export default function TableCombatScreen() {
                 </h2>
                 <ul className="table-list">
                   {board?.adversaries.map((entry) => (
-                    <li key={entry.key}>
+                    <li
+                      key={entry.key}
+                      data-turn={entry.isCurrent ? 'now' : entry.isNext ? 'next' : undefined}
+                    >
                       <AdversaryCard entry={entry} />
                     </li>
                   ))}

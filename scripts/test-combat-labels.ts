@@ -496,4 +496,38 @@ check('camps & densité se lisent sur le modèle : un combat sans monstres', () 
   assert.equal(tableDensity(board.heroes.length, 0), 'sparse');
 });
 
+console.log('Camps — qui vient ensuite');
+
+// Le « Ensuite » des camps suit celui de la colonne du tour : la carte du
+// créneau qui joue après le courant porte le repère — un héros, la CARTE d'un
+// groupe (jamais ses membres), un monstre seul — même au-delà du filet.
+check('isNext des camps : la carte du créneau suivant, tour après tour', () => {
+  const enc: any = {
+    id: 1,
+    partyId: 1,
+    name: 'Le guet',
+    round: 1,
+    turnIndex: 0,
+    status: 'active',
+    createdAt: '2026-12-14',
+    combatants: [
+      fighter(21, 'Ombre', 18, { groupId: 7 }),
+      fighter(22, 'Ombre', 18, { groupId: 7 }),
+      fighter(1, 'Kael', 15, { type: 'player' }),
+      fighter(2, 'Mira', 12, { type: 'player' }),
+      fighter(31, 'Kobold', 9),
+    ],
+  };
+  const camps = (turnIndex: number): string[] => {
+    const board = buildTableBoard({ ...enc, turnIndex });
+    const mark = (e: any): string => `${e.key}:${e.isCurrent ? 'C' : e.isNext ? 'N' : '.'}`;
+    return [...board.heroes.map(mark), '|', ...board.adversaries.map(mark)];
+  };
+  assert.deepEqual(camps(0), ['c-1:N', 'c-2:.', '|', 'g-7:C', 'c-31:.']);
+  assert.deepEqual(camps(2), ['c-1:C', 'c-2:N', '|', 'g-7:.', 'c-31:.']);
+  assert.deepEqual(camps(3), ['c-1:.', 'c-2:C', '|', 'g-7:.', 'c-31:N']);
+  // Le courant clôt le tour : son suivant est déjà servi, de l'autre côté du filet.
+  assert.deepEqual(camps(4), ['c-1:.', 'c-2:.', '|', 'g-7:N', 'c-31:C']);
+});
+
 console.log('Tous les tests passent.');

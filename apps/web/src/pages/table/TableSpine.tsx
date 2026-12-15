@@ -32,7 +32,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cardColorDisplay } from '../../combatDisplay';
 import { glide, reducedMotion } from './motion';
-import { RowMark, useCombatantName, useSlotName } from './TableParts';
+import { OneLine, RowMark, useCombatantName, useSlotName } from './TableParts';
 import type { TableSpineItem, TableSpineSlot } from './tableModel';
 
 /** La relève : le vol du créneau voyageur, tête → queue. */
@@ -328,6 +328,15 @@ function TableSpine({
                   } ${item.isNext ? 'table-spine-row--next' : ''}`
             }
             aria-current={item.kind === 'slot' && item.isCurrent ? 'true' : undefined}
+            data-turn={
+              item.kind === 'slot'
+                ? item.isCurrent
+                  ? 'now'
+                  : item.isNext
+                    ? 'next'
+                    : undefined
+                : undefined
+            }
           >
             {item.kind === 'round' ? (
               t('combat.tour', { round: item.nextRound })
@@ -347,10 +356,16 @@ function TableSpine({
                         : undefined
                     }
                   />
-                  {/* Le nom se replie, jamais ne se tronque : « Créature inconnue ×2 »
-                      — l'étiquette la plus lue de l'écran — doit se lire entière. */}
-                  <span className={`table-spine-label ${item.defeated ? 'line-through' : ''}`}>
-                    {nameOf({ name: item.label, nameHidden: item.nameHidden })}
+                  {/* Le nom tient sur UNE ligne, jamais tronqué : trop long, il
+                      rétrécit puis défile (fitLine.ts) — « Créature inconnue ×2 »,
+                      l'étiquette la plus lue de l'écran, reste entière. Le compte
+                      d'un groupe reste en bout de ligne. */}
+                  <span className="table-spine-label">
+                    <OneLine
+                      text={nameOf({ name: item.label, nameHidden: item.nameHidden })}
+                      tier={item.isCurrent}
+                      className={item.defeated ? 'line-through' : ''}
+                    />
                     {item.count > 1 && <span className="table-count">×{item.count}</span>}
                   </span>
                   <span className="table-spine-init">{item.initiative ?? '—'}</span>
@@ -360,6 +375,13 @@ function TableSpine({
           </li>
         );
       })}
+      {/* La place du filet « Tour N+1 », tant qu'il n'est pas posé (il arrive au
+          premier passage de tour) : sans elle la colonne grandirait d'un bloc
+          ce tour-là, et le nom en grand s'effacerait. Hors de la file : elle ne
+          glisse avec rien. */}
+      {!items.some((it) => it.kind === 'round') && (
+        <li className="table-spine-void" aria-hidden="true" />
+      )}
     </ol>
   );
 }
