@@ -13,6 +13,7 @@ import type {
   EncounterDetail,
   PatchEncounterPayload,
 } from '@table-sync/shared';
+import { isCombatOutcome } from '@table-sync/shared';
 import { and, desc, eq, exists, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
@@ -264,7 +265,7 @@ export async function encounterRoutes(app: FastifyInstance) {
     },
   );
 
-  // ===== Update encounter (GM only): name, status, round, turnIndex =====
+  // ===== Update encounter (GM only): name, status, outcome, round, turnIndex =====
   app.patch(
     '/encounters/:id',
     { schema: { body: UpdateEncounterBody } },
@@ -287,6 +288,25 @@ export async function encounterRoutes(app: FastifyInstance) {
             .send({ error: apiMsg(req, "Statut invalide ('setup' | 'active' | 'ended')") });
         values.status = body.status;
       }
+      // Issue du combat : une clé de l'échelle partagée, ou null pour l'effacer.
+      // Elle ne vit que sur un combat TERMINÉ — la requête peut clore et
+      // renseigner d'un seul mouvement ({ status: 'ended', outcome }) : l'écran
+      // de table reçoit la fin ET son issue dans le même événement.
+      const nextStatus = body.status ?? enc.status;
+      if (body.outcome !== undefined) {
+        if (body.outcome !== null && !isCombatOutcome(body.outcome))
+          return reply.code(400).send({
+            error: apiMsg(
+              req,
+              "Issue invalide ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')",
+            ),
+          });
+        if (body.outcome !== null && nextStatus !== 'ended')
+          return reply
+            .code(400)
+            .send({ error: apiMsg(req, "L'issue se renseigne sur un combat terminé") });
+        values.outcome = body.outcome;
+      }
       if (body.round !== undefined) {
         if (!Number.isInteger(body.round) || body.round < 0)
           return reply.code(400).send({ error: apiMsg(req, 'round doit être un entier ≥ 0') });
@@ -299,6 +319,18 @@ export async function encounterRoutes(app: FastifyInstance) {
         // Le MD place le tour À LA MAIN : le rang décidé fait foi, l'épingle
         // d'avant ne doit pas le ramener à son combattant.
         values.turnCombatantId = null;
+      }
+      // Clôture : l'horodatage se pose au passage vers « terminé » — jamais sur
+      // une retouche d'issue (l'écran de table y lit « vient de finir »). Rouvrir
+      // efface la fin : le combat repris n'a plus d'issue ni de date de clôture.
+      // GOTCHA drizzle : `.set()` ne lit que les PROPRIÉTÉS de la table — une
+      // clé `ended_at` (nom de colonne) serait ignorée en silence ; c'est aussi
+      // pourquoi turnCombatantId se pose par son nom camelCase.
+      if (nextStatus === 'ended' && enc.status !== 'ended') {
+        values.endedAt = sql`(datetime('now'))`;
+      } else if (nextStatus !== 'ended' && enc.status === 'ended') {
+        values.outcome = null;
+        values.endedAt = null;
       }
 
       if (Object.keys(values).length === 0) {

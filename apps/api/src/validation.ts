@@ -291,12 +291,18 @@ export const AddCharacterSpellBody = Type.Object({
  */
 export const CreateEncounterBody = Type.Object({ name: Type.String() });
 
-/** PATCH /api/encounters/:id — l'énumération des statuts reste un 400 de la route. */
+/**
+ * PATCH /api/encounters/:id — les énumérations (statut, issue) restent des
+ * 400 de la route. `outcome` : une clé de COMBAT_OUTCOMES, ou `null` pour
+ * effacer l'issue d'un combat terminé — NullableString (le null doit arriver
+ * intact, pas en chaîne vide).
+ */
 export const UpdateEncounterBody = Type.Object({
   name: Type.Optional(Type.String()),
   status: Type.Optional(Type.String()),
   round: Type.Optional(Type.Unknown()),
   turnIndex: Type.Optional(Type.Unknown()),
+  outcome: Type.Optional(NullableString()),
 });
 
 /** POST /api/encounters/:id/combatants/monster — le nom vide retombe sur le catalogue (route). */
@@ -383,6 +389,7 @@ const VALIDATION_MESSAGES: Record<string, string | Record<string, string>> = {
     '': 'no fields to update',
     name: 'requête invalide',
     status: "Statut invalide ('setup' | 'active' | 'ended')",
+    outcome: 'requête invalide',
   },
   'POST /api/encounters/:id/combatants/monster': {
     '': 'monsterSlug requis',

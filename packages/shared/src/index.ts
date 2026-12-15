@@ -6344,6 +6344,26 @@ export interface Combatant {
 
 export type EncounterStatus = 'setup' | 'active' | 'ended';
 
+/**
+ * How a fight ended, from the party's point of view — triumph down to
+ * disaster. The ORDER is the contract everywhere it is shown (the GM's choice,
+ * the encounter register, the table screen): it doubles as the rank on the
+ * scale, so never reshuffle it.
+ */
+export const COMBAT_OUTCOMES = [
+  'epic_win',
+  'win',
+  'stop',
+  'flee',
+  'loss',
+  'terrible_loss',
+] as const;
+export type CombatOutcome = (typeof COMBAT_OUTCOMES)[number];
+
+export function isCombatOutcome(value: unknown): value is CombatOutcome {
+  return typeof value === 'string' && (COMBAT_OUTCOMES as readonly string[]).includes(value);
+}
+
 export interface Encounter {
   id: number;
   partyId: number;
@@ -6351,6 +6371,10 @@ export interface Encounter {
   round: number; // 0 = setup, ≥1 = in combat
   turnIndex: number; // index into the sorted combatants list
   status: EncounterStatus;
+  /** How the fight ended, as the GM recorded it — null = not specified. */
+  outcome: CombatOutcome | null;
+  /** When the fight was closed (SQLite UTC datetime) — null while it is not ended. */
+  endedAt: string | null;
   createdAt: string;
 }
 
@@ -6375,6 +6399,8 @@ export interface EncounterSummary {
   combatantCount: number;
   /** Who is in the fight: characters first, then monster groups by size. */
   roster: EncounterRosterEntry[];
+  outcome: CombatOutcome | null;
+  endedAt: string | null;
   createdAt: string;
 }
 
@@ -6387,6 +6413,8 @@ export interface PatchEncounterPayload {
   status?: EncounterStatus;
   round?: number;
   turnIndex?: number;
+  /** Only on an ended fight; null clears it. Sent with `status: 'ended'` to close in one request. */
+  outcome?: CombatOutcome | null;
 }
 
 export interface AddMonsterPayload {

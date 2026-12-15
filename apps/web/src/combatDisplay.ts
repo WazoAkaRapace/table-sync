@@ -1,4 +1,4 @@
-import type { Combatant } from '@table-sync/shared';
+import type { Combatant, CombatOutcome } from '@table-sync/shared';
 
 /**
  * Helpers d'affichage du combat, partagés entre l'échelle d'initiative de la
@@ -72,6 +72,15 @@ export function conditionsTitle(
   return conditions
     .map((c) => (c.duration == null ? c.name : `${c.name} (${c.duration} ${t('combat.tour.s')})`))
     .join(', ');
+}
+
+/**
+ * Libellé traduit d'une issue de combat (« Victoire épique »…). La clé dérive
+ * de la valeur partagée (COMBAT_OUTCOMES) : le choix du MD, le registre des
+ * rencontres et l'écran de table disent tous le même mot.
+ */
+export function combatOutcomeLabel(outcome: CombatOutcome, t: (key: string) => string): string {
+  return t(`combat.issue.${outcome}`);
 }
 
 /**

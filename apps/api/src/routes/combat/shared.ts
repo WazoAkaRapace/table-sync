@@ -77,6 +77,8 @@ export function mapEncounter(row: any): Encounter {
     round: row.round ?? 0,
     turnIndex: row.turn_index ?? row.turnIndex ?? 0,
     status: row.status ?? 'setup',
+    outcome: row.outcome ?? null,
+    endedAt: row.ended_at ?? row.endedAt ?? null,
     createdAt: row.created_at ?? row.createdAt,
   };
 }

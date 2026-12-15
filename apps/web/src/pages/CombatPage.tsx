@@ -25,6 +25,7 @@ import type {
   EncounterStatus,
   EncounterSummary,
   PartyDetail,
+  PatchEncounterPayload,
 } from '@table-sync/shared';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,9 +59,16 @@ import {
 } from '../components/ui';
 import { useHeaderOverride } from '../headerContext';
 import { useResyncOnReconnect, useSyncEvent } from '../sync';
-import { formatCreated, toRoman } from '../utils';
+import { toRoman } from '../utils';
 import { Glyph } from '../components/Glyph';
 import TableScreenLink from './table/TableScreenLink';
+import NewEncounterForm from './combat/NewEncounterForm';
+import {
+  CombatOutcomeModal,
+  endedMeta,
+  OutcomePill,
+  useOutcomeSheet,
+} from './combat/EncounterOutcome';
 
 import {
   CARD_COLORS,
@@ -82,6 +90,9 @@ export default function CombatPage() {
   const [showAddMonster, setShowAddMonster] = useState(false);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [showNewEncounter, setShowNewEncounter] = useState(false);
+  // La feuille d'issue du MD : clôture (⏹ Fin) ou correction depuis la pastille.
+  const outcome = useOutcomeSheet();
+  const closeOutcome = outcome.close; // identité stable : dépendance de backToList
 
   // Stage focus: which combatant the stage shows. Null = follow the turn.
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -130,8 +141,9 @@ export default function CombatPage() {
     setFocusId(null);
     setStatPanelSlug(null);
     setStatModalSlug(null);
+    closeOutcome();
     setActiveEncounter(null);
-  }, []);
+  }, [closeOutcome]);
   // "Ma fiche" targets the ACTIVE sheet: hidden (secret prep) characters are
   // skipped — the shortcut always returns to a character the table can see.
   const myCharacter = party?.characters.find((c) => c.ownerId === user?.id && !c.hidden) ?? null;
@@ -312,14 +324,18 @@ export default function CombatPage() {
     }
   };
 
-  const patchEncounter = async (patch: Partial<EncounterDetail>) => {
-    if (!activeEncounter) return;
+  // Renvoie false quand le serveur refuse : l'appelant garde alors sa feuille
+  // ouverte (le toast, lui, parle déjà).
+  const patchEncounter = async (patch: PatchEncounterPayload): Promise<boolean> => {
+    if (!activeEncounter) return false;
     try {
       await api.patch(`/api/encounters/${activeEncounter.id}`, patch);
       // Response omits combatants — reload the full detail.
       await loadEncounter(activeEncounter.id, true);
+      return true;
     } catch (err: any) {
       pushToast(err.response?.data?.error || t('combat.erreur'), 'error');
+      return false;
     }
   };
 
@@ -569,7 +585,8 @@ export default function CombatPage() {
           onPrevTurn={prevTurn}
           onEndMyTurn={endMyTurn}
           endMyTurnBusy={endingTurn}
-          onEnd={() => patchEncounter({ status: 'ended' })}
+          onEnd={() => outcome.open('end')}
+          onEditOutcome={() => outcome.open('edit')}
           onAddMonster={() => setShowAddMonster(true)}
           onAddPlayer={() => setShowAddPlayer(true)}
           canAddPlayer={availableChars.length > 0}
@@ -616,6 +633,17 @@ export default function CombatPage() {
         <NewEncounterForm onCreate={createEncounter} />
       </Modal>
 
+      {/* Issue du combat — la feuille du MD : clôture (⏹ Fin) ou correction (pastille) */}
+      {outcome.sheet && activeEncounter && (
+        <CombatOutcomeModal
+          mode={outcome.sheet.mode}
+          encounter={activeEncounter}
+          busy={outcome.busy}
+          onPick={(choice) => outcome.pick(choice, patchEncounter)}
+          onClose={outcome.close}
+        />
+      )}
+
       {/* Add monster modal — scopé au groupe : SRD + monstres de la table */}
       <AddMonsterModal
         open={showAddMonster}
@@ -643,45 +671,6 @@ export default function CombatPage() {
 // ══════════════════════════════════════════════════════════════════════════
 // LE REGISTRE DES RENCONTRES — the list state, ruled like Mes groupes
 // ══════════════════════════════════════════════════════════════════════════
-
-function NewEncounterForm({
-  onCreate,
-  autoFocus = false,
-}: {
-  onCreate: (name: string) => void;
-  autoFocus?: boolean;
-}) {
-  const { t } = useTranslation();
-  const [name, setName] = useState('');
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onCreate(name);
-        setName('');
-      }}
-      className="mt-4 space-y-3"
-    >
-      <div>
-        <label className="label" htmlFor="new-encounter-name">
-          {t('combat.nom.de.la.rencontre')}
-        </label>
-        <input
-          id="new-encounter-name"
-          autoFocus={autoFocus}
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t('combat.ex.embuscade.gobeline')}
-          className="input w-full"
-        />
-      </div>
-      <button type="submit" className="btn-primary w-full" disabled={!name.trim()}>
-        {t('combat.creer.la.rencontre')}
-      </button>
-    </form>
-  );
-}
 
 function EncounterRegister({
   encounters,
@@ -852,10 +841,7 @@ function EncounterRegister({
                           aria-hidden="true"
                           className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-ink-500"
                         />
-                        {t('combat.terminee.tour.created', {
-                          round: enc.round,
-                          created: formatCreated(enc.createdAt, t('combat.creee')),
-                        })}
+                        {endedMeta(enc, t)}
                       </span>
                     )}
                     {enc.roster.length > 0 && !isDone && (
@@ -915,6 +901,7 @@ function CombatTheatre({
   onEndMyTurn,
   endMyTurnBusy,
   onEnd,
+  onEditOutcome,
   onAddMonster,
   onAddPlayer,
   canAddPlayer,
@@ -943,6 +930,8 @@ function CombatTheatre({
   onEndMyTurn: () => void;
   endMyTurnBusy: boolean;
   onEnd: () => void;
+  /** Combat terminé : le MD reprend l'issue depuis sa pastille sur la scène. */
+  onEditOutcome: () => void;
   onAddMonster: () => void;
   onAddPlayer: () => void;
   canAddPlayer: boolean;
@@ -1178,7 +1167,19 @@ function CombatTheatre({
                   {t('combat.tour', { round: encounter.round })}
                 </span>
               )}
+              {status === 'ended' && (
+                <span className="rounded-full bg-parchment-200 px-2.5 py-1 text-xs font-medium text-ink-500">
+                  {t('combat.terminee.tour', { round: encounter.round })}
+                </span>
+              )}
             </div>
+            {/* Terminé SANS combattant : la scène n'a plus de panneau, la marque
+                garde ici son contrôle — le MD reprend ou efface l'issue. */}
+            {status === 'ended' && (
+              <div className="pt-3">
+                <OutcomePill outcome={encounter.outcome} editable={isGM} onEdit={onEditOutcome} />
+              </div>
+            )}
             <EmptyState
               icon={<Glyph name="masks" />}
               title={t('combat.aucun.combattant')}
@@ -1206,6 +1207,7 @@ function CombatTheatre({
                 onApplyDamage={onApplyDamage}
                 onFocus={onFocus}
                 onOpenStatBlock={onOpenStatBlock}
+                onEditOutcome={onEditOutcome}
                 footer={stageFooter}
               />
             </div>
@@ -1457,6 +1459,7 @@ function StagePanel({
   onApplyDamage,
   onFocus,
   onOpenStatBlock,
+  onEditOutcome,
   footer,
 }: {
   encounter: EncounterDetail;
@@ -1472,6 +1475,8 @@ function StagePanel({
   onApplyDamage: (id: number) => void;
   onFocus: (id: number | null) => void;
   onOpenStatBlock?: (slug: string) => void;
+  /** Combat terminé : le MD reprend l'issue depuis sa pastille. */
+  onEditOutcome: () => void;
   footer?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -1537,6 +1542,15 @@ function StagePanel({
             {combatant.defeated && (
               <span className="text-sm font-medium text-ink-400 inline-flex items-center gap-1">
                 <Glyph name="death" /> {t('combat.mort.vaincu')}
+              </span>
+            )}
+            {/* Combat terminé : l'issue du combat, marque d'encre À CÔTÉ du
+                pilier « Terminée » dès que la rangée a la place (lg+) ; sous
+                lg la rangée la replie sous le pilier (basis-full) — pour le
+                MD, la pastille est le contrôle. */}
+            {status === 'ended' && (
+              <span className="flex basis-full lg:basis-auto">
+                <OutcomePill outcome={encounter.outcome} editable={isGM} onEdit={onEditOutcome} />
               </span>
             )}
           </div>

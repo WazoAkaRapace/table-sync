@@ -5,6 +5,7 @@
  * deletes. Covers every .prepare site in routes/combat.ts and the two
  * condition-mirror helpers in routes/lib/conditions.ts.
  */
+import { COMBAT_OUTCOMES } from '@table-sync/shared';
 import {
   api,
   createCharacter,
@@ -1093,6 +1094,165 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   });
   eq(r.status, 400, 'prev after encounter ended → 400');
   await api(base, 'DELETE', `/api/encounters/${encPrev.id}`, { token: fx.gm.token });
+
+  // ---------- issue du combat (outcome + ended_at) ----------
+  // L'issue ne vit que sur un combat TERMINÉ ; la clôture et l'issue partent
+  // d'UNE requête (un seul événement combat:change pour l'écran de table) ;
+  // l'horodatage se pose à la clôture, jamais sur une retouche ; rouvrir
+  // efface la fin. Rencontre DÉDIÉE : rien ne survit à la passe.
+  r = await api(base, 'POST', `/api/parties/${P}/encounters`, {
+    token: fx.gm.token,
+    body: { name: 'Issue du combat' },
+  });
+  const encIssue = r.data.encounter;
+  eq(encIssue.outcome, null, 'a fresh fight carries no outcome');
+  eq(encIssue.endedAt, null, 'a fresh fight carries no end time');
+  const issuePath = `/api/encounters/${encIssue.id}`;
+  await api(base, 'POST', `${issuePath}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: goblin.slug, count: 1 },
+  });
+  // Un PJ dans le combat : la liste du joueur ne montre que ses rencontres.
+  await api(base, 'POST', `${issuePath}/combatants/player`, {
+    token: fx.gm.token,
+    body: { characterIds: [fx.charBran.id] },
+  });
+  await api(base, 'POST', `${issuePath}/next-turn`, { token: fx.gm.token });
+
+  // En cours : une issue se refuse, et rien n'est écrit.
+  r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { outcome: 'win' } });
+  eq(r.status, 400, 'outcome on an active fight → 400');
+  eq(
+    r.data.error,
+    "L'issue se renseigne sur un combat terminé",
+    'outcome on an active fight: FR message',
+  );
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { outcome: 'win' },
+    headers: { 'accept-language': 'en' },
+  });
+  eq(
+    r.data.error,
+    'An outcome is recorded on an ended combat',
+    'outcome on an active fight: EN message',
+  );
+  // Hors échelle : 400 métier (FR puis EN) — et le combat ne se clôt pas.
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { status: 'ended', outcome: 'bogus' },
+  });
+  eq(r.status, 400, 'unknown outcome → 400');
+  eq(
+    r.data.error,
+    "Issue invalide ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')",
+    'unknown outcome: FR message',
+  );
+  eq(
+    srv.query('SELECT status AS s FROM encounters WHERE id = ?', encIssue.id).s,
+    'active',
+    'a refused outcome does not close the fight',
+  );
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { outcome: 'bogus' },
+    headers: { 'accept-language': 'en' },
+  });
+  eq(
+    r.data.error,
+    "Invalid outcome ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')",
+    'unknown outcome: EN message',
+  );
+  // Le PATCH rencontre est MD seul.
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.player.token,
+    body: { status: 'ended', outcome: 'win' },
+  });
+  eq(r.status, 403, 'outcome by a player → 403');
+
+  // Clôture + issue d'UN mouvement : statut, issue et horodatage ensemble.
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { status: 'ended', outcome: 'epic_win' },
+  });
+  eq(r.status, 200, 'close with an outcome');
+  eq(r.data.encounter.status, 'ended', 'closed');
+  eq(r.data.encounter.outcome, 'epic_win', 'outcome recorded');
+  const endedAt = srv.query('SELECT ended_at AS e FROM encounters WHERE id = ?', encIssue.id).e;
+  eq(r.data.encounter.endedAt, endedAt, 'endedAt served from the column');
+  ok(
+    typeof endedAt === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(endedAt),
+    'ended_at is a SQLite UTC datetime',
+  );
+
+  // Retoucher l'issue — ou re-clôturer — ne re-timbre pas la clôture.
+  r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { outcome: 'flee' } });
+  eq(r.data.encounter.outcome, 'flee', 'outcome edited');
+  eq(r.data.encounter.endedAt, endedAt, 'outcome edit keeps ended_at');
+  r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { status: 'ended' } });
+  eq(r.data.encounter.endedAt, endedAt, 'closing an already-ended fight keeps ended_at');
+
+  // Toute l'échelle passe : handler, CHECK de la colonne et shared d'accord.
+  for (const outcome of COMBAT_OUTCOMES) {
+    r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { outcome } });
+    eq(r.data.encounter.outcome, outcome, `outcome '${outcome}' accepted`);
+  }
+
+  // null efface — un VRAI null, pas une chaîne vide (piège ajv de NullableString).
+  r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { outcome: null } });
+  eq(r.status, 200, 'null clears the outcome');
+  eq(r.data.encounter.outcome, null, 'outcome cleared to null');
+  eq(
+    srv.query('SELECT outcome AS o FROM encounters WHERE id = ?', encIssue.id).o,
+    null,
+    'NULL in the column, never the empty string',
+  );
+  eq(r.data.encounter.endedAt, endedAt, 'clearing the outcome keeps ended_at');
+
+  // L'issue voyage dans les trois lectures : détail, liste, vue table — et
+  // jusqu'au joueur du combat (une info de table, comme le statut).
+  await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { outcome: 'terrible_loss' },
+  });
+  r = await api(base, 'GET', issuePath, { token: fx.gm.token });
+  eq(r.data.encounter.outcome, 'terrible_loss', 'detail carries the outcome');
+  r = await api(base, 'GET', `/api/parties/${P}/encounters`, { token: fx.gm.token });
+  const issueRow = r.data.encounters.find((e: any) => e.id === encIssue.id);
+  eq(issueRow.outcome, 'terrible_loss', 'list carries the outcome');
+  eq(issueRow.endedAt, endedAt, 'list carries endedAt');
+  r = await api(base, 'GET', `/api/parties/${P}/encounters?view=table`, {
+    token: fx.gm.token,
+  });
+  eq(
+    r.data.encounters.find((e: any) => e.id === encIssue.id).outcome,
+    'terrible_loss',
+    'table view list carries the outcome',
+  );
+  r = await api(base, 'GET', `/api/parties/${P}/encounters`, { token: fx.player.token });
+  eq(
+    r.data.encounters.find((e: any) => e.id === encIssue.id)?.outcome,
+    'terrible_loss',
+    'a player of the fight reads the outcome',
+  );
+
+  // Rouvrir efface la fin : plus d'issue, plus de date — puis la clôture
+  // suivante re-timbre.
+  r = await api(base, 'PATCH', issuePath, { token: fx.gm.token, body: { status: 'setup' } });
+  eq(r.data.encounter.outcome, null, 'reopening clears the outcome');
+  eq(r.data.encounter.endedAt, null, 'reopening clears ended_at');
+  eq(
+    srv.query('SELECT ended_at AS e, outcome AS o FROM encounters WHERE id = ?', encIssue.id).e,
+    null,
+    'ended_at cleared in the column',
+  );
+  r = await api(base, 'PATCH', issuePath, {
+    token: fx.gm.token,
+    body: { status: 'ended', outcome: 'stop' },
+  });
+  eq(r.data.encounter.outcome, 'stop', 'closed again with a new outcome');
+  ok(r.data.encounter.endedAt !== null, 'closed again → stamped again');
+  await api(base, 'DELETE', issuePath, { token: fx.gm.token });
 
   // clean up: end the main encounter so later modules' mirrors skip it
   await api(base, 'PATCH', `/api/encounters/${enc.id}`, {

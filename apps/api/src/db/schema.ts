@@ -727,6 +727,14 @@ export const encounters = sqliteTable(
     // tombait. Règle et ressource : routes/lib/turn.ts (settleTurn).
     turnCombatantId: integer('turn_combatant_id'),
     status: text('status').notNull().default('setup'),
+    // Issue du combat, renseignée par le MD à la clôture (NULL = non précisée).
+    // L'échelle vit dans @table-sync/shared (COMBAT_OUTCOMES) ; les valeurs du
+    // CHECK sont réécrites en dur, comme pour status.
+    outcome: text('outcome'),
+    // Quand le combat s'est clos — posé UNE FOIS à la clôture, jamais par une
+    // retouche d'issue (l'écran de table distingue « vient de finir » d'une
+    // correction a posteriori) ; NULL tant que le combat n'est pas terminé.
+    endedAt: text('ended_at'),
     // #169 — undo du dernier advance : position + conditions d'avant tour
     // (historique à cran unique, écrasé à chaque advance, NULL après un prev)
     turnSnapshot: text('turn_snapshot'),
@@ -737,6 +745,10 @@ export const encounters = sqliteTable(
   (t) => [
     index('idx_encounters_party').on(t.partyId),
     check('encounters_status_check', sql`status IN ('setup','active','ended')`),
+    check(
+      'encounters_outcome_check',
+      sql`outcome IS NULL OR outcome IN ('epic_win','win','stop','flee','loss','terrible_loss')`,
+    ),
   ],
 );
 

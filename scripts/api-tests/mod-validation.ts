@@ -260,6 +260,23 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       "Invalid status ('setup' | 'active' | 'ended')",
       'patch rencontre statut objet (EN)',
     );
+    // L'issue du combat : un objet est refusé par le schéma (NullableString),
+    // un nombre est coercé en chaîne puis refusé par la route — les deux
+    // parlent le métier, jamais le wording ajv.
+    await refused(
+      'PATCH',
+      patchEnc,
+      { outcome: { piège: 1 } },
+      'requête invalide',
+      'patch rencontre issue objet',
+    );
+    await refused(
+      'PATCH',
+      patchEnc,
+      { outcome: 12 },
+      "Issue invalide ('epic_win' | 'win' | 'stop' | 'flee' | 'loss' | 'terrible_loss')",
+      'patch rencontre issue nombre',
+    );
     await refused('PATCH', patchEnc, [], 'no fields to update', 'patch rencontre tableau');
     await refused(
       'PATCH',
