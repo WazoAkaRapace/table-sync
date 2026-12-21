@@ -6368,6 +6368,7 @@ export interface Monster {
   xp: number;
   senses: string | null;
   telepathy: number | null;
+  damageVulnerabilities: string[] | null;
   damageResistances: string[] | null;
   damageImmunities: string[] | null;
   conditionImmunities: string[] | null;
@@ -6512,6 +6513,41 @@ export function monsterProficiencyBonus(cr: number): number {
   if (cr < 25) return 7;
   if (cr < 29) return 8;
   return 9;
+}
+
+/** Codes courts des six caractéristiques d'un monstre (clefs d'`abilities`). */
+export const MONSTER_SAVE_KEYS = ['for', 'dex', 'con', 'int', 'sag', 'cha'] as const;
+export type MonsterAbilityKey = (typeof MONSTER_SAVE_KEYS)[number];
+const MONSTER_SAVE_LABELS_FR: Record<MonsterAbilityKey, string> = {
+  for: 'For',
+  dex: 'Dex',
+  con: 'Con',
+  int: 'Int',
+  sag: 'Sag',
+  cha: 'Cha',
+};
+
+/** Inverse de `monsterSavingThrows` : lignes servies (« For +4 ») → codes courts. */
+export function savingThrowKeysOf(lines: readonly unknown[]): MonsterAbilityKey[] {
+  return MONSTER_SAVE_KEYS.filter((k) =>
+    lines.some(
+      (l) => typeof l === 'string' && l.trim().startsWith(`${MONSTER_SAVE_LABELS_FR[k]} `),
+    ),
+  );
+}
+
+/** Jets de sauvegarde maîtrisés d'un monstre au format du bestiaire (« For +4 ») :
+ *  bonus = modificateur de la caractéristique + bonus de maîtrise du FP. */
+export function monsterSavingThrows(
+  keys: readonly string[],
+  abilities: Partial<Record<MonsterAbilityKey, number>>,
+  cr: number,
+): string[] {
+  const prof = monsterProficiencyBonus(cr);
+  return MONSTER_SAVE_KEYS.filter((k) => keys.includes(k)).map(
+    (k) =>
+      `${MONSTER_SAVE_LABELS_FR[k]} ${formatModifier(abilityModifier(abilities[k] ?? 10) + prof)}`,
+  );
 }
 
 // ---------- Combat (initiative tracker) ----------

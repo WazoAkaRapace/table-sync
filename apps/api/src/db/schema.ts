@@ -706,6 +706,7 @@ export const monsters = sqliteTable(
     xp: integer('xp'),
     senses: text('senses'),
     telepathy: integer('telepathy'),
+    damageVulnerabilitiesJson: text('damage_vulnerabilities_json'),
     damageResistancesJson: text('damage_resistances_json'),
     damageImmunitiesJson: text('damage_immunities_json'),
     conditionImmunitiesJson: text('condition_immunities_json'),

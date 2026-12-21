@@ -344,6 +344,13 @@
       "when": 1797869416991,
       "tag": "0048_true_tyrannus",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1797883233811,
+      "tag": "0049_nifty_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

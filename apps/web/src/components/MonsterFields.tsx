@@ -15,11 +15,17 @@ import {
   MONSTER_CR_VALUES,
   MONSTER_TYPES_FR,
   MONSTER_SIZE_LABELS_FR,
+  DND_SKILLS,
+  MONSTER_SAVE_KEYS,
   abilityModifier,
   formatCR,
+  formatModifier,
   monsterProficiencyBonus,
+  monsterSavingThrows,
+  savingThrowKeysOf,
   monsterXpForCR,
 } from '@table-sync/shared';
+import type { MonsterAbilityKey } from '@table-sync/shared';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Chip } from './ui';
@@ -42,7 +48,17 @@ const DAMAGE_TYPES_FR = [
   'force',
 ] as const;
 
-const ABILITY_KEYS = ['for', 'dex', 'con', 'int', 'sag', 'cha'] as const;
+const ABILITY_KEYS = MONSTER_SAVE_KEYS;
+
+/** Clé de caractéristique d'une compétence SRD → clef courte d'`abilities`. */
+const MONSTER_SKILL_ABILITY: Record<string, MonsterAbilityKey> = {
+  strength: 'for',
+  dexterity: 'dex',
+  constitution: 'con',
+  intelligence: 'int',
+  wisdom: 'sag',
+  charisma: 'cha',
+};
 const SPEED_MODES = [
   { key: 'walk', label: 'monstrecustom.vitesse.marche' },
   { key: 'fly', label: 'bestiaire.vitesse.vol' },
@@ -52,6 +68,18 @@ const SPEED_MODES = [
 ] as const;
 
 /** Ligne nom + texte libre (trait ou action). */
+export interface MonsterSkillDraft {
+  /** Clef stockée : label SRD en minuscules. */
+  name: string;
+  expert: boolean;
+}
+
+/** Label d'une compétence SRD → clef stockée (null si hors catalogue). */
+export function monsterSkillKey(label: string): string | null {
+  const key = label.trim().toLowerCase();
+  return DND_SKILLS.some((s) => s.label.toLowerCase() === key) ? key : null;
+}
+
 export interface MonsterEntryDraft {
   name: string;
   text: string;
@@ -61,21 +89,31 @@ export interface MonsterEntryDraft {
 export interface MonsterDraft {
   nameFr: string;
   type: string;
+  /** Sous-type libre, affiché entre parenthèses sur la ligne de type. */
+  subtype: string;
   size: string;
   alignment: string;
   armorClass: string;
   armorDesc: string;
   hitPoints: string;
   hitDice: string;
+  /** Caractéristiques maîtrisées (codes courts partagés). */
+  savingThrows: MonsterAbilityKey[];
+  /** Compétences maîtrisées (+ expert = maîtrise double). */
+  skills: MonsterSkillDraft[];
   speed: Record<(typeof SPEED_MODES)[number]['key'], string>;
   abilities: Record<(typeof ABILITY_KEYS)[number], string>;
   challengeRating: number;
   traits: MonsterEntryDraft[];
   actions: MonsterEntryDraft[];
+  legendaryActions: MonsterEntryDraft[];
+  damageVulnerabilities: string[];
   damageResistances: string[];
   damageImmunities: string[];
   conditionImmunities: string[];
   senses: string;
+  /** Télépathie en mètres ('' = aucune). */
+  telepathy: string;
   languages: string;
 }
 
@@ -83,21 +121,27 @@ export interface MonsterDraft {
 export const EMPTY_MONSTER_DRAFT: MonsterDraft = {
   nameFr: '',
   type: 'Humanoïde',
+  subtype: '',
   size: 'M',
   alignment: '',
   armorClass: '10',
   armorDesc: '',
   hitPoints: '10',
   hitDice: '',
+  savingThrows: [],
+  skills: [],
   speed: { walk: '9', fly: '', swim: '', climb: '', burrow: '' },
   abilities: { for: '10', dex: '10', con: '10', int: '10', sag: '10', cha: '10' },
   challengeRating: 0,
   traits: [],
   actions: [],
+  legendaryActions: [],
+  damageVulnerabilities: [],
   damageResistances: [],
   damageImmunities: [],
   conditionImmunities: [],
   senses: '',
+  telepathy: '',
   languages: '',
 };
 
@@ -138,11 +182,17 @@ export function monsterDraftFromMonster(m: {
   armorDesc?: string | null;
   hitPoints: number;
   hitDice?: string | null;
+  savingThrows?: string[];
+  subtype?: string | null;
+  telepathy?: number | null;
+  skills?: { name: string; isExpert: boolean }[];
   speed?: Record<string, number>;
   abilities: Record<string, number>;
   challengeRating: number;
   traits?: { name: string; desc: string }[];
   actions?: { name: string; desc: string }[];
+  legendaryActions?: { name: string; desc: string }[];
+  damageVulnerabilities?: string[] | null;
   damageResistances?: string[] | null;
   damageImmunities?: string[] | null;
   conditionImmunities?: string[] | null;
@@ -160,20 +210,29 @@ export function monsterDraftFromMonster(m: {
     nameFr: m.name,
     type: (MONSTER_TYPES_FR as readonly string[]).includes(m.type) ? m.type : 'Humanoïde',
     size: m.size in MONSTER_SIZE_LABELS_FR ? m.size : 'M',
+    subtype: m.subtype ?? '',
     alignment: m.alignment ?? '',
     armorClass: String(m.armorClass),
     armorDesc: m.armorDesc ?? '',
     hitPoints: String(m.hitPoints),
     hitDice: m.hitDice ?? '',
+    savingThrows: savingThrowKeysOf(m.savingThrows ?? []),
+    skills: (m.skills ?? []).map((s) => ({
+      name: monsterSkillKey(s.name) ?? s.name,
+      expert: s.isExpert,
+    })),
     speed,
     abilities,
     challengeRating: m.challengeRating,
     traits: (m.traits ?? []).map((e) => ({ name: e.name, text: e.desc })),
     actions: (m.actions ?? []).map((e) => ({ name: e.name, text: e.desc })),
+    legendaryActions: (m.legendaryActions ?? []).map((e) => ({ name: e.name, text: e.desc })),
+    damageVulnerabilities: [...(m.damageVulnerabilities ?? [])],
     damageResistances: [...(m.damageResistances ?? [])],
     damageImmunities: [...(m.damageImmunities ?? [])],
     conditionImmunities: [...(m.conditionImmunities ?? [])],
     senses: m.senses ?? '',
+    telepathy: m.telepathy === null || m.telepathy === undefined ? '' : String(m.telepathy),
     languages: (m.languages ?? []).join(', '),
   };
 }
@@ -196,11 +255,17 @@ export function monsterDraftPayload(d: MonsterDraft) {
     armorDesc: d.armorDesc.trim() || null,
     hitPoints: Number(d.hitPoints),
     hitDice: d.hitDice.trim() || null,
+    savingThrows: d.savingThrows,
+    skills: d.skills.map((s) => ({ name: s.name, isExpert: s.expert })),
+    subtype: d.subtype.trim() || null,
+    telepathy: d.telepathy.trim() === '' ? null : Number(d.telepathy),
     speed,
     abilities,
     challengeRating: d.challengeRating,
     traits: d.traits.filter((e) => e.name.trim() && e.text.trim()),
     actions: d.actions.filter((e) => e.name.trim() && e.text.trim()),
+    legendaryActions: d.legendaryActions.filter((e) => e.name.trim() && e.text.trim()),
+    damageVulnerabilities: d.damageVulnerabilities,
     damageResistances: d.damageResistances,
     damageImmunities: d.damageImmunities,
     conditionImmunities: d.conditionImmunities,
@@ -228,7 +293,19 @@ export function MonsterFields({
   const toggleIn = (list: string[], value: string): string[] =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
-  const entryEditor = (entries: MonsterEntryDraft[], kind: 'trait' | 'action') => (
+  /** Pose une liste d'entrées sur le draft, selon le genre d'éditeur. */
+  const withEntries = (
+    kind: 'trait' | 'action' | 'legendaire',
+    d: MonsterDraft,
+    list: MonsterEntryDraft[],
+  ): MonsterDraft =>
+    kind === 'trait'
+      ? { ...d, traits: list }
+      : kind === 'action'
+        ? { ...d, actions: list }
+        : { ...d, legendaryActions: list };
+
+  const entryEditor = (entries: MonsterEntryDraft[], kind: 'trait' | 'action' | 'legendaire') => (
     <div className="space-y-2">
       {entries.map((entry, i) => (
         <div
@@ -242,20 +319,20 @@ export function MonsterFields({
               onChange={(e) => {
                 const next = [...entries];
                 next[i] = { ...entry, name: e.target.value };
-                onChange(
-                  kind === 'trait' ? { ...draft, traits: next } : { ...draft, actions: next },
-                );
+                onChange(withEntries(kind, draft, next));
               }}
-              placeholder={t(kind === 'trait' ? 'monstrecustom.trait' : 'monstrecustom.action')}
-              aria-label={`${t(kind === 'trait' ? 'monstrecustom.trait' : 'monstrecustom.action')} ${i + 1}`}
+              placeholder={t(`monstrecustom.${kind}`)}
+              aria-label={`${t(`monstrecustom.${kind}`)} ${i + 1}`}
             />
             <button
               type="button"
               onClick={() =>
                 onChange(
-                  kind === 'trait'
-                    ? { ...draft, traits: entries.filter((_, j) => j !== i) }
-                    : { ...draft, actions: entries.filter((_, j) => j !== i) },
+                  withEntries(
+                    kind,
+                    draft,
+                    entries.filter((_, j) => j !== i),
+                  ),
                 )
               }
               className="btn-ghost text-ink-400 hover:text-red-700 min-w-11 min-h-11 shrink-0"
@@ -273,7 +350,7 @@ export function MonsterFields({
             onChange={(e) => {
               const next = [...entries];
               next[i] = { ...entry, text: e.target.value };
-              onChange(kind === 'trait' ? { ...draft, traits: next } : { ...draft, actions: next });
+              onChange(withEntries(kind, draft, next));
             }}
             placeholder={t('monstrecustom.texte.libre')}
             aria-label={`${t('monstrecustom.texte.de', { label: entry.name || `${i + 1}` })}`}
@@ -282,16 +359,10 @@ export function MonsterFields({
       ))}
       <button
         type="button"
-        onClick={() =>
-          onChange(
-            kind === 'trait'
-              ? { ...draft, traits: [...draft.traits, { name: '', text: '' }] }
-              : { ...draft, actions: [...draft.actions, { name: '', text: '' }] },
-          )
-        }
+        onClick={() => onChange(withEntries(kind, draft, [...entries, { name: '', text: '' }]))}
         className="btn-secondary min-h-11 text-sm"
       >
-        {t(kind === 'trait' ? 'monstrecustom.trait.ajouter' : 'monstrecustom.action.ajouter')}
+        {t(`monstrecustom.${kind}.ajouter`)}
       </button>
     </div>
   );
@@ -301,6 +372,7 @@ export function MonsterFields({
     options: readonly string[],
     selected: string[],
     onToggle: (v: string) => void,
+    render: (opt: string) => string = (opt) => opt,
   ) => (
     <div>
       <span className="label">{label}</span>
@@ -319,7 +391,7 @@ export function MonsterFields({
                   : 'bg-parchment-100 border-parchment-300 text-ink-500 hover:bg-parchment-200'
               }`}
             >
-              {opt}
+              {render(opt)}
             </button>
           );
         })}
@@ -354,6 +426,16 @@ export function MonsterFields({
               </option>
             ))}
           </select>
+        </label>
+        <label className="block">
+          <span className="label">{t('monstrecustom.soustype')}</span>
+          <input
+            className="input"
+            value={draft.subtype}
+            onChange={(e) => onChange({ ...draft, subtype: e.target.value })}
+            placeholder={t('monstrecustom.soustype.exemple')}
+            maxLength={60}
+          />
         </label>
         <label className="block">
           <span className="label">{t('monstrecustom.taille')}</span>
@@ -537,12 +619,104 @@ export function MonsterFields({
               placeholder={t('monstrecustom.langues.exemple')}
             />
           </label>
+          <label className="block">
+            <span className="label">{t('monstrecustom.telepathie')}</span>
+            <input
+              className="input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={300}
+              value={draft.telepathy}
+              onChange={(e) => onChange({ ...draft, telepathy: e.target.value })}
+              placeholder={t('monstrecustom.telepathie.exemple')}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* --- Jets de sauvegarde : maîtrise par caractéristique, bonus dérivé --- */}
+      <div>
+        <span className="label">{t('bestiaire.jets.de.sauvegarde')}</span>
+        <div className="text-xs text-ink-400 mb-1.5">
+          {t('monstrecustom.sauvegarde.aide', { prof: formatModifier(prof) })}
+        </div>
+        {chipSelect(
+          t('bestiaire.jets.de.sauvegarde'),
+          ABILITY_KEYS,
+          draft.savingThrows,
+          (v) =>
+            onChange({
+              ...draft,
+              savingThrows: toggleIn(draft.savingThrows, v) as MonsterAbilityKey[],
+            }),
+          // La puce porte le bonus que le bloc affichera (« Con +5 »).
+          (k) =>
+            monsterSavingThrows(
+              [k],
+              Object.fromEntries(ABILITY_KEYS.map((a) => [a, Number(draft.abilities[a])])),
+              draft.challengeRating,
+            )[0],
+        )}
+      </div>
+
+      {/* --- Compétences : cycle ○ → ● (maîtrisé) → ◉ (expert), comme la fiche --- */}
+      <div>
+        <span className="label">{t('bestiaire.competences')}</span>
+        <div className="text-xs text-ink-400 mb-1.5">{t('monstrecustom.competence.aide')}</div>
+        <div className="flex flex-wrap gap-1.5">
+          {DND_SKILLS.map((skill) => {
+            const key = skill.label.toLowerCase();
+            const expert = draft.skills.some((s) => s.name === key && s.expert);
+            const proficient = expert || draft.skills.some((s) => s.name === key);
+            const level = expert ? 2 : proficient ? 1 : 0;
+            // Bonus affiché sur la puce : modificateur + maîtrise (×2 si expert).
+            const ability = MONSTER_SKILL_ABILITY[skill.ability];
+            const bonus =
+              abilityModifier(Number(draft.abilities[ability])) + prof * (expert ? 2 : 1);
+            return (
+              <button
+                key={skill.key}
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...draft,
+                    skills:
+                      level === 2
+                        ? draft.skills.filter((s) => s.name !== key)
+                        : [
+                            ...draft.skills.filter((s) => s.name !== key),
+                            { name: key, expert: level === 1 },
+                          ],
+                  })
+                }
+                aria-pressed={proficient}
+                aria-label={`${skill.label} ${level === 2 ? t('monstrecustom.competence.expert') : level === 1 ? formatModifier(bonus) : t('monstrecustom.competence.non.maitrisee')}`}
+                className={`min-h-11 px-3 rounded-full border text-xs font-medium transition-colors ${
+                  proficient
+                    ? 'bg-ink-100 border-ink-300 text-ink-700 font-semibold'
+                    : 'bg-parchment-100 border-parchment-300 text-ink-500 hover:bg-parchment-200'
+                }`}
+              >
+                {level === 2 ? '◉ ' : level === 1 ? '● ' : '○ '}
+                {skill.label}
+                {proficient && <span className="ml-1 font-normal">({formatModifier(bonus)})</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* --- Défenses : affichage seul, jamais appliqué automatiquement --- */}
       <div className="space-y-3">
         <span className="section-title">{t('monstrecustom.defenses')}</span>
+        {chipSelect(
+          t('monstrecustom.vulnerabilites'),
+          DAMAGE_TYPES_FR,
+          draft.damageVulnerabilities,
+          (v) =>
+            onChange({ ...draft, damageVulnerabilities: toggleIn(draft.damageVulnerabilities, v) }),
+        )}
         {chipSelect(t('monstrecustom.resistances'), DAMAGE_TYPES_FR, draft.damageResistances, (v) =>
           onChange({ ...draft, damageResistances: toggleIn(draft.damageResistances, v) }),
         )}
@@ -569,6 +743,10 @@ export function MonsterFields({
       <div className="space-y-2">
         <span className="section-title">{t('monstrecustom.actions')}</span>
         {entryEditor(draft.actions, 'action')}
+      </div>
+      <div className="space-y-2">
+        <span className="section-title">{t('monstrecustom.actions.legendaires')}</span>
+        {entryEditor(draft.legendaryActions, 'legendaire')}
       </div>
     </div>
   );

@@ -1,5 +1,18 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-21",
+    "title": "monstres personnalisés",
+    "items": [
+      "Les monstres personnalisés acceptent des vulnérabilités aux dégâts.",
+      "Les monstres personnalisés choisissent leurs jets de sauvegarde maîtrisés.",
+      "Les monstres personnalisés acceptent des actions légendaires.",
+      "Les monstres personnalisés choisissent leurs compétences, avec expertise.",
+      "Les monstres personnalisés acceptent un sous-type et une télépathie."
+    ]
+  },
+  {
     "version": "2026.12.21-4",
     "sha": "fd949b18",
     "date": "2026-12-21",

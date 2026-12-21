@@ -370,10 +370,19 @@ function StatBlockBody({
       </div>
 
       {/* Damage modifiers */}
-      {(monster.damageResistances?.length ||
+      {(monster.damageVulnerabilities?.length ||
+        monster.damageResistances?.length ||
         monster.damageImmunities?.length ||
         monster.conditionImmunities?.length) && (
         <div className="space-y-1.5 text-sm">
+          {monster.damageVulnerabilities && monster.damageVulnerabilities.length > 0 && (
+            <div>
+              <span className="font-semibold">{t('bestiaire.vulnerabilites.aux.degats')}</span>
+              <span className="text-ink-600 ml-2">
+                {monster.damageVulnerabilities.map(monsterDamageTrait).join(', ')}
+              </span>
+            </div>
+          )}
           {monster.damageResistances && monster.damageResistances.length > 0 && (
             <div>
               <span className="font-semibold">{t('bestiaire.resistances.aux.degats')}</span>
