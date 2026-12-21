@@ -30,6 +30,7 @@ import { mapCharacter, mapFeature } from './lib/mappers.ts';
 import { checkCharacterAccess, requireCharacterAccess } from './lib/access.ts';
 import { requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
+import { CreateCharacterFeatureBody, NoBody, UpdateCharacterFeatureBody } from '../validation.ts';
 
 /** Traits « Faveur de pacte » MUTEX (Occultiste niveau 3) : poser l'une retire les autres. */
 const PACT_BOON_IDS = new Set([
@@ -90,6 +91,38 @@ function getFeatureForEditor(
   return { userId, feature, char, drizzle };
 }
 
+/**
+ * Ressource partagée — rattachement manuel (`poolOwnerId`) : doit désigner une
+ * AUTRE ligne de trait du MÊME personnage (celle qui porte le compteur).
+ * Répond 400 et renvoie `{ ok: false }` sinon. `value` vaut undefined quand le
+ * champ est absent de la charge utile (PATCH : on ne touche pas au lien).
+ */
+function resolvePoolOwner(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  charId: number,
+  selfId: number,
+  raw: unknown,
+): { ok: true; value: number | null | undefined } | { ok: false } {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (raw === null) return { ok: true, value: null };
+  const id = Number(raw);
+  const target = Number.isInteger(id)
+    ? getDrizzle()
+        .select({ characterId: characterFeatures.characterId })
+        .from(characterFeatures)
+        .where(eq(characterFeatures.id, id))
+        .get()
+    : undefined;
+  if (id === selfId || !target || target.characterId !== charId) {
+    reply.code(400).send({
+      error: apiMsg(req, 'le compteur partagé doit être un autre trait de ce personnage'),
+    });
+    return { ok: false };
+  }
+  return { ok: true, value: id };
+}
+
 export async function characterFeatureRoutes(app: FastifyInstance) {
   // ---------- List a character's features ----------
   app.get(
@@ -116,6 +149,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
   // ---------- Create a feature for a character ----------
   app.post(
     '/characters/:id/features',
+    { schema: { body: CreateCharacterFeatureBody } },
     async (
       req: FastifyRequest<{ Params: { id: string }; Body: CreateCharacterFeaturePayload }>,
       reply: FastifyReply,
@@ -132,12 +166,19 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: apiMsg(req, 'title is required') });
       }
 
+      // Ressource partagée : rattachement manuel à un compteur existant. Une
+      // utilisation rattachée n'a PAS de compteur propre — elle puise dans le sien.
+      const pool = resolvePoolOwner(req, reply, char.id, 0, body.poolOwnerId);
+      if (!pool.ok) return;
+      const poolOwnerId = pool.value ?? null;
+      const attached = poolOwnerId !== null;
+
       const category = body.category ?? 'custom';
       const description = body.description ?? null;
       const catalogId = body.catalogId ?? null;
       // From the catalog without an explicit counterMax: derive it from the
       // SRD formula at the character's current level (null = no counter).
-      let counterMax = body.counterMax ?? null;
+      let counterMax = attached ? null : (body.counterMax ?? null);
       if (counterMax === null && catalogId) {
         const def = findClassFeature(catalogId);
         if (def) {
@@ -148,7 +189,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
         }
       }
       const counterCurrent = counterMax ?? null; // initialize to max
-      const resetType = body.resetType ?? null;
+      const resetType = attached ? null : (body.resetType ?? null);
 
       // Compute sort_order as MAX(sort_order)+1 for this character (0 if none yet).
       const maxSort = (
@@ -193,6 +234,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
             resetType,
             counterMax,
             counterCurrent,
+            poolOwnerId,
             sortOrder,
           })
           .returning({ id: characterFeatures.id })
@@ -220,6 +262,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
   // ---------- Update a feature ----------
   app.patch(
     '/character-features/:featureId',
+    { schema: { body: UpdateCharacterFeatureBody } },
     async (
       req: FastifyRequest<{ Params: { featureId: string }; Body: PatchCharacterFeaturePayload }>,
       reply: FastifyReply,
@@ -250,6 +293,19 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
         }
       }
       if (body.counterCurrent !== undefined) values.counterCurrent = body.counterCurrent;
+      // Ressource partagée : le rattachement efface le compteur propre — le
+      // trait puise dans celui de son porteur. Traité APRÈS les champs compteur :
+      // une charge utile portant les deux retient le rattachement.
+      if (body.poolOwnerId !== undefined) {
+        const pool = resolvePoolOwner(req, reply, char.id, feature.id, body.poolOwnerId);
+        if (!pool.ok) return;
+        values.poolOwnerId = pool.value ?? null;
+        if (pool.value != null) {
+          values.counterMax = null;
+          values.counterCurrent = null;
+          values.resetType = null;
+        }
+      }
       if (Object.keys(values).length === 0) {
         return reply.code(400).send({ error: apiMsg(req, 'no fields to update') });
       }
@@ -343,12 +399,23 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
   // ---------- Delete a feature ----------
   app.delete(
     '/character-features/:featureId',
+    { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { featureId: string } }>, reply: FastifyReply) => {
       const ctx = getFeatureForEditor(req, reply, Number(req.params.featureId));
       if (ctx === null) return;
       const { userId, feature, char, drizzle } = ctx;
 
-      drizzle.delete(characterFeatures).where(eq(characterFeatures.id, feature.id)).run();
+      // Ressource partagée : les utilisations rattachées à cette ligne
+      // redeviennent des traits ordinaires. La colonne porte ON DELETE SET
+      // NULL (0046) — le détachement explicite ne dépend pas de sa présence.
+      getDb().transaction(() => {
+        drizzle
+          .update(characterFeatures)
+          .set({ poolOwnerId: null })
+          .where(eq(characterFeatures.poolOwnerId, feature.id))
+          .run();
+        drizzle.delete(characterFeatures).where(eq(characterFeatures.id, feature.id)).run();
+      })();
       bus.emitChange({
         type: 'character:change',
         partyId: char.party_id,

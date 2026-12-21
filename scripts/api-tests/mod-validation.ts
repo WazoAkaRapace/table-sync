@@ -1,6 +1,6 @@
 /**
  * Validation TypeBox des routes en écriture (phase 3 qualité backend) :
- * pilotes auth.ts, parties.ts et routes/combat/.
+ * pilotes auth.ts, parties.ts, routes/combat/ et character-features.ts.
  *
  * Prouve le contrat INTANGIBLE de la conversion :
  *
@@ -504,4 +504,43 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await api(base, 'PATCH', '/api/auth/me', { token: fx.gm.token, body: { email: null } });
   eq(r.status, 400, 'PATCH me email null → 400');
   eq(r.data.error, 'l’adresse e-mail ne peut pas être retirée', 'email null : message FR inchangé');
+
+  // Traits (ressources partagées) : mêmes 400 qu'avant leur schéma — un titre
+  // manquant, un corps absent, un titre objet rendent le message de la route ;
+  // un titre objet en PATCH était un 500 (la base refuse de lier un objet).
+  const addFeat = `/api/characters/${fx.charAlya.id}/features`;
+  await refused('POST', addFeat, {}, 'title is required', 'trait sans titre');
+  await refused('POST', addFeat, undefined, 'title is required', 'trait sans corps');
+  await refused('POST', addFeat, { title: { piège: 1 } }, 'title is required', 'trait titre objet');
+  await refused(
+    'POST',
+    addFeat,
+    { title: 'Trait', description: { piège: 1 } },
+    'requête invalide',
+    'trait description objet',
+  );
+  // Les null des champs annulables et des compteurs atteignent la route tels quels.
+  r = await api(base, 'POST', addFeat, {
+    token: fx.gm.token,
+    body: { title: 'Trait validé', description: null, counterMax: null, poolOwnerId: null },
+  });
+  eq(r.status, 201, 'trait valide accepté');
+  eq(r.data.feature.description, null, 'trait : description null reste null');
+  eq(r.data.feature.counterMax, null, 'trait : counterMax null reste null, pas 0');
+  const patchFeat = `/api/character-features/${r.data.feature.id}`;
+  await refused('PATCH', patchFeat, undefined, 'no fields to update', 'patch trait sans corps');
+  await refused(
+    'PATCH',
+    patchFeat,
+    { title: { piège: 1 } },
+    'requête invalide',
+    'patch trait titre objet',
+  );
+  r = await api(base, 'PATCH', patchFeat, {
+    token: fx.gm.token,
+    body: { description: null, counterMax: null, counterCurrent: null, poolOwnerId: null },
+  });
+  eq(r.status, 200, 'patch trait : les null arrivent intacts');
+  r = await api(base, 'DELETE', patchFeat, { token: fx.gm.token });
+  eq(r.status, 204, 'DELETE trait sans corps → 204');
 }

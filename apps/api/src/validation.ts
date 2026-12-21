@@ -344,6 +344,42 @@ export const UpdateCombatantBody = Type.Object({
   nameHidden: Type.Optional(Type.Boolean()),
 });
 
+// ---------- Schémas : traits ----------
+
+/**
+ * POST /api/characters/:id/features — le titre vide reste un 400 de la route
+ * (« title is required »). Les compteurs et le rattachement de ressource
+ * partagée (counterMax, poolOwnerId) restent en Type.Unknown() : un type
+ * nombre coercerait leur `null` en 0, et la route les lit champ à champ
+ * (poolOwnerId : un entier désignant une AUTRE ligne de ce personnage —
+ * « resolvePoolOwner », 400 sinon).
+ */
+export const CreateCharacterFeatureBody = Type.Object({
+  title: Type.String(),
+  category: Type.Optional(Type.String()),
+  description: Type.Optional(NullableString()),
+  catalogId: Type.Optional(NullableString()),
+  resetType: Type.Optional(NullableString()),
+  counterMax: Type.Optional(Type.Unknown()),
+  poolOwnerId: Type.Optional(Type.Unknown()),
+});
+
+/**
+ * PATCH /api/character-features/:featureId — tout est optionnel (« no fields
+ * to update » reste un 400 de la route) ; mêmes champs que la création, plus
+ * counterCurrent (le compteur lui-même : un nombre ou `null`, la route tranche).
+ */
+export const UpdateCharacterFeatureBody = Type.Object({
+  title: Type.Optional(Type.String()),
+  category: Type.Optional(Type.String()),
+  description: Type.Optional(NullableString()),
+  catalogId: Type.Optional(NullableString()),
+  resetType: Type.Optional(NullableString()),
+  counterMax: Type.Optional(Type.Unknown()),
+  counterCurrent: Type.Optional(Type.Unknown()),
+  poolOwnerId: Type.Optional(Type.Unknown()),
+});
+
 // ---------- Mapping erreur de validation → message métier i18n ----------
 
 /**
@@ -412,6 +448,23 @@ const VALIDATION_MESSAGES: Record<string, string | Record<string, string>> = {
     defeated: 'requête invalide',
     cardColor: 'requête invalide',
     nameHidden: 'requête invalide',
+  },
+  // traits
+  'POST /api/characters/:id/features': {
+    '': 'title is required',
+    title: 'title is required',
+    category: 'requête invalide',
+    description: 'requête invalide',
+    catalogId: 'requête invalide',
+    resetType: 'requête invalide',
+  },
+  'PATCH /api/character-features/:featureId': {
+    '': 'no fields to update',
+    title: 'requête invalide',
+    category: 'requête invalide',
+    description: 'requête invalide',
+    catalogId: 'requête invalide',
+    resetType: 'requête invalide',
   },
 };
 

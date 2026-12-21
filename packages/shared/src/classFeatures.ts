@@ -53,6 +53,11 @@ export interface ClassFeatureDef {
   id: string;
   /** Niveau d'acquisition. */
   level: number;
+  /** Ressource partagée : id du catalogue de la capacité dont le COMPTEUR sert de
+   *  réserve à celle-ci (ex. « Conduit divin : radiance de l'aube » → Conduit divin).
+   *  Une utilisation ne porte jamais son propre `resource` — Survie la liste sous
+   *  le compteur de son porteur (`groupFeaturePools`). */
+  pool?: string;
   name: string;
   description: string;
   resource?: ClassFeatureResource;
@@ -343,6 +348,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'clerc-renvoi-morts-vivants',
       level: 2,
+      pool: 'clerc-canalisation-divine',
       name: 'Renvoi des morts-vivants',
       description:
         'Action : chaque mort-vivant à 9 m vous voyant ou vous entendant sauvegarde de Sagesse ({{save_dc}}) ; échec = renvoyé 1 minute ou jusqu’à dégâts (doit s’éloigner, uniquement Foncer/s’échapper/Esquiver).',
@@ -436,6 +442,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'ensorceleur-metamagie',
       level: 3,
+      pool: 'ensorceleur-source-de-magie',
       name: 'Métamagie',
       description:
         '2 options modifiant vos sorts au lancer contre des points de sorcellerie (Sort jumeau, accéléré, subtil, prévenant, ample, étendu, intensifié, renforcé) ; +1 option aux niv. 10 et 17.',
@@ -562,6 +569,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'moine-deviation-projectiles',
       level: 3,
+      pool: 'moine-ki',
       name: 'Parade de projectiles',
       description:
         'Réaction contre une attaque à distance : dégâts réduits de 1d10 + {{level}} + {{dex_mod}} ; si réduits à 0, attrapez le projectile et dépensez 1 ki pour le renvoyer (attaque à distance 6/18 m).',
@@ -582,6 +590,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'moine-frappe-etourdissante',
       level: 5,
+      pool: 'moine-ki',
       name: 'Frappe étourdissante',
       description:
         'En touchant au corps à corps, dépensez 1 ki : sauvegarde de CON DD 8 + {{prof}} + {{wis_mod}} ou la cible est étourdie jusqu’à la fin de votre prochain tour.',
@@ -629,6 +638,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'moine-ame-de-diamant',
       level: 14,
+      pool: 'moine-ki',
       name: 'Âme de diamant',
       description:
         'Maîtrise de toutes les sauvegardes ; 1 ki pour relancer une sauvegarde ratée (second résultat obligatoire).',
@@ -643,6 +653,7 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
     {
       id: 'moine-desertion-ame',
       level: 18,
+      pool: 'moine-ki',
       name: 'Désertion de l’âme',
       description:
         '4 ki : invisible 1 min + résistance à tous les dégâts sauf de force ; 8 ki : Projection astrale sur vous seul.',
@@ -1145,6 +1156,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'berserker-frenesie',
           level: 3,
+          pool: 'barbare-rage',
           name: 'Frénésie',
           description:
             'Option à l’entrée en rage : une unique attaque de mêlée en action bonus à chacun de vos tours après celui-ci ; quand la rage se termine, 1 niveau d’épuisement.',
@@ -1230,6 +1242,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'savoir-mots-cinglants',
           level: 3,
+          pool: 'barde-inspiration-bardique',
           name: 'Mots cinglants',
           description:
             'En réaction, dépensez une Inspiration bardique pour soustraire le dé ({{bardic_die}}) à un jet d’attaque, de caractéristique ou de dégâts d’une créature visible à 18 m, après le jet mais avant le résultat ; sans effet si elle ne peut pas vous entendre ou si les charmes ne l’affectent pas.',
@@ -1244,6 +1257,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'savoir-competence-hors-pair',
           level: 14,
+          pool: 'barde-inspiration-bardique',
           name: 'Compétence hors-pair',
           description:
             'Dépensez une Inspiration bardique pour ajouter le dé ({{bardic_die}}) à vos propres jets de caractéristique, après le jet mais avant le résultat.',
@@ -1273,6 +1287,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'vie-conduit-preservation',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : préservation de la vie',
           description:
             'Répartissez 5 × {{level}} PV de guérison entre les créatures à 9 m (jusqu’à la moitié de leurs PV max ; sans effet sur morts-vivants et artificiels).',
@@ -1321,6 +1336,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'lumiere-conduit-radiance',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : radiance de l’aube',
           description:
             'Action : dissipe les ténèbres magiques à 9 m et inflige 2d10 + {{level}} dégâts radiants aux hostiles à 9 m (CON, moitié).',
@@ -1368,6 +1384,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'nature-conduit-charme',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : charme des animaux et des plantes',
           description:
             'Action : bêtes et plantes à 9 m vous voyant sauvegardent de Sagesse ({{save_dc}}) ; échec = charmée 1 min ou jusqu’à dégâts.',
@@ -1417,6 +1434,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'tempete-conduit-fureur-destructrice',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : fureur destructrice',
           description:
             'Vous infligez les dégâts maximum au lieu de lancer les dés sur un effet de foudre ou de tonnerre.',
@@ -1459,6 +1477,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'tromperie-conduit-replique',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : invocation de réplique',
           description:
             'Action : créez un double illusoire (1 min, concentration) déplaçable en action bonus (max 36 m de vous) ; vous lancez des sorts comme depuis son espace et avez l’avantage aux attaques contre une créature qui le voit et se trouve à 1,50 m de vous et du double.',
@@ -1466,6 +1485,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'tromperie-conduit-linceul',
           level: 6,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : linceul d’ombre',
           description:
             'Action : vous devenez invisible jusqu’à la fin de votre prochain tour (vous redevenez visible si vous attaquez ou lancez un sort).',
@@ -1508,12 +1528,14 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'guerre-conduit-frappe-guidee',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : frappe guidée',
           description: '+10 à un jet d’attaque, après le jet mais avant de connaître le résultat.',
         },
         {
           id: 'guerre-conduit-benediction',
           level: 6,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : bénédiction du dieu de guerre',
           description:
             'En réaction quand une créature à 9 m attaque : +10 à son jet d’attaque, après le jet mais avant le résultat.',
@@ -1549,6 +1571,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'savoir-conduit-ancestral',
           level: 2,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : savoir ancestral',
           description:
             'Action : maîtrise de n’importe quelle compétence ou outil pendant 10 minutes.',
@@ -1556,6 +1579,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'savoir-conduit-lecture-pensees',
           level: 6,
+          pool: 'clerc-canalisation-divine',
           name: 'Conduit divin : lecture des pensées',
           description:
             'Action, cible à 18 m : sauvegarde de Sagesse ({{save_dc}}) ; échec = lecture de ses pensées 1 min et Suggestion possible sans emplacement (sauvegarde ratée d’office) ; réussite = cette créature est immunisée jusqu’à votre prochain repos long.',
@@ -1689,6 +1713,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'draconique-affinite-elementaire',
           level: 6,
+          pool: 'ensorceleur-source-de-magie',
           name: 'Affinité élémentaire',
           description:
             'Vos sorts du type de votre dragon infligent +{{cha_mod}} à un seul jet de dégâts ; 1 point de sorcellerie = résistance à ce type pendant 1 h.',
@@ -1703,6 +1728,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'draconique-presence',
           level: 18,
+          pool: 'ensorceleur-source-de-magie',
           name: 'Présence draconique',
           description:
             'En une action, 5 points de sorcellerie : aura de fascination ou de peur de 18 m (1 min, concentration) ; les hostiles y débutant leur tour sauvegardent de Sagesse ({{save_dc}}), réussite = immunisés 24 h.',
@@ -1732,6 +1758,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'sauvage-chance-forcée',
           level: 6,
+          pool: 'ensorceleur-source-de-magie',
           name: 'Chance forcée',
           description:
             'En réaction quand une créature visible fait un jet d’attaque, de caractéristique ou de sauvegarde : 2 points de sorcellerie pour appliquer ±1d4 au résultat, après le jet mais avant l’annonce de son effet.',
@@ -2250,6 +2277,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'main-ouverte-paume-fremissante',
           level: 17,
+          pool: 'moine-ki',
           name: 'Paume frémissante',
           description:
             '3 ki en touchant avec une attaque à mains nues : vibrations létales durant {{level}} jours ; en action (même plan), CON DD 8 + {{prof}} + {{wis_mod}} : échec = 0 PV, réussite = 10d10 dégâts nécrotiques.',
@@ -2264,6 +2292,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'moine-ombre-arts-des-ombres',
           level: 3,
+          pool: 'moine-ki',
           name: 'Arts des ombres',
           description:
             'Par une action, dépensez 2 points ki pour lancer Ténèbres, Vision dans le noir, Passage sans trace ou Silence (sans composantes matérielles) ; vous gagnez aussi le sort mineur Illusion mineure si vous ne le connaissez pas déjà.',
@@ -2299,6 +2328,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'moine-quatre-elements-disciple',
           level: 3,
+          pool: 'moine-ki',
           name: 'Disciple des éléments',
           description:
             'Vous connaissez la discipline Lien élémentaire et une autre de votre choix ; une discipline supplémentaire aux niveaux 6, 11 et 17 (remplacement possible). Sorts d’une discipline : coût en ki indiqué, sans composantes matérielles ; dès le niv. 5, +1 ki par niveau de sort supérieur (max 3 ki/sort aux niv. 5-8, 4 aux 9-12, 5 aux 13-16, 6 aux 17-20). Disciplines : Lien élémentaire (effets élémentaires mineurs) ; Crochets du serpent de feu (1 ki : allonge +3 m et dégâts de feu, +1 ki pour 1d10 supplémentaires) ; Frappe de cendres (2 ki : Mains brûlantes) ; Poing des quatre tonnerres (2 ki : Vague tonnante) ; Ruée des esprits du vent (2 ki : Bourrasque) ; Fouet de l’onde (2 ki : 3d10 contondants +1d10 par ki, cible tirée ou mise à terre) ; Poing de l’air (2 ki : 3d10 contondants +1d10 par ki, repoussée 6 m et mise à terre) ; Façonnage de la rivière (1 ki : eau ⇄ glace remodelée) ; Étreinte du vent du nord @6 (3 ki : Immobilisation de personne) ; Gong du sommet @6 (3 ki : Fracassement) ; Destrier des vents @11 (4 ki : Vol) ; Flammes du phénix @11 (4 ki : Boule de feu) ; Posture de brume @11 (4 ki : Forme gazeuse) ; Défense de la montagne éternelle @17 (5 ki : Peau de pierre) ; Torrent de flammes voraces @17 (5 ki : Mur de feu) ; Souffle de l’hiver @17 (6 ki : Cône de froid) ; Vague de terre grondante @17 (6 ki : Mur de pierre).',
@@ -2428,6 +2458,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'paladin-devotion-conduit',
           level: 3,
+          pool: 'paladin-canalisation-divine',
           name: 'Conduit divin : Arme sacrée / Renvoi des impies',
           description:
             'Arme sacrée (action, 1 min) : +{{cha_mod}} (min +1) aux attaques avec l’arme tenue, qui devient magique et rayonne une lumière vive (6 m) ; Renvoi des impies : morts-vivants et fiélons à 9 m sauvegardent de Sagesse (DD {{save_dc}}) ou sont renvoyés 1 min (ou jusqu’à dégâts).',
@@ -2464,6 +2495,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'paladin-anciennes-conduit',
           level: 3,
+          pool: 'paladin-canalisation-divine',
           name: 'Conduit divin : Courroux de la nature / Renvoi des infidèles',
           description:
             'Courroux de la nature : vignes spectrales entravent une créature à 3 m (FOR ou DEX, DD {{save_dc}}, nouvelle sauvegarde à la fin de chaque tour) ; Renvoi des infidèles : fées et fiélons à 9 m sauvegardent de Sagesse (DD {{save_dc}}) ou sont renvoyés 1 min (ou jusqu’à dégâts), vraie forme révélée.',
@@ -2501,6 +2533,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'paladin-vengeance-conduit',
           level: 3,
+          pool: 'paladin-canalisation-divine',
           name: 'Conduit divin : Conspuer l’ennemi / Vœu d’hostilité',
           description:
             'Conspuer l’ennemi : créature à 18 m sauvegarde de Sagesse (DD {{save_dc}}, désavantage pour les fiélons et morts-vivants) ou est effrayée avec vitesse 0 pendant 1 min (réussite : vitesse divisée par deux) ; Vœu d’hostilité (action bonus) : avantage aux attaques contre une créature à 3 m pendant 1 min.',
@@ -2811,6 +2844,52 @@ export function findClassFeature(catalogId: string): ClassFeatureDef | null {
   return null;
 }
 
+/** Ligne de trait dont dépend le regroupement des ressources partagées. */
+export interface PoolFeatureRow {
+  id: number;
+  catalogId: string | null;
+  /** Rattachement manuel du joueur : id de la ligne de trait dont le compteur
+   *  sert de réserve à celle-ci (character_features.pool_owner_id). */
+  poolOwnerId?: number | null;
+  counterMax: number | null;
+}
+
+/**
+ * Ressources partagées — « un compteur, plusieurs utilisations ».
+ * Relie chaque trait qui DÉPENSE une réserve à la ligne de trait qui PORTE le
+ * compteur : rattachement manuel du joueur (poolOwnerId) d'abord, sinon le
+ * `pool` du catalogue (ex. « Conduit divin : radiance de l'aube » → Conduit
+ * divin). Renvoie, par id de la ligne porteuse, ses utilisations, dans l'ordre
+ * des lignes reçues. Un trait qui a son propre compteur n'est jamais une
+ * utilisation ; une utilisation dont le porteur est absent (ou sans compteur)
+ * n'apparaît pas — elle reste un trait ordinaire.
+ */
+export function groupFeaturePools<F extends PoolFeatureRow>(features: F[]): Map<number, F[]> {
+  const owners = new Map<number, F>();
+  const byCatalog = new Map<string, F>();
+  for (const f of features) {
+    if ((f.counterMax ?? 0) > 0) {
+      owners.set(f.id, f);
+      // Deux lignes du même id de catalogue (ajouté deux fois) : la première porte le pool.
+      if (f.catalogId && !byCatalog.has(f.catalogId)) byCatalog.set(f.catalogId, f);
+    }
+  }
+  const pools = new Map<number, F[]>();
+  for (const f of features) {
+    if ((f.counterMax ?? 0) > 0) continue;
+    let owner = f.poolOwnerId != null ? owners.get(f.poolOwnerId) : undefined;
+    if (!owner && f.catalogId) {
+      const pool = findClassFeature(f.catalogId)?.pool;
+      if (pool) owner = byCatalog.get(pool);
+    }
+    if (!owner) continue;
+    const uses = pools.get(owner.id);
+    if (uses) uses.push(f);
+    else pools.set(owner.id, [f]);
+  }
+  return pools;
+}
+
 /** Prochaine acquisition : capacités (base + sous-classe active) du prochain niveau atteint. */
 export function nextClassFeatureGain(character: {
   characterClass?: string | null;
@@ -2878,6 +2957,21 @@ export function classFeatureResourceMax(def: ClassFeatureDef, character: Charact
     ? (classesOf(character).find((c) => c.classKey === owner)?.level ?? character.level ?? 1)
     : (character.level ?? 1);
   return def.resource.max(level, modsFrom(character));
+}
+
+/**
+ * Niveau de la classe qui ACCORDE une capacité du catalogue (multiclassage :
+ * chaque capacité suit le niveau de SA classe, jamais le total) ; niveau total
+ * quand la capacité n'est pas du catalogue.
+ */
+export function classFeatureOwnerLevel(
+  catalogId: string | null | undefined,
+  character: Character,
+): number {
+  const owner = catalogId ? findClassFeatureClass(catalogId) : null;
+  return owner
+    ? (classesOf(character).find((c) => c.classKey === owner)?.level ?? character.level ?? 1)
+    : (character.level ?? 1);
 }
 
 /** Choix de recharge d'un trait : 'short' (court ou long), 'long' (long

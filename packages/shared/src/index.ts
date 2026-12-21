@@ -4794,6 +4794,11 @@ export interface CharacterFeature {
   resetType: FeatureResetType | null;
   counterMax: number | null; // null/0 = no counter; positive = max charges
   counterCurrent: number | null;
+  /** Ressource partagée — rattachement MANUEL du joueur : id de la ligne de trait
+   *  dont le compteur sert de réserve à celle-ci (elle n'a alors pas de compteur
+   *  propre et Survie la liste sous lui). null/absent = aucun ; les utilisations
+   *  du catalogue tirent leur lien de `ClassFeatureDef.pool`, sans rien stocker. */
+  poolOwnerId?: number | null;
   sortOrder: number;
   createdAt: string;
 }
@@ -4805,6 +4810,7 @@ export interface CreateCharacterFeaturePayload {
   catalogId?: string | null;
   resetType?: FeatureResetType | null;
   counterMax?: number;
+  poolOwnerId?: number | null;
 }
 
 export interface PatchCharacterFeaturePayload {
@@ -4815,6 +4821,7 @@ export interface PatchCharacterFeaturePayload {
   resetType?: FeatureResetType | null;
   counterMax?: number | null;
   counterCurrent?: number | null;
+  poolOwnerId?: number | null;
 }
 
 export const FEATURE_CATEGORY_LABELS_FR: Record<FeatureCategory, string> = {

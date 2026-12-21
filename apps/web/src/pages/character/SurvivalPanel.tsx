@@ -1,7 +1,5 @@
-import type { CharacterFeature } from '@table-sync/shared';
 import {
   CONCENTRATION_BREAKING_CONDITIONS_FR,
-  classesOf,
   classLevelOf,
   computeSpellcastingPools,
   computeUnarmedStats,
@@ -19,13 +17,8 @@ import {
   wildShapeDurationHours,
   wildShapeMaxCR,
 } from '@table-sync/shared';
-import {
-  effectiveFeatureReset,
-  findClassFeature,
-  findClassFeatureClass,
-} from '@table-sync/shared/classFeatures';
 import { Glyph } from '../../components/Glyph';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { CONDITION_ICONS } from '../../components/ConditionsEditor';
@@ -47,6 +40,7 @@ import {
 import { DeathSaveTracker } from './DeathSaveTracker';
 import { DeprivationBox } from './DeprivationBox';
 import { HpTracker } from './HpTracker';
+import { SurvivalResources, useResourceFeatures } from './SurvivalResources';
 
 // ---------- Survival panel (exhaustion, conditions, deprivation) ----------
 
@@ -87,8 +81,7 @@ export function SurvivalPanel({
   const [shapeSeenOnly, setShapeSeenOnly] = useState(true);
   const [shapeStatBlock, setShapeStatBlock] = useState<string | null>(null);
   const [shapeHpDraft, setShapeHpDraft] = useState<string | null>(null);
-  // Ressources de classe (traits du catalogue avec compteur) + repos
-  const [resourceFeatures, setResourceFeatures] = useState<CharacterFeature[]>([]);
+  // Repos court / long (les ressources vivent dans useResourceFeatures, plus bas)
   const [restSheet, setRestSheet] = useState<'short' | 'long' | null>(null);
   // Dés à dépenser au repos court, PAR LIGNE DE CLASSE (pool mixte : le
   // joueur choisit ses types de dés — SRD). Mono-classe : une seule clé.
@@ -100,31 +93,15 @@ export function SurvivalPanel({
   const [smiteOpen, setSmiteOpen] = useState(false);
   const [smiteBusy, setSmiteBusy] = useState(false);
 
-  // Traits du catalogue avec compteur → pips « Ressources de classe »
-  const loadResourceFeatures = useCallback(() => {
-    let cancelled = false;
-    api
-      .get(`/api/characters/${charId}/features`)
-      .then((res) => {
-        if (cancelled) return;
-        const all: CharacterFeature[] = res.data?.features ?? [];
-        // Toute ligne de trait avec compteur, quelle que soit sa catégorie
-        // (classe/race/historique/don/perso) — la modale Traits sait en
-        // poser sur toutes les catégories, Survie les affiche toutes.
-        setResourceFeatures(all.filter((f) => f.counterMax && f.counterMax > 0));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [charId]);
-  useEffect(() => {
-    // Note de dépendances (ex-suppression Biome) : refetch délibéré après un
-    // changement de dés/PV/niveau — le refetch POST-repos, lui, est explicite
-    // dans doRest (un repos peut ne toucher AUCUNE de ces valeurs : court sans
-    // dé dépensé, long à PV pleins et dés à 0 — #166).
-    return loadResourceFeatures();
-  }, [loadResourceFeatures, character.hitDiceUsed, character.currentHp, character.level]);
+  // Ressources : traits à compteur + utilisations de leur réserve — panneau,
+  // chargement et pas d'un pips sortis dans SurvivalResources.tsx (ratchet R1)
+  const resources = useResourceFeatures({
+    charId,
+    character,
+    markLocalMutation,
+    onSaved,
+    onError,
+  });
 
   // Count available food/water from tagged inventory items
   // Water: skip items marked 'empty' in notes
@@ -375,7 +352,7 @@ export function SurvivalPanel({
       // Les pips de ressources dépendent du refetch des traits : un repos peut
       // ne changer NI dés NI PV (court sans dé dépensé, long déjà plein) —
       // l'effet à dépendances ne re-déclencherait pas. Refetch explicite (#166).
-      loadResourceFeatures();
+      resources.reload();
       await onSaved();
     } catch (err: any) {
       onError(err.response?.data?.error || t('survie.erreur.lors.du.repos'));
@@ -431,30 +408,13 @@ export function SurvivalPanel({
     }
   };
 
-  // --- Pips d'une ressource de classe (même UX que la forme sauvage) ---
-  const stepResource = async (feature: CharacterFeature, value: number) => {
-    const max = feature.counterMax ?? 0;
-    const current = feature.counterCurrent ?? max;
-    if (value === current || value < 0 || value > max) return;
-    markLocalMutation();
-    try {
-      await api.patch(`/api/character-features/${feature.id}`, { counterCurrent: value });
-      setResourceFeatures((prev) =>
-        prev.map((f) => (f.id === feature.id ? { ...f, counterCurrent: value } : f)),
-      );
-      await onSaved();
-    } catch {
-      onError(t('survie.erreur.de.mise.a.jour'));
-    }
-  };
-
   // --- Issue #189 : Rage du barbare — consommer une charge pose l'état ---
   // Entering = one charge spent + `raging` on the sheet (same request is NOT
   // possible across two tables — sequential calls, state last so the sheet
   // reflects the rage even if the counter write raced). Breaking the rage is
   // a free bonus action: no charge back.
   const [rageBusy, setRageBusy] = useState(false);
-  const rageFeature = resourceFeatures.find(
+  const rageFeature = resources.resourceFeatures.find(
     (f) => f.catalogId === 'barbare-rage' || f.title.toLowerCase() === 'rage',
   );
   const rageCharges = rageFeature
@@ -464,17 +424,15 @@ export function SurvivalPanel({
   const toggleRage = async () => {
     if (rageBusy) return;
     setRageBusy(true);
+    resources.ownEcho.stamp();
     markLocalMutation();
     try {
       if (!character.raging && rageFeature && (rageFeature.counterCurrent ?? 0) > 0) {
+        const left = (rageFeature.counterCurrent ?? 0) - 1;
         await api.patch(`/api/character-features/${rageFeature.id}`, {
-          counterCurrent: (rageFeature.counterCurrent ?? 0) - 1,
+          counterCurrent: left,
         });
-        setResourceFeatures((prev) =>
-          prev.map((f) =>
-            f.id === rageFeature.id ? { ...f, counterCurrent: (f.counterCurrent ?? 0) - 1 } : f,
-          ),
-        );
+        resources.setCounter(rageFeature.id, left);
       }
       await api.patch(`/api/characters/${charId}`, { raging: !character.raging });
       await onSaved();
@@ -1079,145 +1037,20 @@ export function SurvivalPanel({
         </div>
       </section>
 
-      {/* ---------- 4. Ressources — traits avec compteur, par catégorie ---------- */}
-      {resourceFeatures.length > 0 && (
-        <Panel
-          title={
-            <>
-              <Glyph name="spark" /> {t('survie.ressources')}
-            </>
-          }
-          tuto="survie-ressources"
-        >
-          {(() => {
-            // Sections par catégorie, ordre fixe — aucune section vide rendue.
-            // Mono-classe avec ressources : une seule section « Classe », le
-            // panneau reste visuellement celui d'avant (titre élargi à part).
-            const ORDER: Array<{ key: string; label: string }> = [
-              { key: 'class', label: t('survie.ressources.classe') },
-              { key: 'racial', label: t('survie.ressources.race') },
-              { key: 'background', label: t('survie.ressources.historique') },
-              { key: 'feat', label: t('survie.ressources.dons') },
-              { key: 'custom', label: t('survie.ressources.personnalise') },
-            ];
-            const renderRow = (feature: CharacterFeature) => {
-              const def = feature.catalogId ? findClassFeature(feature.catalogId) : null;
-              const max = feature.counterMax ?? 0;
-              const current = feature.counterCurrent ?? max;
-              const isPool = def?.resource?.unit === 'PV';
-              // Issue #189 : la rangée Rage porte le bouton d'état
-              const isRageRow = feature.id === rageFeature?.id;
-              // Recharge effective : choix du joueur, sinon règle SRD du catalogue
-              // SRD multiclassage : la bascule court/long se juge au niveau de
-              // la classe qui accorde la capacité, pas au niveau total.
-              const owner = feature.catalogId ? findClassFeatureClass(feature.catalogId) : null;
-              const ownerLevel = owner
-                ? (classesOf(character).find((c) => c.classKey === owner)?.level ??
-                  character.level ??
-                  1)
-                : (character.level ?? 1);
-              const eff = effectiveFeatureReset(feature, ownerLevel);
-              const resetTitle =
-                eff === 'short'
-                  ? t('survie.rechargement.repos.court.ou.long')
-                  : eff === 'long'
-                    ? t('survie.rechargement.repos.long')
-                    : t('survie.rechargement.manuel');
-              return (
-                <div
-                  key={feature.id}
-                  className="flex items-center justify-between gap-2 bg-parchment-50 rounded-lg px-3 py-2 border border-parchment-200"
-                >
-                  <span className="text-sm font-medium text-ink-800 truncate flex items-center gap-1.5">
-                    {isPool ? <Glyph name="heart" /> : <Glyph name="spark" />} {feature.title}
-                    {isRageRow && character.raging && (
-                      <span className="text-xs font-bold text-blood-700">
-                        <Glyph name="fire" />
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    {isRageRow && canEdit && (
-                      <button
-                        type="button"
-                        onClick={toggleRage}
-                        disabled={rageBusy || (character.raging ? false : !canEnterRage)}
-                        title={
-                          character.raging
-                            ? t('survie.rage.rompre.title')
-                            : t('survie.rage.entrer.title')
-                        }
-                        aria-label={
-                          character.raging
-                            ? t('survie.rage.rompre.title')
-                            : t('survie.rage.entrer.title')
-                        }
-                        className={`inline-flex items-center px-2.5 min-h-11 rounded-lg text-xs font-semibold border transition-colors ${
-                          character.raging
-                            ? 'bg-blood-700 border-blood-800 text-parchment-50'
-                            : 'bg-parchment-100 border-parchment-300 text-ink-700 hover:border-blood-400'
-                        } disabled:opacity-50 disabled:cursor-not-allowed`}
-                      >
-                        {character.raging ? (
-                          t('survie.rage.rompre')
-                        ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <Glyph name="fire" className="text-blood-700" />{' '}
-                            {t('survie.rage.entrer')}
-                          </span>
-                        )}
-                      </button>
-                    )}
-                    <StepButton
-                      onClick={() => stepResource(feature, current - 1)}
-                      disabled={current <= 0}
-                      label={t('survie.depenser.feature.title', {
-                        feature_title: feature.title,
-                      })}
-                    >
-                      −
-                    </StepButton>
-                    <span className="text-sm font-bold tabular-nums text-ink-800 min-w-10 text-center">
-                      {current}
-                      <span className="text-ink-400 font-normal">
-                        {' '}
-                        / {max}
-                        {isPool ? t('survie.pv.unite') : ''}
-                      </span>
-                    </span>
-                    <StepButton
-                      onClick={() => stepResource(feature, current + 1)}
-                      disabled={current >= max}
-                      label={t('survie.recuperer.feature.title', {
-                        feature_title: feature.title,
-                      })}
-                      title={resetTitle}
-                    >
-                      +
-                    </StepButton>
-                  </span>
-                </div>
-              );
-            };
-            return (
-              <div className="space-y-3">
-                {ORDER.map(({ key, label }) => {
-                  const rows = resourceFeatures.filter((f) => (f.category ?? 'custom') === key);
-                  if (rows.length === 0) return null;
-                  return (
-                    <div key={key} className="space-y-1.5">
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-400">
-                        {label}
-                      </h4>
-                      {rows.map(renderRow)}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-        </Panel>
-      )}
+      {/* ---------- 4. Ressources — traits avec compteur + utilisations de leur réserve ---------- */}
+      <SurvivalResources
+        character={character}
+        canEdit={canEdit}
+        resourceFeatures={resources.resourceFeatures}
+        poolUses={resources.poolUses}
+        onStep={resources.stepResource}
+        rage={{
+          feature: rageFeature,
+          busy: rageBusy,
+          canEnter: canEnterRage,
+          onToggle: toggleRage,
+        }}
+      />
 
       {/* ---------- 5. Repos — dés de vie et boutons réunis (l'économie de récupération) ---------- */}
       <Panel

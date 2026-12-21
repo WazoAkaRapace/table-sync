@@ -272,6 +272,8 @@ const EN: Record<string, string> = {
   'CA de base invalide': 'invalid base AC',
   'force minimale invalide': 'invalid minimum Strength',
   'armure de base inconnue': 'unknown base armor',
+  'le compteur partagé doit être un autre trait de ce personnage':
+    'the shared counter must be another trait of this character',
   'propriétés invalides': 'invalid properties',
 };
 
