@@ -343,7 +343,9 @@ function StatBlockBody({
             </span>
           </div>
         )}
-        {monster.senses && (
+        {/* La télépathie vit sur la ligne des sens : elle la porte seule si
+            les sens sont vides (monstre personnalisé sans perception passive). */}
+        {(monster.senses || monster.telepathy) && (
           <div>
             <span className="font-semibold">{t('bestiaire.sens')}</span>{' '}
             <span className="text-ink-600 ml-2">{monster.senses}</span>
