@@ -210,4 +210,6 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            playwright-report-table/
+            test-results-table/
           retention-days: 7

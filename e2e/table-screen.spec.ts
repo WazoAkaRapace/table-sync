@@ -10,8 +10,11 @@
  * avance → l'ordre se réordonne tout seul. Le combat se termine → la
  * couverture se repose.
  *
- * La rencontre de chaque spec est créée puis supprimée : rien de l'état
- * seedé (Embuscade gobeline en attente) n'est touché.
+ * La spec a SON groupe (tableSeed(), second groupe du seed) : les rencontres
+ * qu'elle monte y vivent et y meurent, rien de l'état du groupe seedé
+ * (Embuscade gobeline en attente, que combat.spec et d'autres laissent active)
+ * n'est touché — ni suivi, ni suspendu. C'est ce qui lui permet de jouer en
+ * PARALLÈLE du reste de la suite (son couloir propre — scripts/run-e2e.ts).
  *
  * LE VERDICT (un combat se termine → son issue s'écrit à la table) s'épingle
  * ici en LOGIQUE seulement : quel mot pour quelle issue, quand il se tait,
@@ -23,11 +26,16 @@
 import { expect, type Locator, type Page } from 'playwright/test';
 import { gm } from './combat-state';
 import { WEB_BASE } from './env';
-import { gmTest, playerTest, seed } from './fixtures';
+import { gmTest, playerTest, tableSeed } from './fixtures';
 
-gmTest.use({ viewport: { width: 1180, height: 820 } });
+// L'écran de table réutilise le nœud du splash comme couverture : la gravure
+// doit jouer ici (les autres specs la sautent — voir `bootSplash`, fixtures.ts).
+// La spec a SON groupe (tableSeed()) : `npm run test:e2e` la joue dans son
+// couloir, en parallèle du reste de la suite (scripts/run-e2e.ts).
+gmTest.use({ viewport: { width: 1180, height: 820 }, bootSplash: true });
+playerTest.use({ viewport: { width: 1180, height: 820 }, bootSplash: true });
 
-const kioskUrl = () => `${WEB_BASE}/party/${seed().partyId}/combat/table`;
+const kioskUrl = () => `${WEB_BASE}/party/${tableSeed().partyId}/combat/table`;
 const cover = (page: Page) => page.locator('#ts-splash.ts-splash--cover');
 
 /** La liste des rencontres du groupe, telle que l'écran la relit. */
@@ -114,7 +122,7 @@ async function expectSpine(order: Locator, expected: string[]): Promise<void> {
  * spectres, dans l'ordre d'insertion.
  */
 async function stageFight(): Promise<{ id: number; miraHp: string; maskedIds: number[] }> {
-  const s = seed();
+  const s = tableSeed();
   const { encounter } = await gm<{ encounter: { id: number } }>(
     'POST',
     `/api/parties/${s.partyId}/encounters`,
@@ -218,35 +226,11 @@ async function delaySessionWake(page: Page): Promise<void> {
   });
 }
 
-/**
- * La suite partage UNE base : combat.spec, end-turn.spec, initiative-strip.spec
- * et sync.spec laissent l'embuscade seedée ACTIVE — et l'écran de table, lui,
- * suivrait ce combat au lieu de reposer sur sa couverture. Le temps d'une
- * spec, on passe ces combats en préparation (le PATCH ne touche qu'au
- * statut : manche et tour restent), puis on les rend tels quels aux specs
- * suivantes, qui comptent dessus.
- */
-async function suspendActiveEncounters(): Promise<number[]> {
-  const { encounters } = await gm<{ encounters: { id: number; status: string }[] }>(
-    'GET',
-    `/api/parties/${seed().partyId}/encounters`,
-  );
-  const active = encounters.filter((e) => e.status === 'active').map((e) => e.id);
-  for (const id of active) await gm('PATCH', `/api/encounters/${id}`, { status: 'setup' });
-  return active;
-}
-
-async function resumeEncounters(ids: number[]): Promise<void> {
-  for (const id of ids) await gm('PATCH', `/api/encounters/${id}`, { status: 'active' });
-}
-
 gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ page }) => {
   await stubWakeLock(page);
   let encounterId: number | null = null;
-  let suspended: number[] = [];
   try {
     // ---------- Repos : le splash couvre l'écran ----------
-    suspended = await suspendActiveEncounters();
     await openKiosk(page);
     await expect(page.locator('.table-root')).toHaveCount(0);
     expect(
@@ -273,7 +257,7 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
 
     // Rédaction « table » : les héros avec leurs chiffres (tels que la fiche
     // les porte — la suite partagée a pu les changer), les monstres à l'état apparent.
-    const s = seed();
+    const s = tableSeed();
     const heroes = page.getByRole('region', { name: 'Les héros' });
     await expect(heroes).toContainText(s.clerc.name);
     await expect(heroes).toContainText(staged.miraHp);
@@ -353,7 +337,6 @@ gmTest('écran de table : repos → combat → repos, sans y toucher', async ({ 
     await expect(page.locator('.table-root')).toHaveCount(0);
   } finally {
     if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-    await resumeEncounters(suspended);
   }
 });
 
@@ -456,12 +439,10 @@ gmTest(
     await stubWakeLock(page);
     const notes = (): Promise<number> =>
       page.evaluate(() => (window as unknown as { __tsNotes: number[] }).__tsNotes.length);
-    const s = seed();
+    const s = tableSeed();
     let encounterId: number | null = null;
     let nextEncounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       const order = page.getByRole('region', { name: 'Ordre du tour' });
       const current = order.locator("[aria-current='true']");
@@ -533,7 +514,6 @@ gmTest(
       for (const id of [encounterId, nextEncounterId]) {
         if (id !== null) await gm('DELETE', `/api/encounters/${id}`);
       }
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -542,9 +522,7 @@ gmTest('écran de table : le direct survit au réveil de session du boot', async
   await stubWakeLock(page);
   await delaySessionWake(page);
   let encounterId: number | null = null;
-  let suspended: number[] = [];
   try {
-    suspended = await suspendActiveEncounters();
     await openKiosk(page);
     encounterId = (await stageFight()).id;
     await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
@@ -554,7 +532,6 @@ gmTest('écran de table : le direct survit au réveil de session du boot', async
     await expect(page.locator('header.table-band')).toContainText('Garde du trône');
   } finally {
     if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-    await resumeEncounters(suspended);
   }
 });
 
@@ -593,9 +570,7 @@ gmTest(
     // la retire, la gravure doit rester affichée jusqu'au bout de son retrait.
     await page.addInitScript(() => sessionStorage.setItem('ts-splash-played', '1'));
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = (await stageFight()).id;
       await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
@@ -606,7 +581,6 @@ gmTest(
       await expect(page.locator('header.table-band')).toContainText('Garde du trône');
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -621,10 +595,8 @@ playerTest('écran de table : réservé au MD, jamais de couverture', async ({ p
 
 gmTest('écran de table : la porte du registre reste dans l app', async ({ page }) => {
   await stubWakeLock(page);
-  let suspended: number[] = [];
   try {
-    suspended = await suspendActiveEncounters();
-    await page.goto(`${WEB_BASE}/party/${seed().partyId}/combat`);
+    await page.goto(`${WEB_BASE}/party/${tableSeed().partyId}/combat`);
     // Le splash du boot est parti : la couverture de l'écran de table devra
     // se reposer sur le CLONE qu'il en a gardé (le chemin d'une navigation dans l'app).
     await expect(page.locator('#ts-splash')).toHaveCount(0, { timeout: 15_000 });
@@ -639,7 +611,6 @@ gmTest('écran de table : la porte du registre reste dans l app', async ({ page 
     await expect(cover(page)).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole('link', { name: 'Écran de table' })).toBeVisible();
   } finally {
-    await resumeEncounters(suspended);
   }
 });
 
@@ -653,11 +624,9 @@ gmTest(
   'écran de table : paliers de densité, camp vide, nom du tour et hors ligne',
   async ({ page }) => {
     await stubWakeLock(page);
-    const s = seed();
+    const s = tableSeed();
     let created: number[] = [];
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       const staged = await stageFight();
       created.push(staged.id);
@@ -763,7 +732,6 @@ gmTest(
       await page.context().setOffline(false);
     } finally {
       for (const id of created) await gm('DELETE', `/api/encounters/${id}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -811,11 +779,9 @@ gmTest(
   'écran de table : le nom en grand reste, et ne bouge pas, du premier tour au dernier',
   async ({ page }) => {
     await stubWakeLock(page);
-    const s = seed();
+    const s = tableSeed();
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = (await stageFight()).id;
       await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
@@ -874,7 +840,6 @@ gmTest(
       }
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -907,9 +872,7 @@ gmTest(
   async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = (await stageFight()).id;
       await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
@@ -935,7 +898,7 @@ gmTest(
       // Le tour passe : le suivant devient le courant, un autre le remplace —
       // tous les deux en vue, sans que la page ne bouge.
       await gm('POST', `/api/encounters/${encounterId}/next-turn`);
-      await expect(page.locator('.table-turn-name')).toContainText(seed().clerc.name);
+      await expect(page.locator('.table-turn-name')).toContainText(tableSeed().clerc.name);
       await page.waitForTimeout(1500);
       const second = await inList(page);
       expect(second.overflow).toBeGreaterThan(0);
@@ -945,7 +908,6 @@ gmTest(
       }
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -958,7 +920,7 @@ const LONG_NAME = "L'Archimage Vallombrome, seigneur des marécages";
  * ensuite, un gobelin après lui. Rend l'identifiant de la rencontre, active.
  */
 async function stageLongNameFight(): Promise<number> {
-  const s = seed();
+  const s = tableSeed();
   const { encounter } = await gm<{ encounter: { id: number } }>(
     'POST',
     `/api/parties/${s.partyId}/encounters`,
@@ -1000,9 +962,7 @@ async function stageLongNameFight(): Promise<number> {
 gmTest('écran de table : un nom trop long tient sur une ligne et défile', async ({ page }) => {
   await stubWakeLock(page);
   let encounterId: number | null = null;
-  let suspended: number[] = [];
   try {
-    suspended = await suspendActiveEncounters();
     await openKiosk(page);
     encounterId = await stageLongNameFight();
     await openFightOnKiosk(page, 'La crypte de l’Archimage');
@@ -1048,7 +1008,6 @@ gmTest('écran de table : un nom trop long tient sur une ligne et défile', asyn
     expect(new Set(rows).size).toBe(1);
   } finally {
     if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-    await resumeEncounters(suspended);
   }
 });
 
@@ -1058,9 +1017,7 @@ gmTest.describe('écran de table en motion réduite', () => {
   gmTest('un nom trop long se replie au lieu de défiler', async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await stageLongNameFight();
       await openFightOnKiosk(page, 'La crypte de l’Archimage');
@@ -1080,7 +1037,6 @@ gmTest.describe('écran de table en motion réduite', () => {
       await expect(page.locator('.table-turn')).not.toHaveAttribute('data-out', '');
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   });
 });
@@ -1089,9 +1045,7 @@ gmTest('écran de table : en anglais, le masque et les états se disent aussi', 
   await page.addInitScript(() => localStorage.setItem('dnd-inv-lang', 'en'));
   await stubWakeLock(page);
   let encounterId: number | null = null;
-  let suspended: number[] = [];
   try {
-    suspended = await suspendActiveEncounters();
     await openKiosk(page);
     encounterId = (await stageFight()).id;
     await gm('POST', `/api/encounters/${encounterId}/next-turn`); // setup → actif
@@ -1108,7 +1062,6 @@ gmTest('écran de table : en anglais, le masque et les états se disent aussi', 
     await expect(order.locator('.table-spine-row--next')).toContainText('Up next');
   } finally {
     if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-    await resumeEncounters(suspended);
   }
 });
 
@@ -1118,9 +1071,7 @@ gmTest.describe('écran de table en portrait (820×1180)', () => {
   gmTest('les colonnes s’empilent, la page ne défile jamais toute seule', async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = (await stageFight()).id;
       // Deux groupes de plus, à part : les colonnes empilées dépassent l'écran —
@@ -1144,7 +1095,7 @@ gmTest.describe('écran de table en portrait (820×1180)', () => {
       // ne lit un écran posé à plat), mais d'elle-même jamais. Un
       // `scrollIntoView` naïf y envoyait le bandeau de nuit hors du cadre.
       const spine = page.getByRole('region', { name: 'Ordre du tour' });
-      await expect(spine.locator("[aria-current='true']")).toContainText(seed().clerc.name);
+      await expect(spine.locator("[aria-current='true']")).toContainText(tableSeed().clerc.name);
       await expect(page.getByRole('region', { name: 'Les adversaires' })).toBeAttached();
       await page.waitForTimeout(800);
       const laid = await page.evaluate(() => {
@@ -1173,7 +1124,6 @@ gmTest.describe('écran de table en portrait (820×1180)', () => {
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   });
 });
@@ -1275,9 +1225,7 @@ gmTest(
   async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       // Au repos, la gravure du boot — réclamée — respire déjà.
       await expectBreathing(cover(page));
@@ -1324,7 +1272,6 @@ gmTest(
       await expectBreathing(cover(page));
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1334,9 +1281,7 @@ gmTest(
   async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       await watchVerdict(page);
@@ -1349,7 +1294,6 @@ gmTest(
       await expectBreathing(cover(page));
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1359,9 +1303,7 @@ gmTest(
   async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       await watchVerdict(page);
@@ -1388,7 +1330,6 @@ gmTest(
       expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1399,9 +1340,7 @@ gmTest(
     await stubAudio(page);
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       await watchVerdict(page);
@@ -1431,7 +1370,6 @@ gmTest(
       expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1441,9 +1379,7 @@ gmTest(
   async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       await watchVerdict(page);
@@ -1479,7 +1415,6 @@ gmTest(
       expect((await verdictHistory(page)).words).toEqual(['Victoire', 'Défaite']);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1490,16 +1425,14 @@ gmTest(
     await stubWakeLock(page);
     let encounterId: number | null = null;
     let otherId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       await watchVerdict(page);
 
       // Un AUTRE combat — en préparation, jamais montré à l'écran — se termine
       // côté MD avec la plus belle issue.
-      const s = seed();
+      const s = tableSeed();
       const { encounter } = await gm<{ encounter: { id: number } }>(
         'POST',
         `/api/parties/${s.partyId}/encounters`,
@@ -1518,7 +1451,6 @@ gmTest(
       for (const id of [encounterId, otherId]) {
         if (id !== null) await gm('DELETE', `/api/encounters/${id}`);
       }
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1529,9 +1461,7 @@ gmTest(
     await stubAudio(page);
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       encounterId = await showFight(page);
       const word = page.locator('.table-verdict-ink');
@@ -1574,7 +1504,6 @@ gmTest(
       expect(await soundLog(page)).toEqual(before);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   },
 );
@@ -1585,9 +1514,7 @@ gmTest.describe('écran de table en motion réduite — le verdict', () => {
   gmTest('le verdict s’écrit d’une pièce, et la couverture ne sème rien', async ({ page }) => {
     await stubWakeLock(page);
     let encounterId: number | null = null;
-    let suspended: number[] = [];
     try {
-      suspended = await suspendActiveEncounters();
       await openKiosk(page);
       await expect(cover(page).locator('.tmote--idle')).toHaveCount(0);
       encounterId = await showFight(page);
@@ -1606,7 +1533,6 @@ gmTest.describe('écran de table en motion réduite — le verdict', () => {
       await expect(cover(page).locator('.tmote--idle')).toHaveCount(0);
     } finally {
       if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
-      await resumeEncounters(suspended);
     }
   });
 });
