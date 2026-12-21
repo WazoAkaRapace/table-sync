@@ -1,6 +1,8 @@
 import {
   agonizingBlastBonus,
+  alchemicalSavantBonus,
   applyAcEffects,
+  arcaneFirearmDie,
   classLevelOf,
   eldritchBlastRays,
   formatModifier,
@@ -45,6 +47,8 @@ export default function CastSpellSheet({
   dexMod,
   freeCasts,
   targets,
+  classSource,
+  attackBonus,
   onClose,
   onCast,
 }: CastSpellSheetProps) {
@@ -92,6 +96,9 @@ export default function CastSpellSheet({
   const agonizing = isEldritchBlast && character ? agonizingBlastBonus(character, invocations) : 0;
   const blastRays = isEldritchBlast ? eldritchBlastRays(warlockLevel) : 0;
   const spearRange = isEldritchBlast && invocations.includes('occultiste-invo-lance-occulte');
+  // Équipement imprégné : Focaliseur arcanique amélioré (+1 aux jets d'attaque
+  // avec un sort, +2 dès le niveau 10 d'artificier) — lu par le parent sur la fiche.
+  const focusBonus = attackBonus ?? 0;
 
   type CastOption = { key: string; level: number; pool: 'spellcasting' | 'pact' | 'free' };
   const castOptions: CastOption[] = [];
@@ -424,7 +431,11 @@ export default function CastSpellSheet({
                           >
                             {freeCast?.label === 'arcanum'
                               ? t('cast.arcanum.mystique')
-                              : t('cast.manifestation')}
+                              : freeCast?.label === 'specialite'
+                                ? t('cast.specialite')
+                                : freeCast?.label === 'stocke'
+                                  ? t('cast.objet.stockage')
+                                  : t('cast.manifestation')}
                           </span>
                         )}
                       </>
@@ -483,6 +494,20 @@ export default function CastSpellSheet({
           // multiplie par les rayons du niveau d'occultiste et ajoute le +CHA
           // de Décharge déchirante (mod brut), PAR RAYON (PHB 2014).
           const perRayBonus = agonizing;
+          // Spécialités d'artificier (aperçus indicatifs — le joueur choisit
+          // d'appliquer selon le focaliseur qu'il tient) : Arme à feu arcanique
+          // (Artilleur 5 : +1d8 à un jet de dégâts), Érudit alchimique (Alchimiste
+          // 5 : mod. INT, min +1, à un jet de soins ou de dégâts alchimiques).
+          const firearmDie = character
+            ? arcaneFirearmDie(character, spell.classes, classSource)
+            : 0;
+          const savant = character
+            ? alchemicalSavantBonus(character, spell.classes, classSource, {
+                healing: !!healing.dice,
+                damageTypeEn: dmg.typeEn,
+              })
+            : 0;
+          const attackTitle = focusBonus > 0 ? t('cast.focaliseur.ameliore.title') : undefined;
           return (
             <div className="flex flex-wrap items-center gap-1.5 mt-3">
               {!isCantrip && chosenOption && (
@@ -536,6 +561,16 @@ export default function CastSpellSheet({
                   <Glyph name="target" /> {t('cast.portee.45m')}
                 </Chip>
               )}
+              {firearmDie > 0 && dmg.dice && (
+                <Chip tone="gold" title={t('cast.arme.a.feu.arcanique.title')}>
+                  <Glyph name="spark-outline" /> +1d{firearmDie}
+                </Chip>
+              )}
+              {savant > 0 && (
+                <Chip tone="gold" title={t('cast.erudit.alchimique.title')}>
+                  <Glyph name="spark-outline" /> {formatModifier(savant)}
+                </Chip>
+              )}
               {healing.dice && (
                 <Chip
                   tone="green"
@@ -558,8 +593,8 @@ export default function CastSpellSheet({
                 </Chip>
               )}
               {spell.attackType && castingMod !== undefined && profBonus !== undefined && (
-                <Chip tone="red">
-                  <Glyph name="target" /> {formatModifier(castingMod + profBonus)}
+                <Chip tone="red" title={attackTitle}>
+                  <Glyph name="target" /> {formatModifier(castingMod + profBonus + focusBonus)}
                 </Chip>
               )}
             </div>

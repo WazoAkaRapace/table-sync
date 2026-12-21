@@ -1,6 +1,7 @@
 import type { Character, InventoryEntry, ItemCategory, StorageLocation } from '@table-sync/shared';
 import { useState } from 'react';
 import { categoryLabel } from '../../i18n/labels';
+import { useEnFeatureNames } from '../CharacterFeaturesTab-lib';
 import { InventoryRow } from './InventoryRow';
 
 // ---------- Category group (collapsible) ----------
@@ -46,6 +47,11 @@ export function CategoryGroup({
   onTransfer,
   onMoveLocation,
 }: CategoryGroupProps) {
+  // Les lignes affichent des noms du catalogue de capacités (marque
+  // d'imprégnation) : chargés ICI, par le propriétaire des lignes — une
+  // ouverture directe sur l'inventaire (« ?tab=inventory ») ne monte ni
+  // l'onglet Traits ni Survie, et le nom restait en français.
+  useEnFeatureNames();
   const [collapsed, setCollapsed] = useState(true);
   const EMPTY_WATERSKIN_KG = 0.268;
   const totalWeight = entries.reduce((sum, e) => {

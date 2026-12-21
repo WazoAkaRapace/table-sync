@@ -53,6 +53,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"acid\",\"name\":\"Acid\",\"url\":\"/api/2014/damage-types/acid\"},\"damage_at_character_level\":{\"1\":\"1d6\",\"5\":\"2d6\",\"11\":\"3d6\",\"17\":\"4d6\"}}",
     "dcJson": "{\"dc_type\":{\"index\":\"dex\",\"name\":\"DEX\",\"url\":\"/api/2014/ability-scores/dex\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -81,6 +82,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide"
     ]
@@ -109,6 +111,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"poison\",\"name\":\"Poison\",\"url\":\"/api/2014/damage-types/poison\"},\"damage_at_character_level\":{\"1\":\"1d12\",\"5\":\"2d12\",\"11\":\"3d12\",\"17\":\"4d12\"}}",
     "dcJson": "{\"dc_type\":{\"index\":\"con\",\"name\":\"CON\",\"url\":\"/api/2014/ability-scores/con\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Occultiste",
       "Magicien",
@@ -224,6 +227,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"thunder\",\"name\":\"Thunder\",\"url\":\"/api/2014/damage-types/thunder\"},\"damage_at_character_level\":{\"1\":\"1d6\",\"5\":\"2d6\",\"11\":\"3d6\",\"17\":\"4d6\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Druide",
       "Ensorceleur",
@@ -309,6 +313,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"fire\",\"name\":\"Fire\",\"url\":\"/api/2014/damage-types/fire\"},\"damage_at_character_level\":{\"1\":\"1d8\",\"5\":\"2d8\",\"11\":\"3d8\",\"17\":\"4d8\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Ensorceleur",
       "Magicien",
@@ -506,6 +511,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"piercing\",\"name\":\"Piercing\",\"url\":\"/api/2014/damage-types/piercing\"},\"damage_at_character_level\":{\"1\":\"1d6\",\"5\":\"2d6\",\"11\":\"3d6\",\"17\":\"4d6\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide"
     ]
   },
@@ -533,6 +539,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"cold\",\"name\":\"Cold\",\"url\":\"/api/2014/damage-types/cold\"},\"damage_at_character_level\":{\"1\":\"1d6\",\"5\":\"2d6\",\"11\":\"3d6\",\"17\":\"4d6\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Ensorceleur",
       "Magicien",
@@ -739,6 +746,7 @@
     "damageJson": null,
     "dcJson": "{\"dc_type\":{\"index\":\"dex\",\"name\":\"DEX\",\"url\":\"/api/2014/ability-scores/dex\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Ensorceleur",
@@ -770,6 +778,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -799,6 +808,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Occultiste",
@@ -830,6 +840,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -912,6 +923,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"bludgeoning\",\"name\":\"Bludgeoning\",\"url\":\"/api/2014/damage-types/bludgeoning\"},\"damage_at_character_level\":{\"1\":\"1d6\",\"5\":\"2d6\",\"11\":\"3d6\",\"17\":\"4d6\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Occultiste"
     ]
@@ -968,6 +980,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"lightning\",\"name\":\"Lightning\",\"url\":\"/api/2014/damage-types/lightning\"},\"damage_at_character_level\":{\"1\":\"1d8\",\"5\":\"2d8\",\"11\":\"3d8\",\"17\":\"4d8\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -996,6 +1009,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Occultiste",
@@ -1056,6 +1070,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"cold\",\"name\":\"Cold\",\"url\":\"/api/2014/damage-types/cold\"},\"damage_at_character_level\":{\"1\":\"1d8\",\"5\":\"2d8\",\"11\":\"3d8\",\"17\":\"4d8\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -1085,6 +1100,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Barde",
       "Druide",
@@ -1117,6 +1133,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide"
     ]
@@ -1200,6 +1217,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc"
     ]
   },
@@ -1253,6 +1271,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"fire\",\"name\":\"Fire\",\"url\":\"/api/2014/damage-types/fire\"},\"damage_at_character_level\":{\"1\":\"1d10\",\"5\":\"2d10\",\"11\":\"3d10\",\"17\":\"4d10\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -1280,6 +1299,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Ensorceleur",
       "Magicien",
@@ -1311,6 +1331,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Rôdeur",
       "Magicien"
     ]
@@ -1623,6 +1644,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -1789,6 +1811,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Magicien",
       "Rôdeur"
@@ -1965,6 +1988,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -1994,6 +2018,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -2248,6 +2273,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -2415,6 +2441,7 @@
     "damageJson": null,
     "dcJson": "{\"dc_type\":{\"index\":\"dex\",\"name\":\"DEX\",\"url\":\"/api/2014/ability-scores/dex\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -2443,6 +2470,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Druide",
       "Rôdeur",
@@ -2528,6 +2556,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Magicien"
     ]
@@ -2641,6 +2670,7 @@
     "damageJson": null,
     "dcJson": "{\"dc_type\":{\"index\":\"dex\",\"name\":\"DEX\",\"url\":\"/api/2014/ability-scores/dex\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Druide"
     ]
   },
@@ -2981,6 +3011,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Paladin"
@@ -3038,6 +3069,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Occultiste",
       "Magicien"
@@ -3095,6 +3127,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc"
     ]
   },
@@ -3123,6 +3156,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Rôdeur",
       "Ensorceleur",
@@ -3214,6 +3248,7 @@
     "damageJson": "{\"heal_at_slot_level\":{\"1\":\"1d4+4\",\"2\":\"1d4+9\",\"3\":\"1d4+14\",\"4\":\"1d4+19\",\"5\":\"1d4+24\",\"6\":\"1d4+29\",\"7\":\"1d4+34\",\"8\":\"1d4+39\",\"9\":\"1d4+44\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -3242,6 +3277,7 @@
     "damageJson": "{\"heal_at_slot_level\":{\"1\":\"1d8\",\"2\":\"2d8\",\"3\":\"3d8\",\"4\":\"4d8\",\"5\":\"5d8\",\"6\":\"6d8\",\"7\":\"7d8\",\"8\":\"8d8\",\"9\":\"9d8\"},\"heal_adds_modifier\":true}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -3448,6 +3484,7 @@
     "damageJson": null,
     "dcJson": "{\"dc_type\":{\"index\":\"con\",\"name\":\"CON\",\"url\":\"/api/2014/ability-scores/con\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -3477,6 +3514,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Paladin"
     ]
@@ -3506,6 +3544,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -3591,6 +3630,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Paladin",
       "Magicien"
     ]
@@ -3732,6 +3772,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Magicien"
     ]
@@ -3875,6 +3916,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -4218,6 +4260,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Magicien"
     ]
@@ -4273,6 +4316,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -4480,6 +4524,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Occultiste",
@@ -4568,6 +4613,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -4596,6 +4642,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Druide",
       "Magicien"
@@ -4747,6 +4794,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"fire\",\"name\":\"Fire\",\"url\":\"/api/2014/damage-types/fire\"},\"damage_at_slot_level\":{\"2\":\"2d8\",\"3\":\"3d8\",\"4\":\"4d8\",\"5\":\"5d8\",\"6\":\"6d8\",\"7\":\"7d8\",\"8\":\"8d8\",\"9\":\"9d8\"}}",
     "dcJson": "{\"dc_type\":{\"index\":\"con\",\"name\":\"CON\",\"url\":\"/api/2014/ability-scores/con\"},\"dc_success\":\"other\",\"desc\":\"Can choose to not drop the object\"}",
     "classes": [
+      "Artificier",
       "Barde",
       "Druide"
     ]
@@ -4775,6 +4823,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -4893,6 +4942,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Occultiste",
       "Magicien"
@@ -5035,6 +5085,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Paladin",
@@ -5065,6 +5116,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -5178,6 +5230,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -5442,6 +5495,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -5530,6 +5584,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -5558,6 +5613,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Rôdeur",
       "Ensorceleur",
@@ -5589,6 +5645,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -5733,6 +5790,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Paladin"
     ]
   },
@@ -5929,6 +5987,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -6191,6 +6250,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Paladin"
@@ -6279,6 +6339,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -6487,6 +6548,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Ensorceleur",
       "Magicien",
@@ -6661,6 +6723,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Magicien"
@@ -6691,6 +6754,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -6923,6 +6987,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Rôdeur",
@@ -7273,6 +7338,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Rôdeur",
@@ -7335,6 +7401,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Rôdeur",
       "Ensorceleur",
@@ -7366,6 +7433,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Paladin"
     ]
@@ -7394,6 +7462,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -7421,6 +7490,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -7567,6 +7637,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Occultiste",
       "Magicien"
@@ -7848,6 +7919,7 @@
     "damageJson": "{\"damage_type\":{\"index\":\"piercing\",\"name\":\"Piercing\",\"url\":\"/api/2014/damage-types/piercing\"},\"damage_at_slot_level\":{\"4\":\"4d8\"}}",
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -7876,6 +7948,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -8021,6 +8094,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -8163,6 +8237,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -8191,6 +8266,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Druide",
       "Magicien"
@@ -8220,6 +8296,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Magicien",
       "Occultiste"
@@ -8530,6 +8607,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide",
@@ -8655,6 +8733,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Clerc",
       "Magicien"
     ]
@@ -8712,6 +8791,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Rôdeur",
       "Ensorceleur",
@@ -8829,6 +8909,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -8974,6 +9055,7 @@
     "damageJson": null,
     "dcJson": "{\"dc_type\":{\"index\":\"dex\",\"name\":\"DEX\",\"url\":\"/api/2014/ability-scores/dex\"},\"dc_success\":\"none\"}",
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -9090,6 +9172,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -9119,6 +9202,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Ensorceleur",
       "Magicien"
@@ -9715,6 +9799,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Ensorceleur",
       "Magicien"
     ]
@@ -10228,6 +10313,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Magicien"
     ]
   },
@@ -10342,6 +10428,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Ensorceleur",
       "Magicien"
@@ -10576,6 +10663,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Barde",
       "Clerc",
       "Druide"
@@ -10753,6 +10841,7 @@
     "damageJson": null,
     "dcJson": null,
     "classes": [
+      "Artificier",
       "Druide",
       "Magicien"
     ]

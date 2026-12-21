@@ -32,7 +32,8 @@ export const TEMPLATE_VAR_KEYS: Record<string, string> = {
 // dynamiquement UNIQUEMENT quand l'interface est en anglais — la fiche est
 // française par offre, les joueurs FR ne paient pas le catalogue EN sur le
 // fil. Le temps du chargement, l'affiche retombe sur le texte FR stocké.
-// Les manifestations occultes (~10 KB) suivent le même régime.
+// Les manifestations occultes (~10 KB) et les imprégnations d'artificier
+// suivent le même régime.
 export let EN_FEATURES: Record<string, { name: string; description: string }> | null = null;
 export function useEnFeatureNames(): void {
   const [, force] = useState(0);
@@ -42,10 +43,12 @@ export function useEnFeatureNames(): void {
     Promise.all([
       import('@table-sync/shared/classFeatures.en'),
       import('@table-sync/shared/warlockInvocations.en'),
-    ]).then(([features, invocations]) => {
+      import('@table-sync/shared/artificerInfusions.en'),
+    ]).then(([features, invocations, infusions]) => {
       EN_FEATURES = {
         ...features.CLASS_FEATURES_EN,
         ...invocations.WARLOCK_INVOCATIONS_EN,
+        ...infusions.ARTIFICER_INFUSIONS_EN,
       };
       if (alive) force((n) => n + 1);
     });
@@ -72,3 +75,9 @@ export function defName(d: { id: string; name: string }): string {
 export function defDesc(d: { id: string; description: string }): string {
   return (appLang() === 'en' ? EN_FEATURES?.[d.id]?.description : null) ?? d.description;
 }
+
+/** Tables de lancer des capacités (id de catalogue → préfixe de clé i18n) : la ligne
+ *  FR reprend le catalogue partagé, l'EN vient du catalogue i18n. */
+export const ROLL_TABLE_KEYS: Record<string, string> = {
+  'alchimiste-elixir-experimental': 'traits.table.elixir-experimental',
+};

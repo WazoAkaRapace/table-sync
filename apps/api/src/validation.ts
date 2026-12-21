@@ -272,6 +272,20 @@ export const AddCharacterSpellBody = Type.Object({
   source: Type.Optional(NullableString()),
 });
 
+// ---------- Schémas : imprégnations d'artificier ----------
+
+/**
+ * POST /api/characters/:id/infusions/imbue et …/release — structure seule :
+ * l'existence de l'imprégnation, de la ligne d'inventaire et les limites
+ * (niveau 2, plafond d'objets, objet non magique) vivent dans la route, leurs
+ * messages métier FR font foi.
+ */
+export const ImbueBody = Type.Object({
+  inventoryId: Type.Number(),
+  infusionId: Type.String(),
+});
+export const ReleaseBody = Type.Object({ itemId: Type.Number() });
+
 // ---------- Schémas : combat ----------
 
 /**

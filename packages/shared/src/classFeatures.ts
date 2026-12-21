@@ -30,6 +30,7 @@ import {
   classesOf,
   type FightingStyle,
 } from './index.ts';
+import { findArtificerInfusion } from './artificerInfusions.ts';
 import { findWarlockInvocation } from './warlockInvocations.ts';
 
 /** Modificateurs courts (str/dex/con/int/wis/cha) passés aux formules de ressources. */
@@ -48,6 +49,28 @@ export interface ClassFeatureResource {
   unit?: 'PV';
 }
 
+/** Effet moteur branché sur une capacité du catalogue. */
+export type FeatureEffect =
+  /** Lancer sans emplacement d'un sort précis (slug srd_index), décompté du
+   *  compteur DU trait — même mécanisme que les manifestations free-cast. */
+  | { kind: 'free-cast'; spell: string }
+  /** Sort stocké dans un objet : tout sort d'artificier de niv. 1-2 à
+   *  incantation 1 action est lançable au compteur du trait. */
+  | { kind: 'stored-spell' };
+
+/** Table de lancer aléatoire d'une capacité (dé + une ligne par face). */
+export interface FeatureRollTable {
+  die: number;
+  /** Lignes FR du catalogue, index 0 = face 1 — placeholders {{...}} permis. */
+  rows: string[];
+}
+
+/** Lance le dé d'une table de capacité (Élixir expérimental) : la face et sa ligne. */
+export function rollFeatureTable(table: FeatureRollTable): { roll: number; text: string } {
+  const roll = Math.min(table.die, Math.floor(Math.random() * table.die) + 1);
+  return { roll, text: table.rows[roll - 1] ?? '' };
+}
+
 export interface ClassFeatureDef {
   /** Identifiant stable du catalogue, stocké sur la ligne de trait (character_features.catalog_id). */
   id: string;
@@ -61,6 +84,10 @@ export interface ClassFeatureDef {
   name: string;
   description: string;
   resource?: ClassFeatureResource;
+  /** Effets moteur branchés (lancers gratuits, sort stocké). */
+  effects?: FeatureEffect[];
+  /** Bouton « lancer » sur la carte du trait (Élixir expérimental…). */
+  rollTable?: FeatureRollTable;
   /** Capacité déjà calculée/suivie nativement par la fiche (libellé « géré par la fiche »). */
   native?: boolean;
 }
@@ -123,10 +150,10 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
       name: 'Imprégnation d’objet',
       description:
         'Conférez des propriétés magiques durables : 2 objets imprégnés simultanément (3 au niv. 6, 4 au niv. 10, 5 au niv. 14, 6 au niv. 18) parmi 4 imprégnations connues (6/8/10/12 aux mêmes paliers) ; échange possible à chaque prise de niveau.',
-      resource: {
-        max: (level) => (level >= 18 ? 6 : level >= 14 ? 5 : level >= 10 ? 4 : level >= 6 ? 3 : 2),
-        reset: 'long',
-      },
+      // Pas de compteur manuel : un objet imprégné est un vrai objet de
+      // l'inventaire (sa version magique, créée par la fiche) — la sous-section
+      // « Imprégnations » du catalogue de classe en suit la liste et le plafond.
+      native: true,
     },
     {
       id: 'artificier-bon-outil',
@@ -162,7 +189,9 @@ export const CLASS_FEATURES: Record<string, ClassFeatureDef[]> = {
       level: 11,
       name: 'Objet de stockage de sort',
       description:
-        'Stockez un sort d’artificier de niv. 1 ou 2 dans une arme ou un focaliseur ; toute créature le tenant peut le lancer (DD {{save_dc}}) — 2 × {{int_mod}} (min 2) utilisations, re-stockable après un repos long.',
+        'Stockez un sort d’artificier de niv. 1 ou 2 dans une arme ou un focaliseur ; toute créature le tenant peut le lancer (DD {{save_dc}}) — {{stored_spell_uses}} utilisations, re-stockable après un repos long.',
+      resource: { max: (_level, m) => Math.max(2, 2 * m.int), reset: 'long' },
+      effects: [{ kind: 'stored-spell' }],
     },
     {
       id: 'artificier-erudit-objets-magiques',
@@ -1012,10 +1041,21 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Élixir expérimental',
           description:
-            'À la fin d’un repos long, créez un élixir à effet aléatoire (d6 : soins 2d4+{{int_mod}}, rapidité, résilience, audace, vol, transformation) — 2 élixirs au niv. 6, 3 au niv. 15 ; 1 élixir supplémentaire par emplacement de niv. 1+ (effet au choix).',
+            'À la fin d’un repos long, créez un élixir à effet aléatoire (lancez le dé de la table ci-dessous) — 2 élixirs au niv. 6, 3 au niv. 15 ; 1 élixir supplémentaire par emplacement de niv. 1+ (effet au choix).',
           resource: {
             max: (level) => (level >= 15 ? 3 : level >= 6 ? 2 : 1),
             reset: 'long',
+          },
+          rollTable: {
+            die: 6,
+            rows: [
+              'Soins : le buveur regagne 2d4+{{int_mod:abs}} PV.',
+              'Rapidité : la vitesse du buveur augmente de 3 m pendant 1 heure.',
+              'Résilience : le buveur obtient +1 à la CA pendant 10 minutes.',
+              'Audace : le buveur ajoute 1d4 à chaque jet d’attaque ou de sauvegarde pendant 1 minute.',
+              'Vol : le buveur gagne une vitesse de vol de 3 m pendant 10 minutes.',
+              'Transformation : le corps du buveur est transformé comme par le sort modification d’apparence, pendant 10 minutes.',
+            ],
           },
         },
         {
@@ -1023,22 +1063,41 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 5,
           name: 'Érudit alchimique',
           description:
-            'Avec des fournitures d’alchimiste comme focaliseur : +{{int_mod}} (min +1) à un jet de soins ou de dégâts (acide, feu, nécrotique, poison) d’un de vos sorts d’artificier.',
+            'Avec des fournitures d’alchimiste comme focaliseur : {{int_mod}} (min +1) à un jet de soins ou de dégâts (acide, feu, nécrotique, poison) d’un de vos sorts d’artificier.',
         },
         {
           id: 'alchimiste-ingredients-revigorants',
           level: 9,
           name: 'Ingrédients revigorants',
           description:
-            'Boire un de vos élixirs donne 2d6+{{int_mod}} PV temporaires ; Restauration partielle lançable sans emplacement ni préparation ({{int_mod}} min 1 /repos long).',
+            'Boire un de vos élixirs donne 2d6+{{int_mod:abs}} PV temporaires ; Restauration partielle lançable sans emplacement ni préparation ({{int_mod}} min 1 /repos long).',
           resource: { max: (_level, m) => Math.max(1, m.int), reset: 'long' },
+          effects: [{ kind: 'free-cast', spell: 'lesser-restoration' }],
         },
         {
           id: 'alchimiste-maitrise-chimique',
           level: 15,
           name: 'Maîtrise chimique',
           description:
-            'Résistance à l’acide et au poison, immunité à l’état empoisonné ; Restauration supérieure et Soins gratuits 1 fois chacun par repos long.',
+            'Résistance à l’acide et au poison, immunité à l’état empoisonné ; restauration supérieure et guérison se lancent sans emplacement ni préparation, 1 fois chacune par repos long (un compteur par sort : « Maîtrise chimique : … »).',
+        },
+        {
+          id: 'alchimiste-maitrise-chimique-restauration',
+          level: 15,
+          name: 'Maîtrise chimique : restauration supérieure',
+          description:
+            'Lancez restauration supérieure sans emplacement, sans préparation ni composante matérielle, avec votre matériel d’alchimiste comme focaliseur — 1 fois par repos long.',
+          resource: { max: () => 1, reset: 'long' },
+          effects: [{ kind: 'free-cast', spell: 'greater-restoration' }],
+        },
+        {
+          id: 'alchimiste-maitrise-chimique-guerison',
+          level: 15,
+          name: 'Maîtrise chimique : guérison',
+          description:
+            'Lancez guérison sans emplacement, sans préparation ni composante matérielle, avec votre matériel d’alchimiste comme focaliseur — 1 fois par repos long.',
+          resource: { max: () => 1, reset: 'long' },
+          effects: [{ kind: 'free-cast', spell: 'heal' }],
         },
       ],
     },
@@ -1065,8 +1124,33 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Canon occulte',
           description:
-            'En action, créez un canon (CA 18, PV 5 × {{level}}, activable en action bonus à 18 m) : lance-flammes 2d8 feu (DD {{save_dc}}), baliste 2d8 force ({{spell_attack}}, repousse 1,50 m) ou protecteur (1d8+{{int_mod}} PV temporaires). Un seul canon à la fois, recréable après un repos long ou en dépensant un emplacement de niv. 1+.',
-          resource: { max: () => 1, reset: 'long' },
+            'En action, créez un canon (CA 18, PV {{cannon_hp}}, activable en action bonus à 18 m) : lance-flammes 2d8 feu (DD {{save_dc}}), baliste 2d8 force ({{spell_attack}}, repousse 1,50 m) ou protecteur (1d8+{{int_mod:abs}} PV temporaires) — le détail de chacune se lit en Survie, sous le compteur. Un seul canon à la fois, deux au niveau 15 ; recréable après un repos long ou en dépensant un emplacement de niv. 1+.',
+          // Un canon créé par repos long ; deux avec Position fortifiée (niv. 15).
+          resource: { max: (level) => (level >= 15 ? 2 : 1), reset: 'long' },
+        },
+        {
+          id: 'artilleur-canon-lance-flammes',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : lance-flammes',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : le canon exhale du feu dans un cône adjacent de 4,50 m — sauvegarde de Dextérité contre votre DD {{save_dc}}, 2d8 dégâts de feu en cas d’échec (moitié en cas de réussite). Le feu enflamme les objets inflammables de la zone qui ne sont ni tenus ni portés.',
+        },
+        {
+          id: 'artilleur-canon-baliste',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : baliste de choc',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : attaque à distance avec un sort ({{spell_attack}}), originaire du canon, contre une créature ou un objet à 36 m ou moins de lui. Touché : 2d8 dégâts de force, et une créature est repoussée de 1,50 m.',
+        },
+        {
+          id: 'artilleur-canon-protecteur',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : protecteur',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : jaillissement d’énergie positive — le canon et chaque créature de votre choix à 3 m ou moins de lui gagnent 1d8 + {{int_mod:abs}} PV temporaires (minimum +1).',
         },
         {
           id: 'artilleur-arme-feu-arcanique',
@@ -1078,16 +1162,17 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'artilleur-canon-explosif',
           level: 9,
+          pool: 'artilleur-canon-occulte',
           name: 'Canon explosif',
           description:
-            'Dégâts du canon +1d8 ; en action, faites-le exploser (3d8 force, DD {{save_dc}}) dans un rayon de 6 m.',
+            'Tous les jets de dégâts du canon gagnent +1d8. Action (à 18 m ou moins du canon) : ordonnez-lui d’exploser — il est détruit, et chaque créature à 6 m ou moins de lui réussit une sauvegarde de Dextérité contre votre DD {{save_dc}} ou subit 3d8 dégâts de force (moitié en cas de réussite).',
         },
         {
           id: 'artilleur-position-fortifiee',
           level: 15,
           name: 'Position fortifiée',
           description:
-            'Vous et les alliés à 3 m d’un canon bénéficiez d’un abri partiel ; vous pouvez avoir deux canons à la fois, activables avec la même action bonus.',
+            'Vous et les alliés à 3 m d’un canon bénéficiez d’un abri partiel ; vous pouvez avoir deux canons à la fois (le compteur du canon passe à 2), activables avec la même action bonus.',
         },
       ],
     },
@@ -1114,14 +1199,40 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Apte au combat',
           description:
-            'Maîtrise des armes de guerre ; vous utilisez {{int_mod}} pour les jets d’attaque et de dégâts avec les armes magiques.',
+            'Maîtrise des armes de guerre ; avec une arme magique, vous pouvez utiliser votre modificateur d’Intelligence ({{int_mod}}) à la place de Force ou Dextérité pour les jets d’attaque et de dégâts.',
         },
         {
           id: 'forgeron-defenseur-acier',
           level: 3,
           name: 'Défenseur d’acier',
           description:
-            'Compagnon mécanique (CA 15, PV 2+{{int_mod}}+5×{{level}}) agissant après votre tour en action bonus ; ranimable en 1 h en dépensant un emplacement de niv. 1+, ou recréable après un repos long.',
+            'Compagnon mécanique (CA 15, PV {{defender_hp}}) partageant votre initiative et agissant après votre tour, sur votre ordre en action bonus ; ses actions se lisent en Survie, sous le compteur. Détruit : ranimable en 1 h en dépensant un emplacement de niv. 1+, ou recréé à la fin d’un repos long.',
+          // Un défenseur créé par repos long (la ranimation, elle, passe par un emplacement).
+          resource: { max: () => 1, reset: 'long' },
+        },
+        {
+          id: 'forgeron-defenseur-morsure',
+          level: 3,
+          pool: 'forgeron-defenseur-acier',
+          name: 'Défenseur d’acier : morsure de force',
+          description:
+            'Attaque au corps à corps avec une arme : votre modificateur d’attaque avec un sort au toucher ({{spell_attack}}), allonge 1,50 m, une cible que le défenseur peut voir. Touché : 1d8 + {{prof}} dégâts de force.',
+        },
+        {
+          id: 'forgeron-defenseur-parade',
+          level: 3,
+          pool: 'forgeron-defenseur-acier',
+          name: 'Défenseur d’acier : parade d’attaque',
+          description:
+            'En réaction, le défenseur impose un désavantage au jet d’attaque d’une créature qu’il peut voir à 1,50 m ou moins de lui, si l’attaque vise une créature autre que le défenseur.',
+        },
+        {
+          id: 'forgeron-defenseur-reparation',
+          level: 3,
+          name: 'Défenseur d’acier : réparation',
+          description:
+            'Action du défenseur : les mécanismes magiques restaurent 2d8 + {{prof}} PV au défenseur lui-même ou à un artificiel ou un objet à 1,50 m ou moins de lui.',
+          resource: { max: () => 3, reset: 'long' },
         },
         {
           id: 'forgeron-attaque-supplementaire',
@@ -1142,7 +1253,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 15,
           name: 'Défenseur amélioré',
           description:
-            'Décharge arcanique passe à 4d6 ; le Défenseur gagne +2 à la CA et inflige 1d4+{{int_mod}} dégâts de force à l’attaquant lors de sa Parade d’attaque.',
+            'Décharge arcanique passe à 4d6 ; le Défenseur gagne +2 à la CA et inflige 1d4+{{int_mod:abs}} dégâts de force à l’attaquant lors de sa Parade d’attaque.',
         },
       ],
     },
@@ -1352,7 +1463,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           id: 'lumiere-incantation-puissante',
           level: 8,
           name: 'Incantation puissante (Lumière)',
-          description: 'Vos sorts mineurs de clerc infligent +{{wis_mod}} dégâts.',
+          description: 'Vos sorts mineurs de clerc infligent {{wis_mod}} dégâts.',
         },
         {
           id: 'lumiere-halo',
@@ -1588,7 +1699,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           id: 'savoir-incantation-puissante',
           level: 8,
           name: 'Incantation puissante (Savoir)',
-          description: 'Vos sorts mineurs de clerc infligent +{{wis_mod}} dégâts.',
+          description: 'Vos sorts mineurs de clerc infligent {{wis_mod}} dégâts.',
         },
         {
           id: 'savoir-visions-du-passe',
@@ -1716,7 +1827,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           pool: 'ensorceleur-source-de-magie',
           name: 'Affinité élémentaire',
           description:
-            'Vos sorts du type de votre dragon infligent +{{cha_mod}} à un seul jet de dégâts ; 1 point de sorcellerie = résistance à ce type pendant 1 h.',
+            'Vos sorts du type de votre dragon infligent {{cha_mod}} à un seul jet de dégâts ; 1 point de sorcellerie = résistance à ce type pendant 1 h.',
         },
         {
           id: 'draconique-ailes',
@@ -1799,7 +1910,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 7,
           name: 'Athlète accompli',
           description:
-            'Moitié du bonus de maîtrise (arrondi sup.) aux jets de FOR/DEX/CON sans maîtrise ; sauts en longueur +{{str_mod}} × 30 cm.',
+            'Moitié du bonus de maîtrise (arrondi sup.) aux jets de FOR/DEX/CON sans maîtrise ; sauts en longueur {{str_mod}} × 30 cm.',
         },
         {
           id: 'champion-style-supplementaire',
@@ -2186,7 +2297,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 6,
           name: 'Serviteurs morts-vivants',
           description:
-            'Animation des morts ajoutée au grimoire (+1 cadavre ciblé) ; vos morts-vivants créés : PV max +{{level}} et +{{prof}} aux jets de dégâts d’arme.',
+            'Animation des morts ajoutée au grimoire (+1 cadavre ciblé) ; vos morts-vivants créés : PV max +{{level}} et +{{prof:abs}} aux jets de dégâts d’arme.',
         },
         {
           id: 'necromancie-insensibilite-non-vie',
@@ -2461,7 +2572,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           pool: 'paladin-canalisation-divine',
           name: 'Conduit divin : Arme sacrée / Renvoi des impies',
           description:
-            'Arme sacrée (action, 1 min) : +{{cha_mod}} (min +1) aux attaques avec l’arme tenue, qui devient magique et rayonne une lumière vive (6 m) ; Renvoi des impies : morts-vivants et fiélons à 9 m sauvegardent de Sagesse (DD {{save_dc}}) ou sont renvoyés 1 min (ou jusqu’à dégâts).',
+            'Arme sacrée (action, 1 min) : {{cha_mod}} (min +1) aux attaques avec l’arme tenue, qui devient magique et rayonne une lumière vive (6 m) ; Renvoi des impies : morts-vivants et fiélons à 9 m sauvegardent de Sagesse (DD {{save_dc}}) ou sont renvoyés 1 min (ou jusqu’à dégâts).',
         },
         {
           id: 'paladin-aura-devotion',
@@ -2618,7 +2729,7 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Monte-en-l’air',
           description:
-            'Escalader ne vous coûte aucun mouvement supplémentaire ; sauts en longueur +{{dex_mod}} × 30 cm.',
+            'Escalader ne vous coûte aucun mouvement supplémentaire ; sauts en longueur {{dex_mod}} × 30 cm.',
         },
         {
           id: 'voleur-discretion-supreme',
@@ -2731,7 +2842,9 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
 
 // ---------- Aides ----------
 
-/** La classe propriétaire d'une capacité du catalogue ('guerrier-…' → 'Guerrier'). */
+/** La classe propriétaire d'une capacité du catalogue ('guerrier-…' → 'Guerrier') ;
+ *  les manifestations occultes et les imprégnations d'artificier (options hors
+ *  table de classe) appartiennent à leur classe d'origine. */
 export function findClassFeatureClass(catalogId: string): string | null {
   for (const [className, list] of Object.entries(CLASS_FEATURES)) {
     if (list.some((f) => f.id === catalogId)) return className;
@@ -2739,6 +2852,8 @@ export function findClassFeatureClass(catalogId: string): string | null {
   for (const [className, subs] of Object.entries(CLASS_SUBCLASSES)) {
     if (subs.some((s) => s.features.some((f) => f.id === catalogId))) return className;
   }
+  if (findWarlockInvocation(catalogId)) return 'Occultiste';
+  if (findArtificerInfusion(catalogId)) return 'Artificier';
   return null;
 }
 
@@ -2839,6 +2954,15 @@ export function findClassFeature(catalogId: string): ClassFeatureDef | null {
       resource: invocation.resource
         ? { max: () => invocation.resource!.max(), reset: invocation.resource.reset }
         : undefined,
+    };
+  }
+  const infusion = findArtificerInfusion(catalogId);
+  if (infusion) {
+    return {
+      id: infusion.id,
+      level: infusion.prereqLevel ?? 2,
+      name: infusion.name,
+      description: infusion.description,
     };
   }
   return null;

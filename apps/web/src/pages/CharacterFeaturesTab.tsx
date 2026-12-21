@@ -13,7 +13,6 @@ import {
   renderFeatureTemplate,
   TEMPLATE_VARIABLES,
 } from '@table-sync/shared';
-import type { WarlockInvocation } from '@table-sync/shared/warlockInvocations';
 import {
   type ClassFeatureDef,
   effectiveFeatureReset,
@@ -37,6 +36,8 @@ import {
   featName,
   useEnFeatureNames,
 } from './CharacterFeaturesTab-lib';
+import { FeatureRollWidget } from './character/FeatureRollWidget';
+import { type CatalogPick } from './character/CatalogPicks';
 
 interface Props {
   character: Character;
@@ -296,17 +297,17 @@ export default function CharacterFeaturesTab({
     }
   };
 
-  // Manifestation occulte : même POST, catalog_id = id de manifestation — le
-  // compteur free-cast éventuel se dérive côté API (findClassFeature connaît
-  // WARLOCK_INVOCATIONS).
-  const addInvocation = async (inv: WarlockInvocation) => {
+  // Manifestation occulte, imprégnation d'artificier : même POST, catalog_id =
+  // id de catalogue — le compteur éventuel se dérive côté API (findClassFeature
+  // connaît WARLOCK_INVOCATIONS et ARTIFICER_INFUSIONS).
+  const addPick = async (pick: CatalogPick) => {
     try {
       ownEcho.stamp();
       await api.post(`/api/characters/${charId}/features`, {
-        title: inv.name,
+        title: pick.name,
         category: 'class',
-        description: inv.description,
-        catalogId: inv.id,
+        description: pick.description,
+        catalogId: pick.id,
       });
       await load();
       await onSaved();
@@ -362,9 +363,12 @@ export default function CharacterFeaturesTab({
       {/* Catalogue SRD par classe/niveau — ajout en 1 clic avec compteur pré-rempli */}
       <CatalogCard
         character={character}
+        charId={charId}
+        features={features}
         addedCatalogIds={addedCatalogIds}
         onAdd={addFromCatalog}
-        onAddInvocation={addInvocation}
+        onAddPick={addPick}
+        onError={onError}
       />
 
       {features.length === 0 ? (
@@ -392,6 +396,9 @@ export default function CharacterFeaturesTab({
                   const rendered = featDesc(feature)
                     ? renderFeatureTemplate(featDesc(feature) as string, character)
                     : null;
+                  const rollTable = feature.catalogId
+                    ? findClassFeature(feature.catalogId)?.rollTable
+                    : undefined;
                   return (
                     <SortableCard
                       key={feature.id}
@@ -493,6 +500,15 @@ export default function CharacterFeaturesTab({
                                 </div>
                               );
                             })()}
+
+                          {/* Table aléatoire (Élixir expérimental) : le dé et sa ligne */}
+                          {rollTable && feature.catalogId && (
+                            <FeatureRollWidget
+                              catalogId={feature.catalogId}
+                              table={rollTable}
+                              character={character}
+                            />
+                          )}
 
                           {/* Badge de recharge effective : choix du joueur, sinon règle SRD du catalogue */}
                           {(feature.counterMax ?? 0) > 0 &&

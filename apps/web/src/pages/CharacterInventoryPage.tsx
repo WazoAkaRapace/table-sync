@@ -1470,6 +1470,7 @@ export default function CharacterInventoryPage() {
             onWarn={(msg) => pushToast(msg, 'warn')}
             onEffectsChanged={() => setEffectsVersion((v) => v + 1)}
             currentEffectiveAc={baseAcNoEffects ?? undefined}
+            heldItems={data.entries}
           />
         )}
         {activeTab === 'features' && (

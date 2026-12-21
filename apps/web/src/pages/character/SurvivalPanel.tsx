@@ -609,10 +609,8 @@ export function SurvivalPanel({
                     </div>
                   );
                 }
-                const abilityLabel =
-                  stats.ability === 'dexterity'
-                    ? abilityShort('dexterity')
-                    : abilityShort('strength');
+                // Forgeron de guerre : une arme magique frappe avec l’Intelligence.
+                const abilityLabel = abilityShort(stats.ability);
                 const profBonus = proficiencyBonus(character.level ?? 1);
                 // Attaque supplémentaire : NON cumulative (SRD multiclassage) — max
                 const nAttacks = extraAttacksOf(character);

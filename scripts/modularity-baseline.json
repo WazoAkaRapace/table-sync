@@ -19,7 +19,7 @@
       "lines": 985
     },
     "apps/web/src/pages/CharacterFeaturesTab.tsx": {
-      "lines": 1138
+      "lines": 780
     },
     "apps/web/src/pages/CharacterInventoryPage.tsx": {
       "lines": 1905
@@ -28,7 +28,7 @@
       "lines": 882
     },
     "apps/web/src/pages/CharacterSpellsTab.tsx": {
-      "lines": 1970
+      "lines": 1969
     },
     "apps/web/src/pages/CombatPage.tsx": {
       "lines": 2046

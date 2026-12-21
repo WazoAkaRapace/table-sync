@@ -8,6 +8,7 @@ import { abilityModifier, computeAC, raceSpeedMeters } from '@table-sync/shared'
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
+import { getDb } from '../../db/index.ts';
 import { cols } from '../../db/projections.ts';
 import {
   characters,
@@ -22,6 +23,7 @@ import {
   replaceCharacterClasses,
   validateClassEntries,
 } from '../lib/character-classes.ts';
+import { emitInfusionChange, mirrorInfusionAc, releaseAllInfusionsOf } from '../lib/infusions.ts';
 import { mapCharacter, mapCharacterSummary } from '../lib/mappers.ts';
 import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
@@ -272,7 +274,29 @@ export async function characterSheetRoutes(app: FastifyInstance) {
       if (!access) return;
       const { char, userId } = access;
       const drizzle = getDrizzle();
-      drizzle.delete(characters).where(eq(characters.id, char.id)).run();
+      // Ses imprégnations finissent avec lui (RAW : à la mort de l'artificier) :
+      // chaque objet prêté redevient ordinaire sur la fiche qui le porte, AVANT
+      // la cascade — et ces fiches sont prévenues. La transaction native se
+      // garde en fermeture et s'exécute à l'appel.
+      const remove = getDb().transaction(() => {
+        const released = releaseAllInfusionsOf(drizzle, char.id);
+        drizzle.delete(characters).where(eq(characters.id, char.id)).run();
+        // La CA du traqueur des porteurs suit DANS la transaction.
+        mirrorInfusionAc(
+          released.flatMap((r) => r.holderCharacterIds),
+          userId,
+        );
+        return released;
+      });
+      for (const released of remove()) {
+        emitInfusionChange(
+          char.party_id,
+          released.holderCharacterIds,
+          userId,
+          'release',
+          released.itemName,
+        );
+      }
       bus.emitChange({
         type: 'party:change',
         partyId: char.party_id,

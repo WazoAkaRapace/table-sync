@@ -13,6 +13,11 @@ import type { FeatureResetType } from './classFeatures.ts';
 // Manifestations occultes : catalogue de données LÉGER (~14 KB, aucune
 // traduction) — import runtime assumé : invocationIdsOf en valide les ids.
 import { WARLOCK_INVOCATIONS } from './warlockInvocations.ts';
+import {
+  artificerInfusedItems,
+  artificerInfusionsKnown,
+  findArtificerInfusion,
+} from './artificerInfusions.ts';
 import { parseDamageTemplate, renderDamageTemplate } from './damageTemplate.ts';
 
 export * from './catalogs.en.ts';
@@ -114,6 +119,14 @@ export interface Item {
    * mais servis par GET /items/:id et par la fiche inventaire.
    */
   derivedFromItemId: number | null;
+  /**
+   * Imprégnation d'artificier : id du catalogue (artificerInfusions.ts) quand
+   * cet objet est la version magique d'un objet ordinaire imprégné (nom
+   * « +1 », bonus magique posé à l'imprégnation). Absent/null = objet courant.
+   */
+  infusionId?: string | null;
+  /** L'artificier qui a posé l'imprégnation (null si supprimé). */
+  infusedBy?: number | null;
 }
 
 export type SurvivalTag = 'food' | 'water';
@@ -1158,13 +1171,12 @@ export function expertiseUsed(
   return (character.skillExpertise ?? []).length + (character.toolExpertise ?? []).length;
 }
 
-/** Artificier 6+ — Maîtrise des outils: proficiency bonus automatically doubled
- *  for every tool check. Automatic class feature, nothing to store or pick. */
-export function hasAutomaticToolExpertise(character: {
-  characterClass?: string | null;
-  level?: number;
-}): boolean {
-  return findClass(character.characterClass)?.name === 'Artificier' && (character.level ?? 1) >= 6;
+/** Artificier 6+ — Expertise de l'outillage : proficiency bonus automatically
+ *  doubled for every tool check. Automatic class feature, nothing to store or
+ *  pick. Évalué au NIVEAU D'ARTIFICIER (SRD multiclassage : un Clerc 5 /
+ *  Artificier 6 l'a, un Artificier 1 / Clerc 9 ne l'a pas). */
+export function hasAutomaticToolExpertise(character: CharacterClassSource): boolean {
+  return classLevelOf(character, 'Artificier') >= 6;
 }
 
 // ---------- Classes (SRD reference: hit dice, saves, spellcasting) ----------
@@ -2943,7 +2955,6 @@ export function effectiveWeaponProficiencies(
   }
   const classes = classesOf(character);
   const set = classWeaponProficiencies(classes[0]?.classKey ?? null);
-  if (classes.length <= 1) return set;
   const specific = new Set(set.specific);
   let simple = set.simple;
   let martial = set.martial;
@@ -2956,7 +2967,20 @@ export function effectiveWeaponProficiencies(
       else specific.add(token);
     }
   }
+  // Maîtrises accordées par une SOUS-CLASSE, au niveau de sa classe
+  // (Forgeron de guerre 3 : Apte au combat — armes de guerre).
+  if (classes.some(isBattleSmithEntry)) martial = true;
   return { simple, martial, specific: [...specific] };
+}
+
+/** Ligne de classe « Forgeron de guerre » (Artificier) de niveau 3+ — Apte au
+ *  combat : armes de guerre + Intelligence pour les armes magiques. */
+function isBattleSmithEntry(entry: CharacterClassEntry): boolean {
+  return (
+    findClass(entry.classKey)?.name === 'Artificier' &&
+    entry.subclassKey === 'forgeron-de-guerre' &&
+    entry.level >= 3
+  );
 }
 
 /** Is the character proficient with this weapon? (Magic weapons follow their base weapon.) */
@@ -3380,8 +3404,8 @@ function escapeRegExp(s: string): string {
 /** Computed attack & damage stats for a weapon, from SRD combat rules. */
 export interface WeaponAttackStats {
   proficient: boolean;
-  /** Ability used for attack & damage. */
-  ability: 'strength' | 'dexterity';
+  /** Ability used for attack & damage (Intelligence : Forgeron de guerre 3+, arme magique). */
+  ability: 'strength' | 'dexterity' | 'intelligence';
   /** d20 attack bonus (ability mod + proficiency if proficient + magic bonus). */
   attackBonus: number;
   /** Damage with modifier & magic bonus, e.g. "2d6+3" (empty when the weapon has no dice, e.g. filet). */
@@ -3412,7 +3436,9 @@ function formatDiceWithMod(dice: string, mod: number): string | null {
  *
  * SRD rules: attack = d20 + ability modifier + proficiency (if proficient) + magic bonus.
  * Ability: melee → STR, ranged (ammunition) → DEX, finesse (and monk weapons for Monks)
- * → best of STR/DEX, thrown without finesse → STR.
+ * → best of STR/DEX, thrown without finesse → STR. Forgeron de guerre 3+ (Apte au
+ * combat) : Intelligence pour toute arme MAGIQUE, au choix du joueur — la fiche
+ * applique le remplacement dès que la classe l'accorde.
  * Damage = weapon dice + same ability modifier (+ magic bonus).
  * Returns null for non-weapons or weapons with no dice and no resolvable base.
  */
@@ -3425,11 +3451,14 @@ export function computeWeaponStats(
     properties?: string[];
     damageDice?: string | null;
     damageType?: string | null;
+    /** Rareté ('none' = objet ordinaire) — une arme de rareté magique compte comme magique. */
+    rarity?: string | null;
     /** Template de dégâts à deux mains (armes polyvalentes custom) — prioritaire sur la base SRD. */
     twoHandedDice?: string | null;
   } & ItemBaseKeys,
   character: CharacterClassSource &
     Pick<Character, 'strength' | 'dexterity' | 'level'> & {
+      intelligence?: number | null;
       weaponProficiencies?: string[] | null;
     },
 ): WeaponAttackStats | null {
@@ -3496,7 +3525,7 @@ export function computeWeaponStats(
     }
   }
 
-  let ability: 'strength' | 'dexterity';
+  let ability: 'strength' | 'dexterity' | 'intelligence';
   if (finesse || (monkLvl > 0 && monkWeapon)) {
     ability = dexMod >= strMod ? 'dexterity' : 'strength';
   } else if (ranged) {
@@ -3504,7 +3533,23 @@ export function computeWeaponStats(
   } else {
     ability = 'strength';
   }
-  const abilityMod = ability === 'dexterity' ? dexMod : strMod;
+  // Forgeron de guerre 3+ (Apte au combat) : l'Intelligence REMPLACE la
+  // caractéristique normalement utilisée, pour une arme MAGIQUE — bonus magique
+  // résolu ou rareté d'objet magique (Forge-flammes…). La fiche retient la
+  // meilleure des deux (même convention que le choix FOR/DEX d'une finesse).
+  const battlesmithInt =
+    classesOf(character).some(isBattleSmithEntry) &&
+    (magicBonus > 0 || (!!item.rarity && item.rarity !== 'none'));
+  if (battlesmithInt) {
+    const intMod = abilityModifier(character.intelligence ?? 10);
+    if (intMod > (ability === 'dexterity' ? dexMod : strMod)) ability = 'intelligence';
+  }
+  const abilityMod =
+    ability === 'intelligence'
+      ? abilityModifier(character.intelligence ?? 10)
+      : ability === 'dexterity'
+        ? dexMod
+        : strMod;
 
   // Proficiency (magic weapons inherit the base weapon's category)
   const prof = effectiveWeaponProficiencies(character);
@@ -3541,7 +3586,15 @@ export function computeWeaponStats(
         ? dueling
         : 0
       : abilityMod + magicBonus + (includeDuel ? dueling : 0);
-    return renderDamageTemplate(parsed, { strMod: abilityMod, dexMod, magicBonus }, flat);
+    // FOR suit toujours la caractéristique retenue ; DEX aussi quand
+    // l'Intelligence du Forgeron de guerre REMPLACE la caractéristique de l'arme
+    // (attaque ET dégâts) — sans cela l'attaque suivait INT et les dégâts la
+    // vraie DEX.
+    return renderDamageTemplate(
+      parsed,
+      { strMod: abilityMod, dexMod: ability === 'strength' ? dexMod : abilityMod, magicBonus },
+      flat,
+    );
   };
   let damageStr: string | null = null;
   if (dice) {
@@ -3756,6 +3809,9 @@ export interface SpellDamagePreview {
   dice: string | null;
   /** French damage type, e.g. "de feu". */
   typeFr: string | null;
+  /** English damage type index from damageJson (e.g. "fire") — la clé stable
+   *  que lisent les règles par type (Érudit alchimique). */
+  typeEn: string | null;
   /** True quand la table SRD porte « + MOD » (Arme spirituelle) : les dégâts
    *  s'ajoutent au modificateur D'INCANTATION du lanceur — l'UI l'append
    *  (miroir du addsModifier des soins). Le « + MOD » est retiré du dé. */
@@ -3790,7 +3846,7 @@ export function spellDamageAtLevel(
   slotLevel: number,
   charLevel: number,
 ): SpellDamagePreview {
-  if (!spell.damageJson) return { dice: null, typeFr: null, addsModifier: false };
+  if (!spell.damageJson) return { dice: null, typeFr: null, typeEn: null, addsModifier: false };
   try {
     const dmg = JSON.parse(spell.damageJson) as {
       damage_type?: { index?: string };
@@ -3798,7 +3854,7 @@ export function spellDamageAtLevel(
       damage_at_character_level?: Record<string, string>;
     };
     const table = spell.level === 0 ? dmg.damage_at_character_level : dmg.damage_at_slot_level;
-    if (!table) return { dice: null, typeFr: null, addsModifier: false };
+    if (!table) return { dice: null, typeFr: null, typeEn: null, addsModifier: false };
     const wanted = spell.level === 0 ? charLevel : slotLevel;
     const keys = Object.keys(table)
       .map(Number)
@@ -3812,10 +3868,11 @@ export function spellDamageAtLevel(
     return {
       dice: raw !== null ? raw.replace(/\s*\+\s*MOD$/i, '') : null,
       typeFr: SPELL_DAMAGE_TYPE_FR[typeEn] ?? null,
+      typeEn: typeEn || null,
       addsModifier,
     };
   } catch {
-    return { dice: null, typeFr: null, addsModifier: false };
+    return { dice: null, typeFr: null, typeEn: null, addsModifier: false };
   }
 }
 
@@ -4230,9 +4287,10 @@ export const SACRED_OATHS: SacredOathInfo[] = [
 ];
 
 /**
- * Always-prepared bonus spells for druid (Circle of the Land terrain) or
- * paladin (Sacred Oath). Druid spell levels 2-5 unlock at levels 3/5/7/9;
- * paladin spell levels 1-5 unlock at levels 3/5/9/13/17.
+ * Always-prepared bonus spells for druid (Circle of the Land terrain), paladin
+ * (Sacred Oath) or artificier (Spécialité). Druid spell levels 2-5 unlock at
+ * levels 3/5/7/9; paladin and artificier spell levels 1-5 unlock at levels
+ * 3/5/9/13/17.
  */
 export function bonusPreparedSpells(
   cls: string | null | undefined,
@@ -4241,6 +4299,13 @@ export function bonusPreparedSpells(
 ): Array<{ level: number; names: string[] }> {
   if (!subclass) return [];
   const out: Array<{ level: number; names: string[] }> = [];
+  /** Paliers serment (paladin) et spécialité (artificier) : identiques. */
+  const oathTiers = (table: Record<number, [string, string]>): void => {
+    const unlock: Record<number, number> = { 1: 3, 2: 5, 3: 9, 4: 13, 5: 17 };
+    for (const lvl of [1, 2, 3, 4, 5]) {
+      if (level >= unlock[lvl]) out.push({ level: lvl, names: [...table[lvl]] });
+    }
+  };
   if (cls === 'Druide') {
     const terrain = LAND_CIRCLES.find((t) => t.key === subclass);
     if (!terrain) return [];
@@ -4250,14 +4315,64 @@ export function bonusPreparedSpells(
     }
   } else if (cls === 'Paladin') {
     const oath = SACRED_OATHS.find((o) => o.key === subclass);
-    if (!oath) return [];
-    const unlock: Record<number, number> = { 1: 3, 2: 5, 3: 9, 4: 13, 5: 17 };
-    for (const lvl of [1, 2, 3, 4, 5]) {
-      if (level >= unlock[lvl]) out.push({ level: lvl, names: [...oath.spells[lvl]] });
-    }
+    if (oath) oathTiers(oath.spells);
+  } else if (cls === 'Artificier') {
+    // Sorts de spécialité : toujours préparés, hors limite de préparation —
+    // la même mécanique que les sorts de domaine, de cercle et de serment.
+    const specialist = ARTIFICER_SPECIALISTS.find((s) => s.key === subclass);
+    if (specialist) oathTiers(specialist.spells);
   }
   return out;
 }
+
+export interface ArtificerSpecialistInfo {
+  key: string;
+  label: string;
+  /** Niveaux de sort 1-5 → deux noms anglais (colonne `name` du catalogue). */
+  spells: Record<number, [string, string]>;
+}
+
+/**
+ * Spécialités d'artificier (Alchimiste, Artilleur, Forgeron de guerre) — leurs
+ * sorts sont toujours préparés et ne comptent pas dans le nombre de sorts
+ * préparés ; débloqués aux niveaux d'artificier 3/5/9/13/17. Noms anglais tels
+ * que stockés (coquilles du seed comprises : « Acid Arrow », « Conjure barrage »).
+ */
+export const ARTIFICER_SPECIALISTS: ArtificerSpecialistInfo[] = [
+  {
+    key: 'alchimiste',
+    label: 'Alchimiste',
+    spells: {
+      1: ['Healing Word', 'Ray of sickness'],
+      2: ['Acid Arrow', 'Flaming Sphere'],
+      3: ['Gaseous Form', 'Mass Healing Word'],
+      4: ['Blight', 'Death Ward'],
+      5: ['Cloudkill', 'Raise Dead'],
+    },
+  },
+  {
+    key: 'artilleur',
+    label: 'Artilleur',
+    spells: {
+      1: ['Shield', 'Thunderwave'],
+      2: ['Scorching Ray', 'Shatter'],
+      3: ['Fireball', 'Wind Wall'],
+      4: ['Ice Storm', 'Wall of Fire'],
+      5: ['Cone of Cold', 'Wall of Force'],
+    },
+  },
+  {
+    key: 'forgeron-de-guerre',
+    label: 'Forgeron de guerre',
+    spells: {
+      1: ['Heroism', 'Shield'],
+      2: ['Branding Smite', 'Warding Bond'],
+      3: ['Aura of vitality', 'Conjure barrage'],
+      4: ['Aura of purity', 'Fire Shield'],
+      5: ['Banishing smite', 'Mass Cure Wounds'],
+    },
+  },
+];
 
 // ---------- Wild Shape (Druide, SRD) ----------
 
@@ -4356,11 +4471,14 @@ export function extraAttacks(characterClass: string | null | undefined, level: n
 /**
  * Extra Attack across all classes — « son effet n'est pas cumulatif » (SRD
  * multiclassing): take the MAX, each class evaluated at its own class level.
+ * Sous-classe : le Forgeron de guerre (Artificier) gagne l'Attaque
+ * supplémentaire au niveau 3 de spécialité — évaluée au niveau de SA ligne.
  */
 export function extraAttacksOf(character: CharacterClassSource): number {
   let best = 1;
   for (const entry of classesOf(character)) {
     best = Math.max(best, extraAttacks(entry.classKey, entry.level));
+    if (isBattleSmithEntry(entry) && entry.level >= 5) best = Math.max(best, 2);
   }
   return best;
 }
@@ -4912,6 +5030,99 @@ export function eldritchBlastRays(warlockLevel: number): number {
   return 1;
 }
 
+// ---------- Artificier : la feuille d'incantation ----------
+// Aperçus PUREMENT indicatifs (helper, pas automation) : le joueur choisit
+// d'appliquer le bonus selon son focaliseur (focaliseur gravé, fournitures
+// d'alchimiste) — la fiche ne sait pas ce qu'il tient en main.
+
+/** Le sort est-il lancé comme sort D'ARTIFICIER ? Classe d'origine de la
+ *  rangée quand on la connaît ; sinon (aperçu du catalogue, sort de spécialité)
+ *  la liste du sort — à condition que la fiche ait une ligne d'artificier. */
+export function castAsArtificer(
+  character: CharacterClassSource,
+  spellClasses: readonly string[] | undefined,
+  spellSourceClass: string | null | undefined,
+): boolean {
+  if (!classesOf(character).some((c) => findClass(c.classKey)?.name === 'Artificier')) return false;
+  if (spellSourceClass) return spellSourceClass === 'Artificier';
+  return (spellClasses ?? []).includes('Artificier');
+}
+
+/** Palier de spécialité d'artificier atteint sur SA ligne de classe (Alchimiste,
+ *  Artilleur, Forgeron de guerre) — la sous-classe suit le niveau d'artificier. */
+export function artificerSpecialistAtLeast(
+  character: CharacterClassSource,
+  subclassKey: string,
+  level: number,
+): boolean {
+  return classesOf(character).some(
+    (entry) =>
+      findClass(entry.classKey)?.name === 'Artificier' &&
+      entry.subclassKey === subclassKey &&
+      entry.level >= level,
+  );
+}
+
+/** Arme à feu arcanique (Artilleur 5) : +1d8 à un jet de dégâts de chaque sort
+ *  d'artificier — taille du dé, 0 sans la capacité (ou hors sort d'artificier). */
+export function arcaneFirearmDie(
+  character: CharacterClassSource,
+  spellClasses: readonly string[] | undefined,
+  spellSourceClass: string | null | undefined,
+): number {
+  if (!artificerSpecialistAtLeast(character, 'artilleur', 5)) return 0;
+  return castAsArtificer(character, spellClasses, spellSourceClass) ? 8 : 0;
+}
+
+/** Types de dégâts de l'Érudit alchimique (clés damageJson). */
+export const ALCHEMICAL_SAVANT_TYPES: ReadonlySet<string> = new Set([
+  'acid',
+  'fire',
+  'necrotic',
+  'poison',
+]);
+
+/** Érudit alchimique (Alchimiste 5) : modificateur d'Intelligence (min +1) à
+ *  un jet de soins ou de dégâts (acide, feu, nécrotique, poison) d'un sort
+ *  d'artificier — 0 quand la capacité ou le type ne s'applique pas. */
+export function alchemicalSavantBonus(
+  character: CharacterClassSource & { intelligence?: number | null },
+  spellClasses: readonly string[] | undefined,
+  spellSourceClass: string | null | undefined,
+  roll: { healing: boolean; damageTypeEn?: string | null },
+): number {
+  if (!artificerSpecialistAtLeast(character, 'alchimiste', 5)) return 0;
+  if (!castAsArtificer(character, spellClasses, spellSourceClass)) return 0;
+  const applies =
+    roll.healing || (!!roll.damageTypeEn && ALCHEMICAL_SAVANT_TYPES.has(roll.damageTypeEn));
+  return applies ? Math.max(1, abilityModifier(character.intelligence ?? 10)) : 0;
+}
+
+/** Bonus aux jets d'attaque avec un sort venant des objets IMPRÉGNÉS tenus
+ *  (Focaliseur arcanique amélioré : +1, +2 dès le niveau 10 d'artificier — le
+ *  bonus est posé sur l'objet à l'imprégnation). Seul un objet TENU compte
+ *  (`equipped` — un focaliseur au fond du sac ne prête rien), et deux objets
+ *  portant la même imprégnation ne se cumulent pas : le plus puissant
+ *  s'applique (règle des effets combinés). */
+export function infusedFocusAttackBonus(
+  entries: readonly {
+    item: { infusionId?: string | null; magicBonus: number | null };
+    equipped?: boolean;
+  }[],
+): number {
+  let bonus = 0;
+  for (const { item, equipped } of entries) {
+    if (!equipped) continue;
+    if (
+      item.infusionId &&
+      findArtificerInfusion(item.infusionId)?.effect?.bonus === 'spell-attack'
+    ) {
+      bonus = Math.max(bonus, item.magicBonus ?? 0);
+    }
+  }
+  return bonus;
+}
+
 /**
  * Render a feature template by replacing {{variable}} tokens with computed
  * values from the character's stats. Unknown variables are left as-is.
@@ -4965,6 +5176,14 @@ export function renderFeatureTemplate(text: string, character: Character): strin
   vars.invocations = String(eldritchInvocationsCount(classLevelOf(character, 'Occultiste')));
   vars.lay_on_hands = String(5 * classLevelOf(character, 'Paladin'));
   vars.sneak_dice = sneakAttackDice(classLevelOf(character, 'Roublard'));
+  const artificerLevel = classLevelOf(character, 'Artificier');
+  vars.infusions_known = String(artificerInfusionsKnown(artificerLevel));
+  vars.infused_items = String(artificerInfusedItems(artificerLevel));
+  const intMod = abilityModifier(character.intelligence ?? 10);
+  vars.stored_spell_uses = String(Math.max(2, 2 * intMod)); // Objet de stockage de sort
+  vars.cannon_hp = String(5 * artificerLevel); // Canon occulte (Artilleur 3)
+  vars.defender_hp = String(2 + intMod + 5 * artificerLevel); // Défenseur d'acier (Forgeron 3)
+  vars.homunculus_hp = String(1 + intMod + artificerLevel); // Serviteur homoncule
 
   // Spellcasting variables
   if (isCaster) {
@@ -4997,9 +5216,14 @@ export function renderFeatureTemplate(text: string, character: Character): strin
     vars[`skill:${skill.key}`] = formatModifier(skillModifier(character, skill.key));
   }
 
-  // Replace all {{variable}} tokens
-  return text.replace(/\{\{(\w+:[\w]+|\w+)\}\}/g, (match, key: string) => {
-    return vars[key] ?? match; // Leave unknown variables as-is
+  // Replace all {{variable}} tokens. `{{x_mod:abs}}` = modificateur SANS signe
+  // (« 1d8+4 ») — les modificateurs sont signés par défaut (« +4 »).
+  return text.replace(/\{\{(\w+)(?::(\w+))?\}\}/g, (match, key: string, opt?: string) => {
+    if (opt === 'abs') {
+      const unsigned = vars[key];
+      return unsigned === undefined ? match : unsigned.replace(/^\+/, '');
+    }
+    return vars[opt ? `${key}:${opt}` : key] ?? match; // Leave unknown variables as-is
   });
 }
 

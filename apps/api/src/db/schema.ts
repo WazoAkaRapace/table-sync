@@ -321,8 +321,19 @@ export const items = sqliteTable(
     imageUrl: text('image_url'),
     // Annotation d'exemplaire : copie dérivée de l'objet de base (dessin/notes
     // aplatis dans SON image). SET NULL si la base disparaît — l'exemplaire
-    // annoté vit sa vie. Toujours NULL sur les objets de catalogue.
+    // annoté vit sa vie. Toujours NULL sur les objets de catalogue. Posé AUSSI
+    // par l'imprégnation d'artificier (l'objet imprégné dérive de l'objet
+    // ordinaire — même exclusion du catalogue, voir infusionId).
     derivedFromItemId: integer('derived_from_item_id').references((): AnySQLiteColumn => items.id, {
+      onDelete: 'set null',
+    }),
+    // Imprégnation d'artificier : cet objet est la version MAGIQUE d'un objet
+    // ordinaire imprégné (artificerInfusions.ts, id « artificier-imp-… ») —
+    // nom « +N » et magic_bonus posés à l'imprégnation. NULL = objet courant.
+    infusionId: text('infusion_id'),
+    // L'artificier qui a posé l'imprégnation (bonus +2 au niveau 10 d'artificier,
+    // fin de l'imprégnation à sa mort). SET NULL s'il est supprimé.
+    infusedBy: integer('infused_by').references((): AnySQLiteColumn => characters.id, {
       onDelete: 'set null',
     }),
   },

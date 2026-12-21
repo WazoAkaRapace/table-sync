@@ -44,7 +44,21 @@ affiché sans application mécanique, ❌ est absent (candidat roadmap).
    Critique amélioré/supérieur (chip « crit 19-20 » sur les armes), Aura de
    protection (+CHA min 1 inclus dans les sauvegardes), Châtiment divin
    (consomme un emplacement, sheet dédiée sur les armes de mêlée du Paladin).
-5. **Corrections RAW** — table de magie de pacte conforme (1×L1@1, 2×L2@3,
+5. **Artificier (décembre 2026)** — les spécialités sont branchées : sorts
+   toujours préparés, Forgeron de guerre dans le moteur d'armes, lancers
+   gratuits et Objet de stockage de sort dans la feuille d'incantation, et
+   les **imprégnations** suivies comme les manifestations occultes
+   (catalogue `packages/shared/src/artificerInfusions.ts`, sélection bornée
+   dans le catalogue de classe). Un objet imprégné est un vrai objet de
+   l'inventaire — sa version magique, créée par l'API `infusions` — que la
+   fiche calcule comme tout objet magique. La liste suit la page AideDD de
+   l'Artificier (10 imprégnations ; Tasha's remplace Bouclier répulsif par
+   Arme à tir répété). Les compagnons entrent dans le compteur partagé : le
+   canon occulte et le défenseur d'acier portent un compteur et listent leurs
+   actions en Survie (ils restent hors traqueur) ; à 15, Maîtrise chimique
+   donne un compteur par sort (RAW : un lancer PAR sort, pas une réserve
+   partagée).
+6. **Corrections RAW** — table de magie de pacte conforme (1×L1@1, 2×L2@3,
    2×L5@9, 3@11, 4@17 — l'ancienne table donnait 2×L6 en 17-20 et 2 slots dès
    le niv 1) ; Attaque supplémentaire du Moine @5 ; Arcanum mystique 6-9 comme
    capacités 1/repos long ; Archidruide (forme sauvage illimitée @20).
@@ -53,7 +67,7 @@ affiché sans application mécanique, ❌ est absent (candidat roadmap).
 
 | Classe | Couvert nativement | Ajouts cette itération | Restant (roadmap) |
 |---|---|---|---|
-| Artificier | Outils (39), expertise auto @6, slots, préparation | Objets infusés (pool), Génie éclair, Objet réceptacle | Sous-classes (Alchimiste/Artilleur), sorts d'infusion détaillés |
+| Artificier | Outils (39), expertise auto @6 (niveau d'artificier), slots, préparation, sorts de spécialité toujours préparés (Alchimiste/Artilleur/Forgeron de guerre), liste de classe (89 sorts), Forgeron de guerre (armes de guerre @3, Intelligence sur une arme magique @3, attaque supp. @5) | Génie éclair, Objet de stockage de sort (compteur 2 × mod INT, min 2 ; sorts d'artificier de niv. 1-2 à 1 action lançables sans emplacement), Imprégnations (catalogue des 10, sélecteur borné, objet de l'inventaire imprégné en sa version « +1 » — « +2 » au niveau 10 —, retrait à tout moment même sur un objet prêté, fin à la suppression de la fiche), Focaliseur arcanique amélioré dans l'attaque avec un sort, Arme à feu arcanique et Érudit alchimique dans la feuille d'incantation, lancers gratuits de l'Alchimiste (niv. 9 ; à 15, un compteur de 1 PAR sort), Élixir expérimental (dé d6, table lisible en feuille depuis Survie), compagnons en Survie par compteur partagé (Canon occulte : compteur 1 → 2 au niv. 15, ses 3 activations et son explosion ; Défenseur d'acier : création 1, réparation 3, sa morsure et sa parade) | Armurier (sous-classe), compagnons au traqueur (Canon occulte, Homoncule, Défenseur d'acier), Réplique d'objet magique (création d'objets), charges des objets imprégnés (Arme radiante, Bouclier répulsif), liaisons d'objets magiques |
 | Barbare | CA sans armure, Déplacement rapide, Attaque supp. | Rage (compteur 2→∞, repos long), Attaque imprudente, Sens du danger, Instinct féroce, Critical brutal, Rage implacable, Persistance, Berserker/Totem | Effets de rage pas appliqués au traqueur (avantage/résistance) ; Totem : options détaillées |
 | Barde | Sorts complets, Expertise | Inspiration bardique (CHA, d6→d12, court dès 5), Don des multiples, Chant de repos, Contre-charme, Secrets magiques, Collège du Savoir | Don des multiples pas appliqué aux tests ; Mot coupants (réaction) non suivi |
 | Clerc | 7 domaines + sorts toujours prêts, sorts complets | Canalisation (1/2/3, court), Destruction des morts-vivants (CR par niveau), Intervention divine | Options de Canalisation par domaine (Repousser…), Frappe divine @8 par domaine |

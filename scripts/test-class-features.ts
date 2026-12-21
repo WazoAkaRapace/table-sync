@@ -4,11 +4,21 @@
  * Run: npm run test-class-features
  */
 import {
+  ARTIFICER_SPECIALISTS,
   type Character,
   type CharacterFeature,
+  alchemicalSavantBonus,
+  arcaneFirearmDie,
+  bonusPreparedSpells,
+  castAsArtificer,
+  computeWeaponStats,
   criticalRange,
   DND_CLASSES,
+  effectiveWeaponProficiencies,
   eldritchInvocationsCount,
+  extraAttacksOf,
+  hasAutomaticToolExpertise,
+  infusedFocusAttackBonus,
   invocationIdsOf,
   agonizingBlastBonus,
   eldritchBlastRays,
@@ -17,6 +27,7 @@ import {
   rageDamageBonus,
   renderFeatureTemplate,
   songOfRestDie,
+  spellDamageAtLevel,
   SPELL_SLOTS_ARTIFICIER,
   SPELL_SLOTS_HALF,
   SPELL_SLOTS_PACT,
@@ -35,10 +46,23 @@ import {
   featuresByClassFor,
   featuresForCharacter,
   findClassFeature,
+  findClassFeatureClass,
   groupFeaturePools,
   nextClassFeatureGain,
+  rollFeatureTable,
 } from '@table-sync/shared/classFeatures';
 import { applyRest } from '@table-sync/shared/rests';
+import {
+  artificerInfusedItems,
+  artificerInfusionsKnown,
+  ARTIFICER_INFUSIONS,
+  findArtificerInfusion,
+  infusionBonusAt,
+  infusionTargetProblem,
+  isArtificerInfusionId,
+} from '@table-sync/shared/artificerInfusions';
+import { ARTIFICER_INFUSIONS_EN } from '@table-sync/shared/artificerInfusions.en';
+import { CLASS_FEATURES_EN } from '@table-sync/shared/classFeatures.en';
 import { findWarlockInvocation, WARLOCK_INVOCATIONS } from '@table-sync/shared/warlockInvocations';
 import { WARLOCK_INVOCATIONS_EN } from '@table-sync/shared/warlockInvocations.en';
 import { readFileSync } from 'node:fs';
@@ -569,13 +593,36 @@ check(
   SPELL_SLOTS_ARTIFICIER,
   SRD_ARTIFICIER_SLOTS,
 );
-// TCE : Imprégnation d'objet — 2 objets @2, 3 @6, 4 @10, 5 @14, 6 @18
+// TCE : Imprégnation d'objet — plus de compteur manuel (les objets imprégnés sont
+// de vrais objets de l'inventaire) ; le plafond vient du catalogue des imprégnations
 check(
   'imprégnation d’objet : 2/3/4/5/6 objets aux paliers 2/6/10/14/18 (TCE)',
-  [2, 6, 10, 14, 18].map((lv) =>
-    resourceMaxOf('artificier-objets-infuses', mkChar({ characterClass: 'Artificier', level: lv })),
-  ),
+  [2, 6, 10, 14, 18].map((lv) => artificerInfusedItems(lv)),
   [2, 3, 4, 5, 6],
+);
+check(
+  'imprégnations connues : 4/6/8/10/12 aux paliers 2/6/10/14/18, 0 au niveau 1',
+  [1, 2, 6, 10, 14, 18].map((lv) => artificerInfusionsKnown(lv)),
+  [0, 4, 6, 8, 10, 12],
+);
+check(
+  'imprégnation d’objet : gérée par la fiche, sans compteur',
+  [
+    findClassFeature('artificier-objets-infuses')?.native,
+    findClassFeature('artificier-objets-infuses')?.resource,
+  ],
+  [true, undefined],
+);
+// TCE : Objet de stockage de sort — 2 × MOD INT, minimum 2 (repos long)
+check(
+  'objet de stockage de sort : INT 6 → 2 (min), INT 16 → 6 (TCE)',
+  [6, 16].map((int) =>
+    resourceMaxOf(
+      'artificier-objet-receptacle',
+      mkChar({ characterClass: 'Artificier', level: 11, intelligence: int }),
+    ),
+  ),
+  [2, 6],
 );
 // TCE : Génie éclair — MOD INT, minimum 1 (repos long)
 check(
@@ -604,14 +651,53 @@ check(
   ),
   [3, 1],
 );
-// TCE : Canon occulte — 1 utilisation, recharge repos long
+// TCE : Canon occulte — 1 utilisation, recharge repos long ; 2 avec Position
+// fortifiée (niv. 15). Ses activations et son explosion sont des utilisations
+// de sa réserve (compteur partagé) : elles se listent sous lui en Survie.
 check(
-  'canon occulte @3 : 1 utilisation, recharge repos long (TCE)',
+  'canon occulte : 1 utilisation @3 et @14, 2 @15, recharge repos long (TCE)',
   [
     resourceMaxOf('artilleur-canon-occulte', artificier(3)),
+    resourceMaxOf('artilleur-canon-occulte', artificier(14)),
+    resourceMaxOf('artilleur-canon-occulte', artificier(15)),
     findClassFeature('artilleur-canon-occulte')?.resource?.reset,
   ],
-  [1, 'long'],
+  [1, 1, 2, 'long'],
+);
+const CANNON_USES = [
+  'artilleur-canon-lance-flammes',
+  'artilleur-canon-baliste',
+  'artilleur-canon-protecteur',
+  'artilleur-canon-explosif',
+];
+check(
+  'canon occulte : ses 4 utilisations pointent vers lui, sans compteur propre',
+  CANNON_USES.map((id) => [findClassFeature(id)?.pool, findClassFeature(id)?.resource ?? null]),
+  CANNON_USES.map(() => ['artilleur-canon-occulte', null]),
+);
+check(
+  'canon occulte : chaque activation porte ses jets (DD, attaque avec un sort, PV temporaires)',
+  [
+    findClassFeature('artilleur-canon-lance-flammes')?.description.includes('{{save_dc}}'),
+    findClassFeature('artilleur-canon-baliste')?.description.includes('{{spell_attack}}'),
+    findClassFeature('artilleur-canon-protecteur')?.description.includes('{{int_mod:abs}}'),
+  ],
+  [true, true, true],
+);
+// TCE : Défenseur d’acier — un défenseur par repos long ; sa réparation (3/jour)
+// a son propre compteur ; morsure et parade sont ses utilisations.
+check(
+  'défenseur d’acier : 1 création / repos long, réparation 3 / repos long, 2 utilisations',
+  [
+    resourceMaxOf('forgeron-defenseur-acier', artificier(3)),
+    findClassFeature('forgeron-defenseur-acier')?.resource?.reset,
+    resourceMaxOf('forgeron-defenseur-reparation', artificier(3)),
+    findClassFeature('forgeron-defenseur-reparation')?.resource?.reset,
+    findClassFeature('forgeron-defenseur-morsure')?.pool,
+    findClassFeature('forgeron-defenseur-parade')?.pool,
+    findClassFeature('forgeron-defenseur-morsure')?.description.includes('{{spell_attack}}'),
+  ],
+  [1, 'long', 3, 'long', 'forgeron-defenseur-acier', 'forgeron-defenseur-acier', true],
 );
 // TCE : Décharge arcanique — MOD INT, min 1 (repos long)
 check(
@@ -1505,7 +1591,11 @@ const EVERY_FEATURE: ClassFeatureDef[] = [
     .flatMap((s) => s.features),
 ];
 const poolUses = EVERY_FEATURE.filter((f) => f.pool !== undefined);
-check('ressources partagées : 28 utilisations taguées', poolUses.length, 28);
+check(
+  'ressources partagées : 34 utilisations taguées (28 d’origine + canon occulte 4 + défenseur d’acier 2)',
+  poolUses.length,
+  34,
+);
 const POOL_SIZES: Record<string, number> = {
   'clerc-canalisation-divine': 11,
   'paladin-canalisation-divine': 3,
@@ -1513,6 +1603,8 @@ const POOL_SIZES: Record<string, number> = {
   'ensorceleur-source-de-magie': 4,
   'barde-inspiration-bardique': 2,
   'barbare-rage': 1,
+  'artilleur-canon-occulte': 4,
+  'forgeron-defenseur-acier': 2,
 };
 for (const [poolId, size] of Object.entries(POOL_SIZES)) {
   check(
@@ -1580,6 +1672,548 @@ check(
   'groupFeaturePools : utilisation sans porteur (catalogue ou lien mort) omise',
   [...pools.values()].flat().filter((u) => u.id === 7 || u.id === 8).length,
   0,
+);
+
+// --- Artificier — automatisations (sorts de spécialité, Forgeron de guerre,
+// expertise au niveau de classe, imprégnations, effets moteur, gabarits) ---
+
+// Sorts de spécialité : la même mécanique que domaine / cercle / serment.
+check(
+  'sorts d’alchimiste @3 : niveau 1 seulement',
+  bonusPreparedSpells('Artificier', 'alchimiste', 3),
+  [{ level: 1, names: ['Healing Word', 'Ray of sickness'] }],
+);
+check(
+  'sorts d’alchimiste : paliers 5/9/13/17 → 2/3/4/5 groupes',
+  [5, 9, 13, 17].map((lv) => bonusPreparedSpells('Artificier', 'alchimiste', lv).length),
+  [2, 3, 4, 5],
+);
+check(
+  'sorts de spécialité : sous-classe inconnue ou absente → rien',
+  [bonusPreparedSpells('Artificier', 'armurier', 20), bonusPreparedSpells('Artificier', null, 20)],
+  [[], []],
+);
+check(
+  'sorts d’artilleur @9 : boule de feu et mur de vent (niveau 3)',
+  bonusPreparedSpells('Artificier', 'artilleur', 9)[2]?.names,
+  ['Fireball', 'Wind Wall'],
+);
+// Chaque nom de la table existe au catalogue, au niveau de sort annoncé — ces sorts
+// sont des sorts d'artificier POUR le personnage : ils ne figurent pas forcément
+// sur la liste générale (Boule de feu n'y est pas), la route les trouve par nom.
+const seedSpells = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../data/spells-seed.json'), 'utf8'),
+) as Array<{ name: string; level: number; classes: string[] }>;
+const seedByName = new Map(seedSpells.map((s) => [s.name.toLowerCase(), s]));
+const specialistRows: string[] = [];
+for (const spec of ARTIFICER_SPECIALISTS) {
+  for (const [lvl, names] of Object.entries(spec.spells)) {
+    for (const name of names) {
+      const row = seedByName.get(name.toLowerCase());
+      if (!row) specialistRows.push(`${spec.key}: absent du seed — ${name}`);
+      else if (row.level !== Number(lvl))
+        specialistRows.push(`${spec.key}: niveau ${row.level} ≠ ${lvl} — ${name}`);
+    }
+  }
+}
+check('sorts de spécialité : 30 présents au seed, au bon niveau', specialistRows, []);
+check(
+  'liste de sorts d’artificier : 89 sorts étiquetés (page AideDD + Convocation d’artificiel)',
+  seedSpells.filter((s) => s.classes.includes('Artificier')).length,
+  89,
+);
+
+// Forgeron de guerre : Apte au combat (3) + Attaque supplémentaire (5).
+const smith = (level: number, over: Partial<Character> = {}) =>
+  mkChar({ characterClass: 'Artificier', level, subclass: 'forgeron-de-guerre', ...over });
+check(
+  'forgeron de guerre : attaque supplémentaire @5 (pas @4, pas les autres spécialités)',
+  [
+    extraAttacksOf(smith(5)),
+    extraAttacksOf(smith(4)),
+    extraAttacksOf(mkChar({ characterClass: 'Artificier', level: 5, subclass: 'alchimiste' })),
+    extraAttacksOf(mkChar({ characterClass: 'Artificier', level: 20 })),
+  ],
+  [2, 1, 1, 1],
+);
+check(
+  'forgeron de guerre : armes de guerre @3 (pas @2, pas les autres spécialités)',
+  [
+    effectiveWeaponProficiencies(smith(3)).martial,
+    effectiveWeaponProficiencies(smith(2)).martial,
+    effectiveWeaponProficiencies(
+      mkChar({ characterClass: 'Artificier', level: 3, subclass: 'alchimiste' }),
+    ).martial,
+  ],
+  [true, false, false],
+);
+const smithSword = {
+  category: 'weapon',
+  name: 'Longsword +1',
+  nameFr: 'Épée longue +1',
+  rarity: 'uncommon',
+  magicBonus: 1,
+  damageDice: '1d8',
+  damageType: 'slashing',
+  properties: ['versatile'],
+};
+const smithMundane = {
+  ...smithSword,
+  name: 'Longsword',
+  nameFr: 'Épée longue',
+  rarity: 'none',
+  magicBonus: 0,
+};
+const smithStats = computeWeaponStats(smithSword, smith(5, { intelligence: 16 }));
+check(
+  'forgeron de guerre : arme magique → Intelligence (attaque et dégâts)',
+  [smithStats?.ability, smithStats?.attackBonus, smithStats?.damageStr, smithStats?.proficient],
+  ['intelligence', 7, '1d8+4', true],
+);
+check(
+  'forgeron de guerre : arme ordinaire → Force',
+  computeWeaponStats(smithMundane, smith(5, { intelligence: 16 }))?.ability,
+  'strength',
+);
+check(
+  'forgeron de guerre : INT ne remplace que si elle est meilleure (INT 8, FOR 16)',
+  computeWeaponStats(smithSword, smith(5, { intelligence: 8, strength: 16 }))?.ability,
+  'strength',
+);
+// Le remplacement porte sur l'attaque ET les dégâts : un gabarit « +DEX »
+// (arme finesse ou à distance) suit l'Intelligence retenue, comme « +FOR ».
+const smithRapier = {
+  ...smithSword,
+  name: 'Rapier +1',
+  nameFr: 'Rapière +1',
+  damageDice: '1d8+DEX+magie',
+  properties: ['finesse'],
+};
+const smithFencer = smith(5, { intelligence: 18, dexterity: 12 });
+check(
+  'forgeron de guerre : un gabarit « +DEX » suit l’Intelligence retenue (attaque et dégâts)',
+  [
+    computeWeaponStats(smithRapier, smithFencer)?.ability,
+    computeWeaponStats(smithRapier, smithFencer)?.attackBonus,
+    computeWeaponStats(smithRapier, smithFencer)?.damageStr,
+    // L'arme ORDINAIRE de la même fiche garde sa Dextérité.
+    computeWeaponStats(
+      {
+        ...smithRapier,
+        name: 'Rapier',
+        nameFr: 'Rapière',
+        rarity: 'none',
+        magicBonus: 0,
+        damageDice: '1d8+DEX',
+      },
+      smithFencer,
+    )?.damageStr,
+  ],
+  ['intelligence', 8, '1d8+5', '1d8+1'],
+);
+check(
+  'alchimiste : arme magique → Force (pas d’Apte au combat)',
+  computeWeaponStats(
+    smithSword,
+    mkChar({ characterClass: 'Artificier', level: 5, subclass: 'alchimiste', intelligence: 16 }),
+  )?.ability,
+  'strength',
+);
+
+// Expertise de l'outillage : niveau D'ARTIFICIER, pas classe de départ + total.
+const classLines = (cleric: number, artificier: number) => [
+  { classKey: 'Clerc', level: cleric },
+  { classKey: 'Artificier', level: artificier },
+];
+check(
+  'expertise de l’outillage : Clerc 5/Artificier 6 → oui ; Artificier 1/Clerc 9 → non ; Artificier 6 → oui',
+  [
+    hasAutomaticToolExpertise(
+      mkChar({ characterClass: 'Clerc', level: 11, classes: classLines(5, 6) }),
+    ),
+    hasAutomaticToolExpertise(
+      mkChar({ characterClass: 'Artificier', level: 10, classes: classLines(9, 1) }),
+    ),
+    hasAutomaticToolExpertise(mkChar({ characterClass: 'Artificier', level: 6 })),
+    hasAutomaticToolExpertise(mkChar({ characterClass: 'Artificier', level: 5 })),
+  ],
+  [true, false, true, false],
+);
+
+// Gabarits : modificateur sans signe, variables artificier, aucun double signe.
+const tplChar = mkChar({ characterClass: 'Artificier', level: 9, intelligence: 16 });
+const PACT_BOONS_ELSEWHERE = [
+  'occultiste-faveur-lame',
+  'occultiste-faveur-chaine',
+  'occultiste-faveur-grimoire',
+];
+check(
+  'gabarits : {{int_mod:abs}} sans signe, {{int_mod}} signé, save:/skill: intacts',
+  [
+    renderFeatureTemplate('1d8+{{int_mod:abs}} / {{int_mod}}', tplChar),
+    renderFeatureTemplate('{{save:int}} {{skill:perception}} {{inconnu}}', tplChar),
+  ],
+  ['1d8+3 / +3', '+3 +0 {{inconnu}}'],
+);
+check(
+  'gabarits artificier : stockage 6, canon 45, défenseur 50 (niv. 9, INT 16)',
+  renderFeatureTemplate('{{stored_spell_uses}} {{cannon_hp}} {{defender_hp}}', tplChar),
+  '6 45 50',
+);
+// L'homoncule suit le niveau D'ARTIFICIER : {{level}} (niveau total) donnait
+// 1 + mod INT + 10 à un Artificier 2/Magicien 8 au lieu de 1 + mod INT + 2.
+check(
+  'gabarits artificier : PV de l’homoncule = 1 + mod INT + niveau d’artificier (pas le total)',
+  [
+    renderFeatureTemplate('{{homunculus_hp}}', tplChar),
+    renderFeatureTemplate(
+      '{{homunculus_hp}}',
+      mkChar({
+        characterClass: 'Artificier',
+        level: 10,
+        intelligence: 18,
+        classes: [
+          { classKey: 'Artificier', level: 2 },
+          { classKey: 'Magicien', level: 8 },
+        ],
+      }),
+    ),
+  ],
+  ['13', '7'],
+);
+const doubled: string[] = [];
+for (const [cls, list] of Object.entries(CLASS_FEATURES)) {
+  for (const f of list) {
+    const out = renderFeatureTemplate(f.description, mkChar({ characterClass: cls, level: 20 }));
+    if (/\+\+|× [+-]/.test(out)) doubled.push(f.id);
+  }
+}
+for (const [cls, subs] of Object.entries(CLASS_SUBCLASSES)) {
+  for (const sub of subs) {
+    for (const f of sub.features) {
+      const out = renderFeatureTemplate(
+        f.description,
+        mkChar({ characterClass: cls, level: 20, subclass: sub.key }),
+      );
+      if (/\+\+|× [+-]/.test(out)) doubled.push(f.id);
+    }
+  }
+}
+check('gabarits : aucun double signe dans tout le catalogue', doubled, []);
+
+// Imprégnations : catalogue, paliers, bonus, correspondance EN.
+check(
+  'imprégnations : 10 entrées, ids uniques, préfixe artificier-imp-',
+  [ARTIFICER_INFUSIONS.length, new Set(ARTIFICER_INFUSIONS.map((i) => i.id)).size],
+  [10, 10],
+);
+check(
+  'imprégnations : chaque id a sa version anglaise (nom + description)',
+  ARTIFICER_INFUSIONS.filter((i) => !ARTIFICER_INFUSIONS_EN[i.id]?.name?.trim()).map((i) => i.id),
+  [],
+);
+check(
+  'imprégnations : bonus +1, +2 au niveau 10 pour les « améliorées » seulement',
+  [
+    infusionBonusAt(findArtificerInfusion('artificier-imp-arme-amelioree')?.effect, 3),
+    infusionBonusAt(findArtificerInfusion('artificier-imp-arme-amelioree')?.effect, 10),
+    infusionBonusAt(findArtificerInfusion('artificier-imp-arme-boomerang')?.effect, 20),
+    infusionBonusAt(findArtificerInfusion('artificier-imp-bouclier-repulsif')?.effect, 20),
+    infusionBonusAt(findArtificerInfusion('artificier-imp-serviteur-homoncule')?.effect, 20),
+    infusionBonusAt(undefined, 20),
+  ],
+  [1, 2, 1, 1, 0, 0],
+);
+check(
+  'imprégnations : prérequis niveau 6 ×4, répétable = Réplique d’objet magique seule',
+  [
+    ARTIFICER_INFUSIONS.filter((i) => i.prereqLevel === 6)
+      .map((i) => i.id)
+      .sort(),
+    ARTIFICER_INFUSIONS.filter((i) => i.repeatable).map((i) => i.id),
+  ],
+  [
+    [
+      'artificier-imp-arme-radiante',
+      'artificier-imp-armure-resistante',
+      'artificier-imp-bottes-du-sentier-sinueux',
+      'artificier-imp-bouclier-repulsif',
+    ],
+    ['artificier-imp-replique-d-objet-magique'],
+  ],
+);
+check(
+  'imprégnations : résolues par le catalogue de traits (niveau 2, sans compteur, classe Artificier)',
+  [
+    findClassFeature('artificier-imp-arme-amelioree')?.level,
+    findClassFeature('artificier-imp-arme-amelioree')?.resource,
+    findClassFeatureClass('artificier-imp-arme-amelioree'),
+    isArtificerInfusionId('artificier-imp-arme-amelioree'),
+    isArtificerInfusionId('occultiste-invo-armure-d-ombres'),
+  ],
+  [2, undefined, 'Artificier', true, false],
+);
+
+// Effets moteur : lancers gratuits au compteur du trait, sort stocké, table d'élixir.
+check(
+  'effets : restauration partielle gratuite (Alchimiste 9), sort stocké (niv. 11)',
+  [
+    findClassFeature('alchimiste-ingredients-revigorants')?.effects,
+    findClassFeature('artificier-objet-receptacle')?.effects,
+  ],
+  [[{ kind: 'free-cast', spell: 'lesser-restoration' }], [{ kind: 'stored-spell' }]],
+);
+// Maîtrise chimique (AideDD) : « une fois que vous avez lancé l'un ou l'autre de
+// ces sorts avec cette capacité, vous ne pouvez plus lancer ce sort de cette
+// manière avant d'avoir terminé un repos long » — un lancer PAR sort : deux
+// compteurs de 1, jamais une réserve partagée de 2.
+check(
+  'maîtrise chimique : capacité passive sans compteur, un compteur de 1 par sort (TCE)',
+  [
+    findClassFeature('alchimiste-maitrise-chimique')?.resource ?? null,
+    findClassFeature('alchimiste-maitrise-chimique')?.effects ?? null,
+    findClassFeature('alchimiste-maitrise-chimique-restauration')?.effects,
+    resourceMaxOf('alchimiste-maitrise-chimique-restauration', tplChar),
+    findClassFeature('alchimiste-maitrise-chimique-restauration')?.resource?.reset,
+    findClassFeature('alchimiste-maitrise-chimique-guerison')?.effects,
+    resourceMaxOf('alchimiste-maitrise-chimique-guerison', tplChar),
+  ],
+  [
+    null,
+    null,
+    [{ kind: 'free-cast', spell: 'greater-restoration' }],
+    1,
+    'long',
+    [{ kind: 'free-cast', spell: 'heal' }],
+    1,
+  ],
+);
+// Catalogue anglais : chaque capacité a sa version anglaise (les faveurs de pacte
+// sont traduites dans warlockInvocations.en.ts). Le générateur lit id / level /
+// name à la suite : une ligne `pool:` entre level et name doit passer aussi.
+// Les entrées hors 5e.tools (canon occulte, défenseur d'acier, maîtrise chimique)
+// ont UNE source, lue par le générateur et par ce contrôle : le catalogue généré
+// doit la porter à l'identique, sinon la prochaine régénération l'écraserait.
+const HAND_WRITTEN_EN = JSON.parse(
+  readFileSync(
+    resolve(import.meta.dirname, '../scripts/i18n/class-features-en.handwritten.json'),
+    'utf8',
+  ),
+) as Record<string, { name: string; description: string }>;
+check(
+  'catalogue EN : les entrées hors 5e.tools du générateur sont portées à l’identique',
+  Object.keys(HAND_WRITTEN_EN).filter(
+    (id) => JSON.stringify(CLASS_FEATURES_EN[id]) !== JSON.stringify(HAND_WRITTEN_EN[id]),
+  ),
+  [],
+);
+check(
+  'catalogue EN : chaque capacité du catalogue a sa version anglaise',
+  EVERY_FEATURE.map((f) => f.id).filter(
+    (id) => !CLASS_FEATURES_EN[id] && !PACT_BOONS_ELSEWHERE.includes(id),
+  ),
+  [],
+);
+check(
+  'élixir expérimental : table d6 de 6 lignes rendables',
+  [
+    findClassFeature('alchimiste-elixir-experimental')?.rollTable?.die,
+    (findClassFeature('alchimiste-elixir-experimental')?.rollTable?.rows ?? []).map((r) =>
+      renderFeatureTemplate(r, tplChar),
+    )[0],
+  ],
+  [6, 'Soins : le buveur regagne 2d4+3 PV.'],
+);
+
+// Feuille d'incantation : aperçus de spécialité (Artilleur 5, Alchimiste 5),
+// bonus du focaliseur imprégné, table d'élixir, éligibilité des objets.
+const specialist = (subclass: string, level: number, intelligence = 16): Character =>
+  mkChar({ characterClass: 'Artificier', level, subclass, intelligence });
+const artificerSpell = ['Artificier', 'Magicien'];
+check(
+  'arme à feu arcanique : 1d8 sur un sort d’artificier (Artilleur 5+), rien avant 5 ni hors artificier',
+  [
+    arcaneFirearmDie(specialist('artilleur', 5), artificerSpell, 'Artificier'),
+    arcaneFirearmDie(specialist('artilleur', 4), artificerSpell, 'Artificier'),
+    arcaneFirearmDie(specialist('artilleur', 5), artificerSpell, null),
+    arcaneFirearmDie(specialist('artilleur', 5), ['Magicien'], 'Magicien'),
+    arcaneFirearmDie(specialist('alchimiste', 5), artificerSpell, 'Artificier'),
+    arcaneFirearmDie(
+      mkChar({ characterClass: 'Magicien', level: 10, subclass: 'artilleur' }),
+      artificerSpell,
+      null,
+    ),
+  ],
+  [8, 0, 8, 0, 0, 0],
+);
+check(
+  'érudit alchimique : mod INT (min +1) aux soins et dégâts acide/feu/nécrotique/poison, rien ailleurs',
+  [
+    alchemicalSavantBonus(specialist('alchimiste', 5), artificerSpell, 'Artificier', {
+      healing: true,
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5), artificerSpell, 'Artificier', {
+      healing: false,
+      damageTypeEn: 'fire',
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5), artificerSpell, 'Artificier', {
+      healing: false,
+      damageTypeEn: 'necrotic',
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5), artificerSpell, 'Artificier', {
+      healing: false,
+      damageTypeEn: 'thunder',
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5), artificerSpell, 'Artificier', {
+      healing: false,
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5, 8), artificerSpell, 'Artificier', {
+      healing: true,
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 4), artificerSpell, 'Artificier', {
+      healing: true,
+    }),
+    alchemicalSavantBonus(specialist('alchimiste', 5), ['Magicien'], 'Magicien', { healing: true }),
+  ],
+  [3, 3, 3, 0, 0, 1, 0, 0],
+);
+check(
+  'aperçu de dégâts : la clé anglaise du type sert l’érudit alchimique',
+  spellDamageAtLevel(
+    {
+      level: 0,
+      damageJson: JSON.stringify({
+        damage_type: { index: 'fire' },
+        damage_at_character_level: { '1': '1d10', '5': '2d10' },
+      }),
+    },
+    0,
+    5,
+  ),
+  { dice: '2d10', typeFr: 'de feu', typeEn: 'fire', addsModifier: false },
+);
+check(
+  'un sort n’est d’artificier que sur une fiche d’artificier',
+  [
+    castAsArtificer(specialist('alchimiste', 5), ['Artificier'], 'Artificier'),
+    castAsArtificer(mkChar({ characterClass: 'Clerc', level: 5 }), ['Artificier'], 'Artificier'),
+  ],
+  [true, false],
+);
+const FOCUS = 'artificier-imp-focaliseur-arcanique-ameliore';
+const focusItem = (magicBonus: number, equipped = true) => ({
+  item: { infusionId: FOCUS, magicBonus },
+  equipped,
+});
+check(
+  'focaliseur arcanique amélioré : +1/+2 aux attaques avec un sort, jamais l’arme imprégnée',
+  [
+    infusedFocusAttackBonus([
+      focusItem(2),
+      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 }, equipped: true },
+      { item: { infusionId: null, magicBonus: 3 }, equipped: true },
+    ]),
+    infusedFocusAttackBonus([
+      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 }, equipped: true },
+    ]),
+    infusedFocusAttackBonus([]),
+  ],
+  [2, 0, 0],
+);
+check(
+  'focaliseur arcanique amélioré : seulement TENU, deux objets identiques ne se cumulent pas',
+  [
+    // Au fond du sac : rien.
+    infusedFocusAttackBonus([focusItem(2, false)]),
+    // Deux artificiers ont imprégné un focaliseur, les deux sont tenus : le
+    // plus puissant s'applique (effets combinés), jamais +1 +2.
+    infusedFocusAttackBonus([focusItem(1), focusItem(2), focusItem(1)]),
+  ],
+  [0, 2],
+);
+// Table d'élixir : 200 lancers restent dans la table et servent leur ligne.
+const elixirTable = findClassFeature('alchimiste-elixir-experimental')?.rollTable;
+const drawn = new Set<number>();
+let tableOk = !!elixirTable;
+if (elixirTable) {
+  for (let i = 0; i < 200; i++) {
+    const r = rollFeatureTable(elixirTable);
+    drawn.add(r.roll);
+    if (r.text !== elixirTable.rows[r.roll - 1]) tableOk = false;
+  }
+}
+check(
+  'élixir expérimental : 200 lancers de d6 servent chacun sa ligne, les 6 faces tombent',
+  [tableOk, [...drawn].sort()],
+  [true, [1, 2, 3, 4, 5, 6]],
+);
+// Éligibilité des objets (API et fiche lisent la même règle).
+const armeAme = findArtificerInfusion('artificier-imp-arme-amelioree')!;
+const boomerang = findArtificerInfusion('artificier-imp-arme-boomerang')!;
+const defense = findArtificerInfusion('artificier-imp-defense-amelioree')!;
+const focaliseur = findArtificerInfusion('artificier-imp-focaliseur-arcanique-ameliore')!;
+const resistante = findArtificerInfusion('artificier-imp-armure-resistante')!;
+const repulsif = findArtificerInfusion('artificier-imp-bouclier-repulsif')!;
+const epee = { category: 'weapon', name: 'Longsword', magicBonus: 0, rarity: 'none' };
+const cotte = { category: 'armor', name: 'Chain mail', magicBonus: 0, rarity: 'none' };
+const bouclier = {
+  category: 'armor',
+  name: 'Shield',
+  nameFr: 'Bouclier',
+  magicBonus: 0,
+  rarity: 'none',
+};
+// Bouclier custom au nom arbitraire : seul sa famille explicite le dit.
+const ecusGraves = { category: 'armor', name: 'Écus gravés', magicBonus: 0, rarity: 'none' };
+const dague = { ...epee, name: 'Dagger', properties: ['finesse', 'thrown'] };
+check(
+  'éligibilité : non magique, pas deux fois, arme / lancer / armure / focaliseur',
+  [
+    infusionTargetProblem(armeAme, epee),
+    infusionTargetProblem(armeAme, { ...epee, magicBonus: 1 }),
+    infusionTargetProblem(armeAme, { ...epee, rarity: 'rare', magicBonus: null }),
+    infusionTargetProblem(armeAme, { ...epee, infusionId: armeAme.id, rarity: 'rare' }),
+    infusionTargetProblem(armeAme, { ...epee, category: 'armor' }),
+    infusionTargetProblem(boomerang, epee),
+    infusionTargetProblem(boomerang, dague),
+    infusionTargetProblem(defense, { ...epee, category: 'armor' }),
+    infusionTargetProblem(defense, epee),
+    infusionTargetProblem(focaliseur, { category: 'gear', name: 'Baguette', nameFr: 'Baguette' }),
+    infusionTargetProblem(focaliseur, { category: 'gear', name: 'Wand', nameFr: 'Baguette' }),
+    infusionTargetProblem(focaliseur, { category: 'gear', name: 'Orb', nameFr: 'Orbe' }),
+    infusionTargetProblem(focaliseur, epee),
+    // Armure résistante : une armure, SANS les boucliers ; Bouclier répulsif :
+    // un bouclier, JAMAIS une armure ; Défense améliorée : les deux.
+    infusionTargetProblem(resistante, cotte),
+    infusionTargetProblem(resistante, bouclier),
+    infusionTargetProblem(repulsif, bouclier),
+    infusionTargetProblem(repulsif, cotte),
+    infusionTargetProblem(defense, bouclier),
+    infusionTargetProblem(repulsif, { ...ecusGraves, armorFamily: 'shield' }),
+    infusionTargetProblem(repulsif, ecusGraves),
+  ],
+  [
+    null,
+    'magical',
+    'magical',
+    'already-infused',
+    'not-weapon',
+    'not-thrown',
+    null,
+    null,
+    'not-armor',
+    null,
+    null,
+    'not-focus',
+    'not-focus',
+    null,
+    'not-body-armor',
+    null,
+    'not-shield',
+    null,
+    null,
+    'not-shield',
+  ],
 );
 
 console.log(failures === 0 ? '\n✅ All class-feature checks pass' : `\n❌ ${failures} failure(s)`);

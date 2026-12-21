@@ -582,6 +582,7 @@ const bouleDeFeu: any = {
 check('Boule de feu niveau 3 → 8d6 de feu', spellDamageAtLevel(bouleDeFeu, 3, 10), {
   dice: '8d6',
   typeFr: 'de feu',
+  typeEn: 'fire',
   addsModifier: false,
 });
 check('Boule de feu niveau 4 → 9d6 (upcast)', spellDamageAtLevel(bouleDeFeu, 4, 10).dice, '9d6');
@@ -600,11 +601,12 @@ const armeSpirituelle: any = {
 check(
   'Arme spirituelle : « 1d8 + MOD » → dés nus + drapeau addsModifier (le placeholder ne fuit jamais)',
   spellDamageAtLevel(armeSpirituelle, 2, 10),
-  { dice: '1d8', typeFr: 'de force', addsModifier: true },
+  { dice: '1d8', typeFr: 'de force', typeEn: 'force', addsModifier: true },
 );
 check('Arme spirituelle niveau 4 → 2d8 + mod', spellDamageAtLevel(armeSpirituelle, 4, 10), {
   dice: '2d8',
   typeFr: 'de force',
+  typeEn: 'force',
   addsModifier: true,
 });
 const rayonFeu: any = {
@@ -618,6 +620,7 @@ check('Sort mineur niveau 10 → 2d10 (palier 5)', spellDamageAtLevel(rayonFeu, 
 check('Sort sans dégâts → null', spellDamageAtLevel({ level: 1, damageJson: null } as any, 1, 10), {
   dice: null,
   typeFr: null,
+  typeEn: null,
   addsModifier: false,
 });
 

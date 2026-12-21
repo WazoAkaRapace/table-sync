@@ -330,6 +330,13 @@
       "when": 1797849016167,
       "tag": "0046_messy_human_robot",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1797857606405,
+      "tag": "0047_unusual_the_anarchist",
+      "breakpoints": true
     }
   ]
 }

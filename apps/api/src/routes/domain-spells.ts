@@ -63,7 +63,9 @@ export async function domainSpellRoutes(app: FastifyInstance) {
                         ? (char.druid_circle ?? null)
                         : findClass(char.character_class)?.name === 'Paladin'
                           ? (char.sacred_oath ?? null)
-                          : null,
+                          : findClass(char.character_class)?.name === 'Artificier'
+                            ? (char.subclass ?? null)
+                            : null,
                 },
               ]
             : [];
@@ -81,6 +83,10 @@ export async function domainSpellRoutes(app: FastifyInstance) {
           groups.push(...tag(bonusPreparedSpells('Druide', char.land_circle, line.level)));
         } else if (name === 'Paladin' && line.subclassKey) {
           groups.push(...tag(bonusPreparedSpells('Paladin', line.subclassKey, line.level)));
+        } else if (name === 'Artificier' && line.subclassKey) {
+          // Sorts de spécialité (Alchimiste, Artilleur, Forgeron de guerre) :
+          // toujours préparés, hors limite — sorts d'artificier (INT).
+          groups.push(...tag(bonusPreparedSpells('Artificier', line.subclassKey, line.level)));
         }
       }
       const domainSpells: Array<Spell & { domainLevel: number; sourceClass: string }> = [];

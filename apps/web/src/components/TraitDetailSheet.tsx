@@ -5,6 +5,7 @@
  * tête (compteur parent, restant / max, recharge). Présentation pure —
  * l'appelant fournit les textes déjà traduits et rendus.
  */
+import type { ReactNode } from 'react';
 import { Glyph } from './Glyph';
 import { BottomSheet, Chip } from './ui';
 
@@ -31,10 +32,12 @@ interface Props {
   pool: TraitDetailPool | null;
   /** Description rendue (variables de modèle remplacées). */
   description: string;
+  /** Complément de lecture sous le texte — la table aléatoire d'une capacité. */
+  children?: ReactNode;
   onClose: () => void;
 }
 
-export function TraitDetailSheet({ open, title, pool, description, onClose }: Props) {
+export function TraitDetailSheet({ open, title, pool, description, children, onClose }: Props) {
   if (!open) return null;
   const glyph = pool?.isPvPool ? 'heart' : 'spark';
 
@@ -59,6 +62,7 @@ export function TraitDetailSheet({ open, title, pool, description, onClose }: Pr
         <p className="max-w-[70ch] text-sm leading-relaxed text-ink-700 whitespace-pre-line">
           {description}
         </p>
+        {children}
       </div>
     </BottomSheet>
   );

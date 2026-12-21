@@ -14,7 +14,11 @@ import { cols } from '../../db/projections.ts';
 import { characterClasses } from '../../db/schema.ts';
 import { replaceCharacterClasses, validateClassEntries } from '../lib/character-classes.ts';
 
-export function applyLegacyClassFields(char: any, body: PatchCharacterPayload): void {
+export function applyLegacyClassFields(
+  char: any,
+  body: PatchCharacterPayload,
+  announce: { userId: number },
+): void {
   // --- Champs de classe « plats » (rétrocompat mono-classe) : les reporter
   // sur les lignes de classe, qui font foi pour le moteur (multiclassage).
   // Une fiche multiclassée s'édite via classes[] — un `level` seul sur une
@@ -123,6 +127,11 @@ export function applyLegacyClassFields(char: any, body: PatchCharacterPayload): 
     const validated = validateClassEntries(entries);
     // Une fiche héritée peut dévier du catalogue (sous-classe hors palier) :
     // on synchronise seulement l'état valide, sans rejeter l'écriture.
-    if (validated.ok) replaceCharacterClasses(char.id, validated.entries);
+    if (validated.ok) {
+      replaceCharacterClasses(char.id, validated.entries, {
+        partyId: char.party_id,
+        userId: announce.userId,
+      });
+    }
   }
 }

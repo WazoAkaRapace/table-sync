@@ -200,7 +200,7 @@ export async function characterUpdateRoutes(app: FastifyInstance) {
       if (body.classes !== undefined) {
         const validated = validateClassEntries(body.classes);
         if (!validated.ok) return reply.code(400).send({ error: validated.error });
-        replaceCharacterClasses(char.id, validated.entries);
+        replaceCharacterClasses(char.id, validated.entries, { partyId: char.party_id, userId });
       }
       // Espèce modifiée sans vitesse explicite : la vitesse de base SUIT
       // l'espèce tant que le joueur ne l'a pas personnalisée. « Pas touchée »
@@ -251,6 +251,9 @@ export async function characterUpdateRoutes(app: FastifyInstance) {
                     strMin: r.str_min,
                     nameFr: r.name_fr,
                     name: r.name,
+                    baseArmor: r.base_armor,
+                    armorFamily: r.armor_family,
+                    magicBonus: r.magic_bonus,
                   },
                   equipped: true,
                 })),
@@ -566,7 +569,7 @@ export async function characterUpdateRoutes(app: FastifyInstance) {
 
       // Champs de classe « plats » (rétrocompat mono-classe) : reportés sur les
       // lignes de classe par ./classes.ts (déplacement pur, phase 4).
-      applyLegacyClassFields(char, body);
+      applyLegacyClassFields(char, body, { userId });
 
       if (hpMirrorTargets.length > 0) {
         bus.emitChange({

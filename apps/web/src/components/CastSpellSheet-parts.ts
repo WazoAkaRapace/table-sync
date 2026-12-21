@@ -22,6 +22,7 @@ export interface CastSpellSheetProps {
    *  de classe (multiclassage), pas le seul niveau total. */
   character?: CharacterClassSource & {
     charisma?: number | null;
+    intelligence?: number | null;
     level?: number | null;
     name?: string | null;
     portraitUrl?: string | null;
@@ -35,6 +36,13 @@ export interface CastSpellSheetProps {
   currentEffectiveAc?: number;
   /** Modificateur de DEX — formules « 13 + DEX » (Armure de mage). */
   dexMod?: number;
+  /** Classe d'origine du sort sur sa rangée (multiclassage) — les aperçus de
+   *  spécialité d'artificier ne s'appliquent qu'aux sorts D'ARTIFICIER ;
+   *  absent (aperçu du catalogue), la liste du sort tranche. */
+  classSource?: string | null;
+  /** Bonus aux jets d'attaque avec un sort porté par l'équipement (Focaliseur
+   *  arcanique amélioré, imprégnation) — s'ajoute à chaque ligne de lanceur. */
+  attackBonus?: number;
   /** Lancers gratuits 1/RL des manifestations free-cast et Arcanum : clé =
    * slug du sort, valeur = { featureId, counterCurrent, label }. */
   freeCasts?: Record<string, { featureId: number; counterCurrent: number; label: string }>;

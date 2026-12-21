@@ -1,5 +1,5 @@
 // déplacement pur depuis CharacterSpellsTab.tsx (ratchet R1)
-import type { Character, Spell } from '@table-sync/shared';
+import type { Character, InventoryEntry, Spell } from '@table-sync/shared';
 
 export interface Props {
   character: Character;
@@ -15,6 +15,10 @@ export interface Props {
    *  base de l'annonce « CA X → Y » (le bandeau la possède déjà, la page la
    *  recalcule pour l'onglet). */
   currentEffectiveAc?: number;
+  /** Toutes les lignes d'inventaire de la fiche — les objets imprégnés tenus
+   *  portent des bonus à l'attaque avec un sort (Focaliseur arcanique
+   *  amélioré). */
+  heldItems?: InventoryEntry[];
 }
 
 export type DomainSpell = Spell & { domainLevel: number; sourceClass?: string };
