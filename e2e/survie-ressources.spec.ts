@@ -45,10 +45,7 @@ gmTest(
     await expect(sections.nth(3)).toHaveText('Personnalisé');
     await expect(page.getByText('Ressource perso')).toBeVisible();
     // Le stepper − décrémente et persiste (5 → 4)
-    await page
-      .getByRole('button', { name: /Ressource perso/ })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Dépenser Ressource perso', exact: true }).click();
     await expect(page.getByText(/4\s*\/\s*5/).first()).toBeVisible();
   },
 );

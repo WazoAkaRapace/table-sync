@@ -209,9 +209,12 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.status, 200, 'levée par le propriétaire → 200');
 
   // ---------- features (owner-or-gm + check membre) ----------
+  // Corps VALIDE, comme les autres écritures de ce module : depuis le schéma
+  // TypeBox de la route (ressources partagées), un corps invalide rend 400
+  // AVANT la porte d'accès — ici on épingle la porte, pas la validation.
   r = await api(base, 'POST', `/api/characters/${char.id}/features`, {
     token: outsider.token,
-    body: {},
+    body: { title: 'Trait' },
   });
   eq(r.status, 403, 'feature hors groupe → 403');
   eq(r.data.error, 'not a member', 'feature hors groupe : message membre');

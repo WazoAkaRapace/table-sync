@@ -1,5 +1,31 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-21",
+    "title": "ressources partagées en survie",
+    "items": [
+      "Un compteur partagé liste sous lui tout ce qu'il permet de faire.",
+      "Une utilisation s'ouvre en feuille pour relire son texte sans quitter Survie.",
+      "Un trait personnalisé peut puiser dans un compteur existant."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-21",
+    "title": "libellés manquants",
+    "items": [
+      "Le bouton d'enregistrement de plusieurs formulaires affiche son libellé au lieu d'un code interne.",
+      "Le bouton de fermeture des fenêtres porte un nom pour les lecteurs d'écran.",
+      "L'état de synchronisation de l'en-tête et de l'écran de table s'affiche en clair (« Hors ligne », « Connexion… »).",
+      "Les boutons Annuler, Supprimer et Réessayer de quelques fenêtres affichent leur libellé.",
+      "Les états de chargement affichent « Chargement… » au lieu d'un code interne.",
+      "Le titre d'une fiche de monstre affiche « Monstre » en attendant son nom.",
+      "Le lien « Accueil » et le bouton « Se déconnecter » de l'en-tête sont nommés pour les lecteurs d'écran."
+    ]
+  },
+  {
     "version": "2026.12.15-11",
     "sha": "a9b9bfd3",
     "date": "2026-12-15",

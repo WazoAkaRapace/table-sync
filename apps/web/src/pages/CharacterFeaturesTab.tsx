@@ -7,45 +7,34 @@ import {
   type Character,
   type CharacterFeature,
   classesOf,
-  classLevelOf,
-  DND_CLASSES,
-  eldritchInvocationsCount,
   FEATURE_CATEGORY_LABELS_FR,
   type FeatureCategory,
   findClass,
   renderFeatureTemplate,
   TEMPLATE_VARIABLES,
 } from '@table-sync/shared';
+import type { WarlockInvocation } from '@table-sync/shared/warlockInvocations';
 import {
-  type PactBoon,
-  WARLOCK_INVOCATIONS,
-  type WarlockInvocation,
-} from '@table-sync/shared/warlockInvocations';
-import {
-  CLASS_FEATURES,
-  CLASS_SUBCLASSES,
   type ClassFeatureDef,
   effectiveFeatureReset,
   type FeatureResetType,
   findClassFeature,
   findClassFeatureClass,
-  nextClassFeatureGains,
+  groupFeaturePools,
 } from '@table-sync/shared/classFeatures';
 import { Glyph } from '../components/Glyph';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import { SortableCard, SortableGrid } from '../components/SortableGrid';
-import { ConfirmButton, EmptyState, Modal } from '../components/ui';
-import { classNameLabel, featureCategoryLabel } from '../i18n/labels';
+import { Chip, ConfirmButton, EmptyState, Modal } from '../components/ui';
+import { featureCategoryLabel } from '../i18n/labels';
 import { useOwnEchoGuard, useResyncOnReconnect, useSyncEvent } from '../sync';
-
+import { CatalogCard } from './CharacterCatalogCard';
 import {
   TEMPLATE_VAR_KEYS,
   featDesc,
   featName,
-  defDesc,
-  defName,
   useEnFeatureNames,
 } from './CharacterFeaturesTab-lib';
 
@@ -90,6 +79,9 @@ export default function CharacterFeaturesTab({
   const [counterMax, setCounterMax] = useState('');
   const [resetShort, setResetShort] = useState(false);
   const [resetLong, setResetLong] = useState(false);
+  // Ressource partagée : rattachement manuel à un compteur du personnage
+  // ('' = aucun — le trait garde son propre compteur)
+  const [poolOwnerId, setPoolOwnerId] = useState('');
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -135,6 +127,7 @@ export default function CharacterFeaturesTab({
     setCounterMax('');
     setResetShort(false);
     setResetLong(false);
+    setPoolOwnerId('');
     setShowTemplateHelp(false);
     setShowModal(true);
   };
@@ -157,6 +150,7 @@ export default function CharacterFeaturesTab({
     setCategory(feature.category);
     setDescription(feature.description ?? '');
     setCounterMax(feature.counterMax ? String(feature.counterMax) : '');
+    setPoolOwnerId(feature.poolOwnerId != null ? String(feature.poolOwnerId) : '');
     // Cases initialisées sur la recharge EFFECTIVE : choix du joueur s'il y en a
     // un, sinon la règle SRD du catalogue au niveau de la classe qui accorde
     // la capacité (multiclassage)
@@ -172,8 +166,10 @@ export default function CharacterFeaturesTab({
       onError(t('traits.le.titre.est.requis'));
       return;
     }
+    // Rattaché à un compteur partagé : le trait n'a plus de compteur propre.
+    const poolId = poolOwnerId === '' ? null : Number(poolOwnerId);
     const cm = counterMax.trim() ? Math.max(0, Number(counterMax)) : null;
-    const cmVal = cm !== null && cm > 0 ? cm : null;
+    const cmVal = poolId !== null ? null : cm !== null && cm > 0 ? cm : null;
     // Un repos court inclut le repos long : court ⇒ les deux. Décochées = manuel.
     let resetType: FeatureResetType | null = !cmVal
       ? null
@@ -205,6 +201,7 @@ export default function CharacterFeaturesTab({
           description: description.trim() || null,
           counterMax: cmVal,
           resetType,
+          poolOwnerId: poolId,
         });
       } else {
         ownEcho.stamp();
@@ -214,6 +211,7 @@ export default function CharacterFeaturesTab({
           description: description.trim() || undefined,
           counterMax: cmVal ?? undefined,
           resetType,
+          poolOwnerId: poolId,
         });
       }
       setShowModal(false);
@@ -274,6 +272,17 @@ export default function CharacterFeaturesTab({
   const addFromCatalog = async (def: ClassFeatureDef) => {
     try {
       ownEcho.stamp();
+      // Ressource partagée : ajouter une utilisation ajoute d'office son
+      // compteur s'il manque — sans lui, rien ne la range dans Survie.
+      const ownerDef = def.pool ? findClassFeature(def.pool) : null;
+      if (ownerDef && !features.some((f) => f.catalogId === ownerDef.id)) {
+        await api.post(`/api/characters/${charId}/features`, {
+          title: ownerDef.name,
+          category: 'class',
+          description: ownerDef.description,
+          catalogId: ownerDef.id,
+        });
+      }
       await api.post(`/api/characters/${charId}/features`, {
         title: def.name,
         category: 'class',
@@ -305,6 +314,23 @@ export default function CharacterFeaturesTab({
       onError(t('traits.erreur.d.ajout.depuis.le.catalogue'));
     }
   };
+
+  // Ressources partagées : par ligne qui porte un compteur, ses utilisations —
+  // et la réciproque, pour la pastille « puise dans … » d'un trait.
+  const poolUses = useMemo(() => groupFeaturePools(features), [features]);
+  const poolOwnerOf = useMemo(() => {
+    const out = new Map<number, CharacterFeature>();
+    for (const [ownerId, uses] of poolUses) {
+      const owner = features.find((f) => f.id === ownerId);
+      if (owner) for (const use of uses) out.set(use.id, owner);
+    }
+    return out;
+  }, [features, poolUses]);
+  // Candidates au rattachement manuel : les lignes à compteur, hors le trait édité.
+  const poolOwners = features.filter((f) => (f.counterMax ?? 0) > 0 && f.id !== editing?.id);
+  // Utilisation du catalogue : le compteur que la règle SRD lui donne (lecture seule).
+  const catalogPoolId = editing?.catalogId ? findClassFeature(editing.catalogId)?.pool : undefined;
+  const catalogPoolDef = catalogPoolId ? findClassFeature(catalogPoolId) : null;
 
   // Group features by category
   const categories = Object.keys(FEATURE_CATEGORY_LABELS_FR) as FeatureCategory[];
@@ -493,6 +519,28 @@ export default function CharacterFeaturesTab({
                               );
                             })()}
 
+                          {/* Ressource partagée : ce trait puise dans un compteur… */}
+                          {poolOwnerOf.has(feature.id) && (
+                            <Chip
+                              tone="gold"
+                              soft
+                              className="self-start gap-1"
+                              title={t('traits.utilise.le.compteur.de', {
+                                pool_title: featName(poolOwnerOf.get(feature.id)!),
+                              })}
+                            >
+                              <Glyph name="link" /> {featName(poolOwnerOf.get(feature.id)!)}
+                            </Chip>
+                          )}
+                          {/* …ou ce compteur a des utilisations, listées sous lui dans Survie */}
+                          {(poolUses.get(feature.id)?.length ?? 0) > 0 && (
+                            <Chip tone="gold" soft className="self-start gap-1">
+                              <Glyph name="spark" />{' '}
+                              {t('traits.utilisations', {
+                                count: poolUses.get(feature.id)!.length,
+                              })}
+                            </Chip>
+                          )}
                           <span
                             className={`inline-block self-start text-[10px] px-2 py-0.5 rounded-full border ${CATEGORY_COLORS[feature.category]}`}
                           >
@@ -542,6 +590,37 @@ export default function CharacterFeaturesTab({
             </select>
           </label>
 
+          {/* Ressource partagée : un trait peut puiser dans un compteur existant
+              (Conduit divin, ki…) — il n'a alors pas de compteur propre. Une
+              utilisation du catalogue suit sa règle : lien en lecture seule. */}
+          {catalogPoolDef && poolOwnerId === '' ? (
+            <p className="text-xs text-ink-500 bg-gold-100/60 border border-gold-300 rounded-lg px-3 py-2">
+              <Glyph name="link" className="text-gold-700" />{' '}
+              {t('traits.compteur.partage.catalogue', {
+                pool_title: featName({ title: catalogPoolDef.name, catalogId: catalogPoolDef.id }),
+              })}
+            </p>
+          ) : poolOwners.length > 0 ? (
+            <label className="block">
+              <span className="label">{t('traits.compteur.partage')}</span>
+              <select
+                className="input"
+                value={poolOwnerId}
+                onChange={(e) => setPoolOwnerId(e.target.value)}
+              >
+                <option value="">{t('traits.compteur.partage.aucun')}</option>
+                {poolOwners.map((owner) => (
+                  <option key={owner.id} value={String(owner.id)}>
+                    {featName(owner)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {poolOwnerId !== '' && (
+            <p className="text-xs text-ink-400">{t('traits.compteur.partage.aide')}</p>
+          )}
+
           <label className="block">
             <span className="label">{t('traits.description')}</span>
             <textarea
@@ -552,29 +631,31 @@ export default function CharacterFeaturesTab({
             />
           </label>
 
-          {/* Charge counter (optional) */}
-          <label className="block">
-            <span className="label">{t('traits.compteur.de.charges.optionnel')}</span>
-            <input
-              type="number"
-              min={0}
-              className="input"
-              value={counterMax}
-              onChange={(e) => setCounterMax(e.target.value)}
-              placeholder={t('traits.laisser.vide.pour.aucun.compteur')}
-            />
-            <p className="text-xs text-ink-400 mt-1">
-              {t('traits.pour.les.points.de.ki.utilisations')}
-              {counterMax && Number(counterMax) > 0
-                ? ` ${t('traits.le.compteur.demarre.au.maximum')}`
-                : ''}
-            </p>
-          </label>
+          {/* Charge counter (optional) — absent quand le trait puise dans un compteur partagé */}
+          {poolOwnerId === '' && (
+            <label className="block">
+              <span className="label">{t('traits.compteur.de.charges.optionnel')}</span>
+              <input
+                type="number"
+                min={0}
+                className="input"
+                value={counterMax}
+                onChange={(e) => setCounterMax(e.target.value)}
+                placeholder={t('traits.laisser.vide.pour.aucun.compteur')}
+              />
+              <p className="text-xs text-ink-400 mt-1">
+                {t('traits.pour.les.points.de.ki.utilisations')}
+                {counterMax && Number(counterMax) > 0
+                  ? ` ${t('traits.le.compteur.demarre.au.maximum')}`
+                  : ''}
+              </p>
+            </label>
+          )}
 
           {/* Recharge aux repos — pour TOUS les traits à compteur : les cases sont
               pré-cochées sur la règle SRD pour un trait du catalogue, et le choix
               du joueur n'est mémorisé que s'il s'en écarte */}
-          {counterMax.trim() !== '' && Number(counterMax) > 0 && (
+          {poolOwnerId === '' && counterMax.trim() !== '' && Number(counterMax) > 0 && (
             <div className="bg-parchment-50 rounded-lg p-3 border border-parchment-200 space-y-1.5">
               <span className="text-xs font-medium text-ink-500 block">
                 {t('traits.le.compteur.se.restaure.aux.repos')}
@@ -677,406 +758,6 @@ export default function CharacterFeaturesTab({
           </div>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-// ---------- Catalogue SRD (capacités par classe/niveau) ----------
-
-function resetLabel(
-  def: ClassFeatureDef,
-  character: Character,
-  t: (key: string) => string,
-): string | null {
-  if (!def.resource) return null;
-  const owner = findClassFeatureClass(def.id);
-  const ownerLevel = owner
-    ? (classesOf(character).find((c) => findClass(c.classKey)?.name === owner)?.level ??
-      character.level ??
-      1)
-    : (character.level ?? 1);
-  const short =
-    def.resource.reset === 'short' ||
-    (def.resource.shortFromLevel !== undefined && ownerLevel >= def.resource.shortFromLevel);
-  const unit = def.resource.unit === 'PV' ? ` ${t('sorts.pv')}` : '';
-  const rest = short ? t('traits.recharge.court') : t('traits.recharge.long');
-  return `${unit || t('traits.util')}${rest}`;
-}
-
-function CatalogCard({
-  character,
-  addedCatalogIds,
-  onAdd,
-  onAddInvocation,
-}: {
-  character: Character;
-  addedCatalogIds: Set<string>;
-  onAdd: (def: ClassFeatureDef) => Promise<void>;
-  onAddInvocation: (inv: WarlockInvocation) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const ownLines = classesOf(character);
-  const charClassName =
-    findClass(character.characterClass)?.name ?? ownLines[0]?.classKey ?? 'Guerrier';
-  const [cls, setCls] = useState(charClassName);
-  const [subFilter, setSubFilter] = useState('base');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [addingId, setAddingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setCls(charClassName);
-    setSubFilter('base');
-  }, [charClassName]);
-
-  // Multiclassage : le verrou « acquis » se juge au niveau de LA ligne de
-  // classe parcourue, pas au niveau total du personnage.
-  const ownLine = ownLines.find((c) => findClass(c.classKey)?.name === cls);
-  const level = ownLine?.level ?? 0;
-  const isOwnClass = level > 0;
-  const subclasses = CLASS_SUBCLASSES[cls] ?? [];
-  const defs: ClassFeatureDef[] =
-    subFilter === 'base'
-      ? (CLASS_FEATURES[cls] ?? [])
-      : (subclasses.find((s) => s.key === subFilter)?.features ?? []);
-  const sorted = [...defs].sort((a, b) => a.level - b.level);
-
-  // Prochaines acquisitions : une par ligne de classe (multiclassage)
-  const nextGains = nextClassFeatureGains(character);
-
-  const add = async (def: ClassFeatureDef) => {
-    setAddingId(def.id);
-    try {
-      await onAdd(def);
-    } finally {
-      setAddingId(null);
-    }
-  };
-
-  // ---------- Manifestations occultes (sous-section Occultiste) ----------
-  // Visible dès que le personnage EST occultiste (pas seulement quand le
-  // catalogue affiche la classe). Compteur borné au niveau d'occultiste,
-  // prérequis de niveau/pacte grisés avec la raison — orange règle, or magie.
-  const warlockLevel = classLevelOf(character, 'Occultiste');
-  const isWarlock = warlockLevel > 0;
-  const invocationMax = isWarlock ? eldritchInvocationsCount(warlockLevel) : 0;
-  const knownInvocationIds = new Set(
-    WARLOCK_INVOCATIONS.map((i) => i.id).filter((id) => addedCatalogIds.has(id)),
-  );
-  const invocationKnown = knownInvocationIds.size;
-  // Faveur de pacte posée (prérequis pacte des manifestations) — les traits
-  // mutex occultiste-faveur-* existants servent de vérité.
-  const hasBoon = (boon: PactBoon) => addedCatalogIds.has(`occultiste-faveur-${boon}`);
-  const addInvocationRow = async (inv: WarlockInvocation) => {
-    setAddingId(inv.id);
-    try {
-      await onAddInvocation(inv);
-    } finally {
-      setAddingId(null);
-    }
-  };
-
-  return (
-    <div className="card p-4" data-tuto="traits-catalogue">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-2 text-sm font-semibold text-ink-700 hover:text-blood-400 transition-colors inline-flex min-h-11 py-1"
-          aria-expanded={open}
-        >
-          <span aria-hidden="true">
-            <Glyph name="book" />
-          </span>
-          {t('traits.catalogue.de.classe')}
-          <span className="text-xs font-normal text-ink-400">{open ? '▼' : '▶'}</span>
-        </button>
-        {nextGains.length > 0 && (
-          <span className="text-[11px] text-ink-500 text-right">
-            {nextGains
-              .map(
-                (g) =>
-                  `${ownLines.length > 1 ? `${classNameLabel(g.classKey)} ` : ''}${t('traits.niveau.abrege', { level: g.nextLevel })} : ${g.features
-                    .map((f) => defName(f))
-                    .join(', ')}`,
-              )
-              .join(' — ')}
-          </span>
-        )}
-      </div>
-
-      {open && (
-        <div className="mt-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-ink-500">
-              {t('traits.classe')}
-              <select
-                className="input py-1 text-xs w-auto"
-                value={cls}
-                onChange={(e) => {
-                  setCls(e.target.value);
-                  setSubFilter('base');
-                }}
-                aria-label={t('traits.classe.du.catalogue')}
-              >
-                {DND_CLASSES.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {classNameLabel(c.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {subclasses.length > 0 && (
-              <label className="flex items-center gap-1.5 text-xs text-ink-500">
-                {t('traits.voie')}
-                <select
-                  className="input py-1 text-xs w-auto"
-                  value={subFilter}
-                  onChange={(e) => setSubFilter(e.target.value)}
-                  aria-label={t('traits.sous.classe.du.catalogue')}
-                >
-                  <option value="base">{t('traits.classe.de.base')}</option>
-                  {subclasses.map((s) => (
-                    <option key={s.key} value={s.key}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-
-          <div className="divide-y divide-parchment-100 rounded-lg border border-parchment-200 overflow-hidden">
-            {sorted.length === 0 && (
-              <p className="text-xs text-ink-400 p-3">
-                {t('traits.aucune.capacite.cataloguee.ici')}
-              </p>
-            )}
-            {sorted.map((def) => {
-              const added = addedCatalogIds.has(def.id);
-              const locked = isOwnClass && def.level > level;
-              const expanded = expandedId === def.id;
-              const reset = resetLabel(def, character, t);
-              return (
-                <div key={def.id} className="bg-parchment-50/60">
-                  <div className="flex items-center gap-2 px-3 py-2">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId(expanded ? null : def.id)}
-                      className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                      aria-expanded={expanded}
-                    >
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                          isOwnClass && def.level <= level
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-parchment-200 text-ink-500'
-                        }`}
-                      >
-                        {t('traits.niv.level', { level: def.level })}
-                      </span>
-                      <span className="text-sm font-medium text-ink-800 truncate">
-                        {defName(def)}
-                      </span>
-                      {def.native && (
-                        <span className="text-[10px] text-ink-400 italic shrink-0">
-                          {t('traits.gere.par.la.fiche')}
-                        </span>
-                      )}
-                      {reset && (
-                        <span
-                          className="text-[10px] text-blood-500 shrink-0"
-                          title={
-                            def.resource?.reset === 'short'
-                              ? t('traits.recupere.apres.un.repos.court.ou.long')
-                              : t('traits.recupere.apres.un.repos.long')
-                          }
-                        >
-                          ↻ {reset}
-                        </span>
-                      )}
-                    </button>
-                    {added ? (
-                      <span className="text-xs text-green-700 font-semibold shrink-0 inline-flex items-center gap-0.5">
-                        <Glyph name="check" /> {t('traits.ajoute')}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => add(def)}
-                        disabled={locked || addingId === def.id}
-                        className={`text-xs px-2 py-1 rounded-lg shrink-0 transition-colors ${
-                          locked
-                            ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-                            : 'bg-blood-600 text-white hover:bg-blood-700 disabled:opacity-50'
-                        }`}
-                        title={
-                          locked
-                            ? t('traits.necessite.le.niveau', { level: def.level })
-                            : t('traits.ajouter.aux.traits')
-                        }
-                      >
-                        {locked
-                          ? t('traits.niv.level', { level: def.level })
-                          : addingId === def.id
-                            ? '…'
-                            : t('traits.ajouter')}
-                      </button>
-                    )}
-                  </div>
-                  {expanded && (
-                    <p className="text-xs text-ink-600 px-3 pb-2.5 leading-relaxed whitespace-pre-line">
-                      {renderFeatureTemplate(defDesc(def), character)}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* — Sous-section Manifestations occultes (uniquement Occultiste) — */}
-          {isWarlock && (
-            <div className="rounded-lg border border-gold-300 overflow-hidden mt-3">
-              <div className="flex items-center justify-between gap-2 bg-gold-50 px-3 py-2">
-                <h4 className="text-sm font-semibold text-ink-800">
-                  {t('traits.manifestations.occultes')}
-                </h4>
-                <span
-                  className="text-xs font-bold tabular-nums text-gold-700"
-                  data-tuto="manifestations-compteur"
-                >
-                  {t('traits.manifestations.compteur', {
-                    known: invocationKnown,
-                    max: invocationMax,
-                  })}
-                </span>
-              </div>
-              {invocationKnown >= invocationMax && (
-                <p className="px-3 py-2 text-xs text-orange-700 bg-orange-50 border-t border-orange-200">
-                  {t('traits.manifestations.plafond')}
-                </p>
-              )}
-              <div className="divide-y divide-parchment-100">
-                {[...WARLOCK_INVOCATIONS]
-                  .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-                  .map((inv) => {
-                    const added = knownInvocationIds.has(inv.id);
-                    const levelLocked =
-                      inv.prereqLevel !== undefined && warlockLevel < inv.prereqLevel;
-                    const pactLocked = inv.prereqPact !== undefined && !hasBoon(inv.prereqPact);
-                    const locked = !added && (levelLocked || pactLocked);
-                    const atCap = !added && !locked && invocationKnown >= invocationMax;
-                    return (
-                      <div key={inv.id} className="bg-parchment-50/60">
-                        <div className="flex items-center gap-2 px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedId(expandedId === inv.id ? null : inv.id)}
-                            className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                            aria-expanded={expandedId === inv.id}
-                          >
-                            <span className="text-sm font-medium text-ink-800 truncate">
-                              {defName(inv)}
-                            </span>
-                            {levelLocked && (
-                              <span
-                                className="text-[10px] text-orange-700 shrink-0 font-medium"
-                                title={t('traits.manifestations.raison.niveau', {
-                                  level: inv.prereqLevel,
-                                })}
-                              >
-                                {t('traits.manifestations.raison.niveau', {
-                                  level: inv.prereqLevel,
-                                })}
-                              </span>
-                            )}
-                            {pactLocked && (
-                              <span
-                                className="text-[10px] text-orange-700 shrink-0 font-medium"
-                                title={t('traits.manifestations.raison.pacte', {
-                                  pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                })}
-                              >
-                                {t('traits.manifestations.raison.pacte', {
-                                  pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                })}
-                              </span>
-                            )}
-                          </button>
-                          {added ? (
-                            <span className="text-xs text-green-700 font-semibold shrink-0">
-                              {t('traits.ajoute')}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => addInvocationRow(inv)}
-                              disabled={locked || atCap || addingId === inv.id}
-                              className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
-                                locked || atCap
-                                  ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-                                  : 'bg-gold-500 text-white hover:bg-gold-600 disabled:opacity-50'
-                              }`}
-                              title={
-                                locked
-                                  ? levelLocked
-                                    ? t('traits.manifestations.raison.niveau', {
-                                        level: inv.prereqLevel,
-                                      })
-                                    : t('traits.manifestations.raison.pacte', {
-                                        pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                      })
-                                  : atCap
-                                    ? t('traits.manifestations.plafond')
-                                    : t('traits.manifestations.ajouter')
-                              }
-                              aria-label={
-                                locked
-                                  ? t('traits.manifestations.raison.full', {
-                                      name: defName(inv),
-                                      raison: levelLocked
-                                        ? t('traits.manifestations.raison.niveau', {
-                                            level: inv.prereqLevel,
-                                          })
-                                        : t('traits.manifestations.raison.pacte', {
-                                            pact: t(
-                                              `traits.manifestations.pacte.${inv.prereqPact}`,
-                                            ),
-                                          }),
-                                    })
-                                  : atCap
-                                    ? t('traits.manifestations.plafond')
-                                    : t('traits.manifestations.ajouter.name', {
-                                        name: defName(inv),
-                                      })
-                              }
-                            >
-                              {addingId === inv.id ? (
-                                '…'
-                              ) : locked ? (
-                                <Glyph name="lock" />
-                              ) : atCap ? (
-                                '＋'
-                              ) : (
-                                t('traits.ajouter')
-                              )}
-                            </button>
-                          )}
-                        </div>
-                        {expandedId === inv.id && (
-                          <p className="text-xs text-ink-600 px-3 pb-2.5 leading-relaxed whitespace-pre-line">
-                            {renderFeatureTemplate(defDesc(inv), character)}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-          <p className="text-[10px] text-ink-400">{t('traits.le.compteur.se.recharge.via.les')}</p>
-        </div>
-      )}
     </div>
   );
 }

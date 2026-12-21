@@ -29,11 +29,13 @@ import {
 import {
   CLASS_FEATURES,
   CLASS_SUBCLASSES,
+  type ClassFeatureDef,
   classFeatureResourceMax,
   effectiveFeatureReset,
   featuresByClassFor,
   featuresForCharacter,
   findClassFeature,
+  groupFeaturePools,
   nextClassFeatureGain,
 } from '@table-sync/shared/classFeatures';
 import { applyRest } from '@table-sync/shared/rests';
@@ -1491,6 +1493,94 @@ for (const [cls, over] of RENDER_CLASSES) {
   }
   check(`placeholders rendus — ${cls} (${all.length} capacités)`, unrendered, []);
 }
+
+// --- Ressources partagées : un compteur, plusieurs utilisations ---
+// `pool` = id du catalogue de la capacité dont le COMPTEUR sert de réserve à
+// l'utilisation. Le catalogue fait foi pour la liaison ; Survie n'a rien à
+// migrer sur les fiches existantes (groupFeaturePools dérive tout).
+const EVERY_FEATURE: ClassFeatureDef[] = [
+  ...Object.values(CLASS_FEATURES).flat(),
+  ...Object.values(CLASS_SUBCLASSES)
+    .flat()
+    .flatMap((s) => s.features),
+];
+const poolUses = EVERY_FEATURE.filter((f) => f.pool !== undefined);
+check('ressources partagées : 28 utilisations taguées', poolUses.length, 28);
+const POOL_SIZES: Record<string, number> = {
+  'clerc-canalisation-divine': 11,
+  'paladin-canalisation-divine': 3,
+  'moine-ki': 7,
+  'ensorceleur-source-de-magie': 4,
+  'barde-inspiration-bardique': 2,
+  'barbare-rage': 1,
+};
+for (const [poolId, size] of Object.entries(POOL_SIZES)) {
+  check(
+    `ressources partagées : ${poolId} porte ${size} utilisations`,
+    poolUses.filter((f) => f.pool === poolId).length,
+    size,
+  );
+  check(
+    `ressources partagées : ${poolId} existe et porte un compteur`,
+    !!findClassFeature(poolId)?.resource,
+    true,
+  );
+}
+check(
+  'ressources partagées : chaque utilisation pointe vers un porteur à compteur',
+  poolUses.filter((f) => !findClassFeature(f.pool as string)?.resource).map((f) => f.id),
+  [],
+);
+check(
+  'ressources partagées : aucune utilisation ne porte son propre compteur',
+  poolUses.filter((f) => f.resource).map((f) => f.id),
+  [],
+);
+check(
+  'ressources partagées : les récupérations ne sont pas des utilisations',
+  [
+    'moine-perfection-de-soi',
+    'ensorceleur-restauration-sorciere',
+    'barde-inspiration-superieure',
+    'moine-frappes-de-ki',
+  ].filter((id) => findClassFeature(id)?.pool !== undefined),
+  [],
+);
+
+// groupFeaturePools : la jointure pure (porteurs = lignes à compteur ; lien
+// manuel d'abord, sinon `pool` du catalogue ; orphelines omises).
+const mkPoolRow = (
+  id: number,
+  catalogId: string | null,
+  counterMax: number | null,
+  poolOwnerId?: number,
+) => ({ id, catalogId, counterMax, poolOwnerId });
+const pools = groupFeaturePools([
+  mkPoolRow(1, 'clerc-canalisation-divine', 2),
+  mkPoolRow(2, 'lumiere-conduit-radiance', null),
+  mkPoolRow(3, null, null, 1),
+  mkPoolRow(4, 'clerc-renvoi-morts-vivants', null),
+  mkPoolRow(5, 'moine-ki', 5),
+  mkPoolRow(6, 'clerc-renvoi-morts-vivants', 3),
+  mkPoolRow(7, 'savoir-mots-cinglants', null),
+  mkPoolRow(8, null, null, 99),
+]);
+check(
+  'groupFeaturePools : porteur 1 → 2 utilisations catalogue + 1 manuelle, dans l’ordre des lignes',
+  pools.get(1)?.map((u) => u.id),
+  [2, 3, 4],
+);
+check('groupFeaturePools : porteur sans utilisation absent de la carte', pools.has(5), false);
+check(
+  'groupFeaturePools : une ligne à compteur n’est jamais une utilisation',
+  [...pools.values()].flat().some((u) => u.id === 6),
+  false,
+);
+check(
+  'groupFeaturePools : utilisation sans porteur (catalogue ou lien mort) omise',
+  [...pools.values()].flat().filter((u) => u.id === 7 || u.id === 8).length,
+  0,
+);
 
 console.log(failures === 0 ? '\n✅ All class-feature checks pass' : `\n❌ ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

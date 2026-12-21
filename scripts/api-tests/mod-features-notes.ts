@@ -227,6 +227,127 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     'db: feature row gone',
   );
 
+  // ---------- Ressource partagée : rattachement manuel d'une utilisation ----------
+  // Un compteur porteur + un trait rattaché qui puise dedans (poolOwnerId).
+  // La colonne vient de la migration 0046, complétée à la main : le ON DELETE
+  // SET NULL manque au ADD COLUMN que génère drizzle-kit.
+  ok(
+    String(
+      srv.query("SELECT sql FROM sqlite_master WHERE name = 'character_features'").sql,
+    ).includes('ON DELETE SET NULL'),
+    'pool: la colonne porte ON DELETE SET NULL (migration 0046)',
+  );
+
+  r = await api(base, 'POST', `/api/characters/${A}/features`, {
+    token: fx.gm.token,
+    body: { title: 'Conduit divin', catalogId: 'clerc-canalisation-divine', category: 'class' },
+  });
+  eq(r.status, 201, 'pool: porteur créé');
+  const poolOwner = r.data.feature;
+  eq(poolOwner.poolOwnerId, null, 'pool: porteur sans rattachement');
+
+  r = await api(base, 'POST', `/api/characters/${A}/features`, {
+    token: fx.gm.token,
+    body: {
+      title: 'Rite de l’aube',
+      category: 'custom',
+      description: 'Rite maison.',
+      counterMax: 3,
+      resetType: 'long',
+      poolOwnerId: poolOwner.id,
+    },
+  });
+  eq(r.status, 201, 'pool: utilisation rattachée');
+  const poolUse = r.data.feature;
+  eq(poolUse.poolOwnerId, poolOwner.id, 'pool: poolOwnerId stocké');
+  eq(poolUse.counterMax, null, 'pool: rattachée → plus de compteur propre (max)');
+  eq(poolUse.counterCurrent, null, 'pool: rattachée → plus de compteur propre (courant)');
+  eq(poolUse.resetType, null, 'pool: rattachée → recharge sans objet');
+  eq(
+    srv.query('SELECT pool_owner_id FROM character_features WHERE id = ?', poolUse.id)
+      .pool_owner_id,
+    poolOwner.id,
+    'db: pool_owner_id persisté',
+  );
+
+  r = await api(base, 'POST', `/api/characters/${A}/features`, {
+    token: fx.gm.token,
+    body: { title: 'Autre trait', category: 'custom', counterMax: 2 },
+  });
+  const poolOther = r.data.feature;
+  r = await api(base, 'POST', `/api/characters/${fx.charSecret.id}/features`, {
+    token: fx.gm.token,
+    body: { title: 'Trait secret', category: 'custom', counterMax: 1 },
+  });
+  const foreignFeature = r.data.feature;
+
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: poolOther.id },
+  });
+  eq(r.status, 400, 'pool: rattachement à soi-même → 400');
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: 999999 },
+  });
+  eq(r.status, 400, 'pool: porteur inexistant → 400');
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: 'abc' },
+  });
+  eq(r.status, 400, 'pool: id non entier → 400');
+  eq(
+    r.data.error,
+    'le compteur partagé doit être un autre trait de ce personnage',
+    'pool: id non entier — message métier FR',
+  );
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: 'abc' },
+    headers: { 'accept-language': 'en' },
+  });
+  eq(
+    r.data.error,
+    'the shared counter must be another trait of this character',
+    'pool: id non entier — apiMsg EN',
+  );
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: foreignFeature.id },
+  });
+  eq(r.status, 400, 'pool: porteur d’un autre personnage → 400');
+
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: poolOwner.id, counterMax: 4 },
+  });
+  eq(r.status, 200, 'pool: rattachement en PATCH');
+  eq(r.data.feature.poolOwnerId, poolOwner.id, 'pool: PATCH stocke le lien');
+  eq(r.data.feature.counterMax, null, 'pool: le rattachement efface le compteur propre');
+
+  r = await api(base, 'PATCH', `/api/character-features/${poolOther.id}`, {
+    token: fx.gm.token,
+    body: { poolOwnerId: null },
+  });
+  eq(r.data.feature.poolOwnerId, null, 'pool: détachement');
+  r = await api(base, 'PATCH', `/api/character-features/${poolUse.id}`, {
+    token: fx.gm.token,
+    body: { title: 'Rite renommé' },
+  });
+  eq(r.data.feature.poolOwnerId, poolOwner.id, 'pool: PATCH sans le champ laisse le lien');
+  r = await api(base, 'GET', `/api/characters/${A}/features`, { token: fx.player.token });
+  const poolListed = r.data.features.find((f: any) => f.id === poolUse.id);
+  eq(poolListed.poolOwnerId, poolOwner.id, 'pool: GET liste le rattachement');
+
+  r = await api(base, 'DELETE', `/api/character-features/${poolOwner.id}`, { token: fx.gm.token });
+  eq(r.status, 204, 'pool: porteur supprimé');
+  eq(
+    srv.query('SELECT pool_owner_id FROM character_features WHERE id = ?', poolUse.id)
+      .pool_owner_id,
+    null,
+    "db: porteur supprimé → l'utilisation redevient un trait ordinaire",
+  );
+
   // ---------- notes ----------
   r = await api(base, 'GET', `/api/characters/${A}/notes`, { token: fx.player.token });
   eq(r.status, 200, 'list notes (empty)');

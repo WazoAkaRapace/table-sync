@@ -541,6 +541,13 @@ export const characterFeatures = sqliteTable(
     catalogId: text('catalog_id'),
     // Manual rest recharge for non-catalog traits: 'short' | 'long' | NULL
     resetType: text('reset_type'),
+    // Ressource partagée : rattachement MANUEL d'une utilisation à la ligne de
+    // trait dont le compteur lui sert de réserve (elle perd alors son propre
+    // compteur). Les utilisations du catalogue tirent leur lien de
+    // ClassFeatureDef.pool et restent à NULL ici.
+    poolOwnerId: integer('pool_owner_id').references((): AnySQLiteColumn => characterFeatures.id, {
+      onDelete: 'set null',
+    }),
   },
   (t) => [index('idx_character_features_char').on(t.characterId)],
 );
