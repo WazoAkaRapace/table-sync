@@ -310,6 +310,7 @@ interface SeedMonster {
   xp: number;
   senses: string | null;
   telepathy: number | null;
+  damageVulnerabilities?: string[] | null;
   damageResistances: string[] | null;
   damageImmunities: string[] | null;
   conditionImmunities: string[] | null;
@@ -326,15 +327,14 @@ const MONSTER_INSERT = `
     armor_class, armor_desc, hit_points, hit_dice,
     speed_json, abilities_json, saving_throws_json, skills_json, languages_json,
     challenge_rating, xp, senses, telepathy,
-    damage_resistances_json, damage_immunities_json, condition_immunities_json,
+    damage_vulnerabilities_json, damage_resistances_json, damage_immunities_json, condition_immunities_json,
     traits_json, actions_json, legendary_actions_json, source, overlay_en
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
-    ?, ?, ?,
-    ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?,
     ?
   )
   ON CONFLICT(slug) DO UPDATE SET
@@ -361,6 +361,7 @@ const MONSTER_INSERT = `
     xp = excluded.xp,
     senses = excluded.senses,
     telepathy = excluded.telepathy,
+    damage_vulnerabilities_json = excluded.damage_vulnerabilities_json,
     damage_resistances_json = excluded.damage_resistances_json,
     damage_immunities_json = excluded.damage_immunities_json,
     condition_immunities_json = excluded.condition_immunities_json,
@@ -413,6 +414,7 @@ export function seedMonsters(): void {
         m.xp,
         m.senses,
         m.telepathy,
+        m.damageVulnerabilities ? JSON.stringify(m.damageVulnerabilities) : null,
         m.damageResistances ? JSON.stringify(m.damageResistances) : null,
         m.damageImmunities ? JSON.stringify(m.damageImmunities) : null,
         m.conditionImmunities ? JSON.stringify(m.conditionImmunities) : null,

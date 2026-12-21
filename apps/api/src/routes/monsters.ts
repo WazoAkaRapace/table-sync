@@ -124,6 +124,7 @@ function mapMonster(row: any, lang: AppLang = 'fr'): Monster {
     xp: row.xp ?? 0,
     senses: row.senses ?? null,
     telepathy: row.telepathy ?? null,
+    damageVulnerabilities: parseJsonOrNull(row.damage_vulnerabilities_json),
     damageResistances: parseJsonOrNull(row.damage_resistances_json),
     damageImmunities: parseJsonOrNull(row.damage_immunities_json),
     conditionImmunities: parseJsonOrNull(row.condition_immunities_json),

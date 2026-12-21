@@ -7,6 +7,11 @@
  * édition entre séances, puis le garde-fou de suppression : bloquée pendant
  * la rencontre vivante (modal listant les rencontres), permise après `ended`.
  *
+ * La création remplit aussi les champs arrivés en 2026-12 (vulnérabilités,
+ * jets de sauvegarde, compétences expert, actions légendaires, sous-type,
+ * télépathie) : asserted dans l'aperçu embarqué, sur l'état servi, et sur
+ * l'édition hydratée (un PATCH partiel — les PV seuls — garde le reste).
+ *
  * La spec crée SA PROPRE rencontre par API (elle ne touche jamais la
  * rencontre seedée des autres specs) et la termine/relâche elle-même.
  */
@@ -40,20 +45,26 @@ async function patchEncounter(id: number, body: object, token: string): Promise<
   if (!res.ok) throw new Error(`patchEncounter → ${res.status}`);
 }
 
-/** Recherche le monstre custom du groupe par son nom (état servi). */
+/** Le monstre custom du groupe par son nom : la LISTE donne le slug, le
+ *  DÉTAIL (bloc complet — sous-type, télépathie, jets…) l'état à asserter. */
 async function fetchCustomMonster(name: string, token: string) {
-  const res = await fetch(
+  const list = await fetch(
     `${API_BASE}/api/monsters?partyId=${seed().partyId}&origin=custom&limit=100`,
     {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5000),
     },
   );
-  if (!res.ok) throw new Error(`fetchCustomMonster « ${name} » → ${res.status}`);
-  const { monsters } = (await res.json()) as { monsters: any[] };
+  if (!list.ok) throw new Error(`fetchCustomMonster « ${name} » → ${list.status}`);
+  const { monsters } = (await list.json()) as { monsters: { name: string; slug: string }[] };
   const hit = monsters.find((m) => m.name === name);
   if (!hit) throw new Error(`« ${name} » introuvable dans les monstres custom`);
-  return hit;
+  const res = await fetch(`${API_BASE}/api/monsters/${hit.slug}`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error(`fetchCustomMonster « ${name} » → ${res.status}`);
+  return (await res.json()).monster;
 }
 
 gmTest.describe('Monstre personnalisé (MD)', () => {
@@ -74,14 +85,48 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     // PX et bonus de maîtrise dérivés du FP (défaut 0 → 10 PX / bonus +2).
     await expect(modal.getByText('10 PX')).toBeVisible();
     await expect(modal.getByText('bonus +2')).toBeVisible();
+    // Sous-type : libre, affiché entre parenthèses sur la ligne de type.
+    await modal.getByLabel('Sous-type').fill('métamorphe');
+    await modal.getByLabel('Télépathie (m)').fill('18');
+    // Jets de sauvegarde : la puce porte le bonus dérivé (CON 14 → +2, FP 0 →
+    // maîtrise +2, soit « Con +4 ») — la maîtrise se choisit, le bonus se lit.
+    await modal.getByLabel('Caractéristique con').fill('14');
+    await modal.getByLabel('Caractéristique sag').fill('16');
+    await modal.getByRole('button', { name: 'Con +4', exact: true }).click();
+    await modal.getByRole('button', { name: 'Sag +5', exact: true }).click();
+    // Compétences : cycle ○ → ● → ◉ (expert = maîtrise double, +3 + 2×2).
+    await modal.getByRole('button', { name: 'Perspicacité non maîtrisée' }).click();
+    await modal.getByRole('button', { name: 'Perspicacité +5', exact: true }).click();
+    await expect(modal.getByRole('button', { name: 'Perspicacité expert' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Vulnérabilités : les puces « froid » sont celles des vulnérabilités (la
+    // rangée précède celles des résistances et immunités, même vocabulaire).
+    await modal.getByRole('button', { name: 'froid', exact: true }).first().click();
     // Une action en texte libre — les bonus parsés ne bloquent jamais.
-    await modal.getByRole('button', { name: '＋ Action' }).click();
+    // (exact : « ＋ Action légendaire » contient aussi « ＋ Action ».)
+    await modal.getByRole('button', { name: '＋ Action', exact: true }).click();
     await modal.getByLabel('Nom de l’action 1').fill('Cimeterre');
     await modal
       .getByLabel('Texte de Cimeterre')
       .fill('Attaque au corps à corps : +4 pour toucher, 5 (1d6+2) dégâts tranchants.');
+    await modal.getByRole('button', { name: '＋ Action légendaire', exact: true }).click();
+    await modal.getByLabel('Nom de l’action légendaire 1').fill('Frappe');
+    await modal.getByLabel('Texte de Frappe').fill('Le prêtre fait une attaque au cimeterre.');
     // Aperçu embarqué : le VRAI bloc de stats, recalculé à la frappe.
     await expect(modal.getByRole('heading', { name: MONSTER_NAME })).toBeVisible();
+    await expect(modal).toContainText('Humanoïde (métamorphe) de taille Moyen');
+    await expect(modal).toContainText('Con +4, Sag +5');
+    // Clé stockée en minuscules, comme le bestiaire SRD (« perception »).
+    await expect(modal).toContainText('perspicacité (expert)');
+    await expect(modal).toContainText('télépathie 18 m');
+    // Même libellé sur le formulaire ET le bloc de stats : l'aperçu est le
+    // dernier dans le DOM (pied de modal).
+    const previewText = (label: string) =>
+      modal.getByText(label, { exact: true }).last().locator('..');
+    await expect(previewText('Vulnérabilités aux dégâts')).toContainText('froid');
+    await expect(previewText('Actions légendaires')).toContainText('Frappe');
 
     await modal.getByRole('button', { name: '+ Ajouter au bestiaire' }).click();
     await expect(modal).toBeHidden();
@@ -93,6 +138,12 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     const created = await fetchCustomMonster(MONSTER_NAME, seed().gm.token);
     expect(created.slug.startsWith('custom-zalkir')).toBe(true);
     expect(created.hitDice).toBe('10d8+20');
+    expect(created.subtype).toBe('métamorphe');
+    expect(created.telepathy).toBe(18);
+    expect(created.savingThrows).toEqual(['Con +4', 'Sag +5']);
+    expect(created.skills).toEqual([{ name: 'perspicacité', isExpert: true }]);
+    expect(created.damageVulnerabilities).toEqual(['froid']);
+    expect(created.legendaryActions.map((a: { name: string }) => a.name)).toEqual(['Frappe']);
 
     // ---------- 2. Recherche du bestiaire du traqueur + ajout ×3 masqué ----------
     const encId = await createEncounter('Sanctuaire du serpent', seed().gm.token);
@@ -170,11 +221,30 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
       .getByRole('button', { name: 'Modifier' })
       .click();
     await expect(page.getByRole('dialog').getByLabel('PV')).toHaveValue('65');
-    await page.getByRole('dialog').getByLabel('PV').fill('78');
-    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    // Hydratation des champs de 2026-12.
+    const edit = page.getByRole('dialog');
+    await expect(edit.getByLabel('Sous-type')).toHaveValue('métamorphe');
+    await expect(edit.getByLabel('Télépathie (m)')).toHaveValue('18');
+    await expect(edit.getByRole('button', { name: 'Con +4', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(edit.getByRole('button', { name: 'Perspicacité expert' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await edit.getByLabel('PV').fill('78');
+    await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
     const edited = await fetchCustomMonster(MONSTER_NAME, seed().gm.token);
     expect(edited.hitPoints).toBe(78);
+    // PATCH partiel : seul les PV changent, le reste survit à la re-validation.
+    expect(edited.savingThrows).toEqual(['Con +4', 'Sag +5']);
+    expect(edited.skills).toEqual([{ name: 'perspicacité', isExpert: true }]);
+    expect(edited.subtype).toBe('métamorphe');
+    expect(edited.telepathy).toBe(18);
+    expect(edited.damageVulnerabilities).toEqual(['froid']);
+    expect(edited.legendaryActions.map((a: { name: string }) => a.name)).toEqual(['Frappe']);
 
     // ---------- 5. Garde-fou de suppression ----------
     // La méta « Dans 1 rencontre » est visible en continu sur la carte.

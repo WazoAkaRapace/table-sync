@@ -13,8 +13,14 @@ import {
   monsterXpForCR,
   parseMonsterActionCombatInfo,
 } from '@table-sync/shared';
-import type { MonsterAction } from '@table-sync/shared';
+import type { MonsterAbilityKey, MonsterAction } from '@table-sync/shared';
 import { randomBytes } from 'node:crypto';
+import {
+  DND_SKILLS,
+  MONSTER_SAVE_KEYS,
+  monsterSavingThrows,
+  savingThrowKeysOf,
+} from '@table-sync/shared';
 import { monsters } from '../../db/schema.ts';
 import { normalizeText } from '../../db/index.ts';
 
@@ -25,20 +31,28 @@ const SPEED_MODES = ['walk', 'fly', 'swim', 'climb', 'burrow'] as const;
 export interface MonsterFieldsChecked {
   nameFr: string;
   type: string;
+  subtype: string | null;
   size: string;
   alignment: string | null;
   armorClass: number;
   armorDesc: string | null;
   hitPoints: number;
   hitDice: string | null;
+  /** Caractéristiques dont le monstre maîtrise le jet de sauvegarde. */
+  savingThrows: MonsterAbilityKey[];
   speed: Partial<Record<(typeof SPEED_MODES)[number], number>>;
   abilities: { for: number; dex: number; con: number; int: number; sag: number; cha: number };
   challengeRating: number;
   traits: { name: string; desc: string }[];
   actions: { name: string; desc: string }[];
+  legendaryActions: { name: string; desc: string }[];
+  damageVulnerabilities: string[];
   damageResistances: string[];
   damageImmunities: string[];
   conditionImmunities: string[];
+  /** Télépathie en mètres (null = aucune). */
+  telepathy: number | null;
+  skills: { name: string; isExpert: boolean }[];
   senses: string | null;
   languages: string[];
 }
@@ -55,6 +69,9 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
 
   const type = typeof input.type === 'string' && input.type ? input.type : 'Humanoïde';
   if (!(MONSTER_TYPES_FR as readonly string[]).includes(type)) return 'type de monstre invalide';
+  const subtypeRaw = input.subtype;
+  const subtype =
+    typeof subtypeRaw === 'string' && subtypeRaw.trim() ? subtypeRaw.trim().slice(0, 60) : null;
   const size = typeof input.size === 'string' && input.size ? input.size : 'M';
   if (!Object.keys(MONSTER_SIZE_LABELS_FR).includes(size)) return 'taille de monstre invalide';
   const alignment =
@@ -108,6 +125,31 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
     abilities[key] = v;
   }
 
+  const savingThrows = MONSTER_SAVE_KEYS.filter(
+    (k) => Array.isArray(input.savingThrows) && input.savingThrows.includes(k),
+  );
+
+  // Télépathie en mètres — entier, sinon absente.
+  const telepathyRaw = input.telepathy;
+  const telepathy =
+    telepathyRaw === null || telepathyRaw === undefined || telepathyRaw === ''
+      ? null
+      : Number(telepathyRaw);
+  if (telepathy !== null && (!Number.isInteger(telepathy) || telepathy < 1 || telepathy > 300)) {
+    return 'télépathie invalide';
+  }
+
+  // Compétences : clefs = labels SRD en minuscules (même clef que le seed),
+  // doublons retirés, un expert est toujours maîtrisé.
+  const skillKeys = DND_SKILLS.map((s) => s.label.toLowerCase());
+  const skills: { name: string; isExpert: boolean }[] = [];
+  for (const s of Array.isArray(input.skills) ? input.skills : []) {
+    if (!s || typeof s !== 'object') continue;
+    const name = typeof s.name === 'string' ? s.name.trim().toLowerCase() : '';
+    if (!skillKeys.includes(name) || skills.some((k) => k.name === name)) continue;
+    skills.push({ name, isExpert: s.isExpert === true });
+  }
+
   const challengeRating = Number(input.challengeRating);
   if (!(MONSTER_CR_VALUES as readonly number[]).includes(challengeRating)) {
     return 'facteur de puissance invalide';
@@ -129,6 +171,8 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
   if (traits.error) return traits.error;
   const actions = entries(input.actions, 'action');
   if (actions.error) return actions.error;
+  const legendaryActions = entries(input.legendaryActions, 'action légendaire');
+  if (legendaryActions.error) return legendaryActions.error;
 
   const stringList = (raw: unknown): string[] => {
     if (!Array.isArray(raw)) return [];
@@ -157,17 +201,23 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
   return {
     nameFr,
     type,
+    subtype,
     size,
     alignment,
     armorClass,
     armorDesc,
     hitPoints,
     hitDice,
+    savingThrows,
     speed,
     abilities,
     challengeRating,
+    telepathy,
+    skills,
     traits: traits.list,
     actions: actions.list,
+    legendaryActions: legendaryActions.list,
+    damageVulnerabilities: stringList(input.damageVulnerabilities),
     damageResistances: stringList(input.damageResistances),
     damageImmunities: stringList(input.damageImmunities),
     conditionImmunities: stringList(input.conditionImmunities),
@@ -199,17 +249,30 @@ export function mergeMonsterBody(row: any, body: Record<string, any>): Record<st
     nameFr: body.nameFr !== undefined ? body.nameFr : row.name_fr,
     type: body.type !== undefined ? body.type : (row.type ?? 'Humanoïde'),
     size: body.size !== undefined ? body.size : (row.size ?? 'M'),
+    subtype: body.subtype !== undefined ? body.subtype : row.subtype,
     alignment: body.alignment !== undefined ? body.alignment : row.alignment,
     armorClass: body.armorClass !== undefined ? body.armorClass : (row.armor_class ?? 10),
     armorDesc: body.armorDesc !== undefined ? body.armorDesc : row.armor_desc,
     hitPoints: body.hitPoints !== undefined ? body.hitPoints : (row.hit_points ?? 10),
     hitDice: body.hitDice !== undefined ? body.hitDice : row.hit_dice,
+    savingThrows:
+      body.savingThrows !== undefined
+        ? body.savingThrows
+        : savingThrowKeysOf(json(row.saving_throws_json, [])),
     speed: body.speed !== undefined ? body.speed : json(row.speed_json, {}),
     abilities: body.abilities !== undefined ? body.abilities : json(row.abilities_json, {}),
     challengeRating:
       body.challengeRating !== undefined ? body.challengeRating : (row.challenge_rating ?? 0),
     traits: body.traits !== undefined ? body.traits : entryList(json(row.traits_json, [])),
     actions: body.actions !== undefined ? body.actions : entryList(json(row.actions_json, [])),
+    legendaryActions:
+      body.legendaryActions !== undefined
+        ? body.legendaryActions
+        : entryList(json(row.legendary_actions_json, [])),
+    damageVulnerabilities:
+      body.damageVulnerabilities !== undefined
+        ? body.damageVulnerabilities
+        : json(row.damage_vulnerabilities_json, []),
     damageResistances:
       body.damageResistances !== undefined
         ? body.damageResistances
@@ -222,6 +285,8 @@ export function mergeMonsterBody(row: any, body: Record<string, any>): Record<st
       body.conditionImmunities !== undefined
         ? body.conditionImmunities
         : json(row.condition_immunities_json, []),
+    telepathy: body.telepathy !== undefined ? body.telepathy : row.telepathy,
+    skills: body.skills !== undefined ? body.skills : json(row.skills_json, []),
     senses: body.senses !== undefined ? body.senses : row.senses,
     languages: body.languages !== undefined ? body.languages : json(row.languages_json, []),
   };
@@ -260,6 +325,7 @@ export function monsterValues(
     searchText: normalizeText(`${f.nameFr} ${f.type}`),
     nameSearch: normalizeText(f.nameFr),
     type: f.type,
+    subtype: f.subtype,
     size: f.size,
     alignment: f.alignment,
     armorClass: f.armorClass,
@@ -268,19 +334,22 @@ export function monsterValues(
     hitDice: f.hitDice,
     speedJson: JSON.stringify(f.speed),
     abilitiesJson: JSON.stringify(f.abilities),
-    savingThrowsJson: '[]',
-    skillsJson: '[]',
+    savingThrowsJson: JSON.stringify(
+      monsterSavingThrows(f.savingThrows, f.abilities, f.challengeRating),
+    ),
+    skillsJson: JSON.stringify(f.skills),
     languagesJson: JSON.stringify(f.languages),
     challengeRating: f.challengeRating,
     xp: monsterXpForCR(f.challengeRating),
     senses: f.senses,
-    telepathy: null,
+    telepathy: f.telepathy,
+    damageVulnerabilitiesJson: JSON.stringify(f.damageVulnerabilities),
     damageResistancesJson: JSON.stringify(f.damageResistances),
     damageImmunitiesJson: JSON.stringify(f.damageImmunities),
     conditionImmunitiesJson: JSON.stringify(f.conditionImmunities),
     traitsJson: JSON.stringify(f.traits),
     actionsJson: JSON.stringify(withCombatInfo(f.actions)),
-    legendaryActionsJson: '[]',
+    legendaryActionsJson: JSON.stringify(withCombatInfo(f.legendaryActions)),
     origin: 'custom',
     partyId,
     createdBy,

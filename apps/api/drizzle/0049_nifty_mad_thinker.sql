@@ -1,0 +1,1 @@
+ALTER TABLE `monsters` ADD `damage_vulnerabilities_json` text;

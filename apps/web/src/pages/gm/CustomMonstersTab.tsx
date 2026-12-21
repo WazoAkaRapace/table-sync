@@ -4,7 +4,7 @@
 // garde-fou de suppression (Q6a) vit ici — DELETE 409 → modal de
 // conséquences listant les rencontres vivantes.
 import type { Monster, MonsterSummary } from '@table-sync/shared';
-import { formatCR, parseMonsterActionCombatInfo } from '@table-sync/shared';
+import { formatCR, monsterSavingThrows, parseMonsterActionCombatInfo } from '@table-sync/shared';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,7 +31,7 @@ function draftToMonster(draft: MonsterDraft): Monster {
     slug: 'preview',
     name: draft.nameFr.trim() || '—',
     type: draft.type,
-    subtype: null,
+    subtype: draft.subtype.trim() || null,
     size: draft.size,
     alignment: draft.alignment.trim() || null,
     armorClass: Number(draft.armorClass) || 10,
@@ -47,8 +47,8 @@ function draftToMonster(draft: MonsterDraft): Monster {
       sag: abilities.sag ?? 10,
       cha: abilities.cha ?? 10,
     },
-    savingThrows: [],
-    skills: [],
+    savingThrows: monsterSavingThrows(draft.savingThrows, abilities, draft.challengeRating),
+    skills: draft.skills.map((s) => ({ name: s.name, isExpert: s.expert })),
     languages: draft.languages
       .split(',')
       .map((l) => l.trim())
@@ -56,7 +56,8 @@ function draftToMonster(draft: MonsterDraft): Monster {
     challengeRating: draft.challengeRating,
     xp: 0,
     senses: draft.senses.trim() || null,
-    telepathy: null,
+    telepathy: payload.telepathy ?? null,
+    damageVulnerabilities: draft.damageVulnerabilities.length ? draft.damageVulnerabilities : null,
     damageResistances: draft.damageResistances.length ? draft.damageResistances : null,
     damageImmunities: draft.damageImmunities.length ? draft.damageImmunities : null,
     conditionImmunities: draft.conditionImmunities.length ? draft.conditionImmunities : null,
@@ -69,7 +70,9 @@ function draftToMonster(draft: MonsterDraft): Monster {
       // spread du parseur shared) — l'aperçu montre les puces 🎲 cliquables
       // exactement comme le bestiaire les rendra après enregistrement.
       .map((e) => ({ name: e.name, desc: e.text, ...parseMonsterActionCombatInfo(e.text) })),
-    legendaryActions: [],
+    legendaryActions: draft.legendaryActions
+      .filter((e) => e.name.trim() && e.text.trim())
+      .map((e) => ({ name: e.name, desc: e.text, ...parseMonsterActionCombatInfo(e.text) })),
     origin: 'custom',
   };
 }

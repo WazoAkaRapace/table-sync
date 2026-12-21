@@ -273,16 +273,27 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     'descriptions EN nettoyées (plus de balises 5e.tools)',
   );
 
+  // ---------- vulnérabilités du bestiaire seedé (amendement 5e.tools) ----------
+  r = await api(base, 'GET', '/api/monsters/squelette', { token: fx.player.token });
+  eq(r.status, 200, 'SRD monster detail');
+  eq(
+    r.data.monster.damageVulnerabilities.join(','),
+    'contondant',
+    'vulnérabilités seedées servies',
+  );
+
   // ---------- monstres personnalisés (PR2 « Contenus personnalisés ») ----------
   const ZALKIR = {
     nameFr: 'Zalkir, prêtre-serpent',
     type: 'Humanoïde',
     size: 'M',
+    subtype: 'métamorphe',
     alignment: 'loyal mauvais',
     armorClass: 15,
     armorDesc: 'armure d’écailles',
     hitPoints: 65,
     hitDice: '10d8+20',
+    savingThrows: ['con', 'sag'],
     speed: { walk: 9, swim: 6 },
     abilities: { for: 13, dex: 14, con: 14, int: 11, sag: 16, cha: 16 },
     challengeRating: 3,
@@ -293,9 +304,18 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
         text: 'Attaque au corps à corps : +4 pour toucher, 5 (1d6+2) dégâts tranchants.',
       },
     ],
+    legendaryActions: [{ name: 'Attaque', text: 'Le prêtre fait une attaque au cimeterre.' }],
+    damageVulnerabilities: ['froid'],
     damageResistances: ['poison'],
     conditionImmunities: ['Empoisonné'],
     senses: 'perception passive 13',
+    telepathy: 18,
+    skills: [
+      { name: 'perspicacité', isExpert: true },
+      { name: 'Perspicacité', isExpert: false },
+      { name: 'acrobaties', isExpert: false },
+      { name: 'vol', isExpert: true },
+    ],
     languages: 'commun, aberrant',
   };
 
@@ -318,7 +338,24 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.status, 201, 'GM creates custom monster');
   const zalkir = r.data.monster;
   ok(zalkir.slug.startsWith('custom-zalkir'), `slug serveur préfixé (reçu: ${zalkir.slug})`);
+  eq(
+    zalkir.savingThrows.join(','),
+    'Con +4,Sag +5',
+    'jets de sauvegarde dérivés (mod + maîtrise FP)',
+  );
+  eq(zalkir.subtype, 'métamorphe', 'sous-type servi');
+  eq(zalkir.telepathy, 18, 'télépathie servie');
+  eq(
+    JSON.stringify(zalkir.skills),
+    JSON.stringify([
+      { name: 'perspicacité', isExpert: true },
+      { name: 'acrobaties', isExpert: false },
+    ]),
+    'compétences : doublon retiré (premier gagne), hors catalogue ignoré',
+  );
+  eq(zalkir.damageVulnerabilities.join(','), 'froid', 'vulnérabilités servies');
   eq(zalkir.origin, 'custom', 'origin badge served');
+  eq(zalkir.legendaryActions[0].name, 'Attaque', 'actions légendaires servies');
   eq(zalkir.xp, 700, 'XP dérivés du FP 3 (SRD)');
   eq(zalkir.languages.join(','), 'commun,aberrant', 'langues servies en liste');
   eq(zalkir.actions[0].attackBonus, 4, 'bonus d’attaque parsé au mieux');
