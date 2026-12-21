@@ -278,13 +278,18 @@ export const AddCharacterSpellBody = Type.Object({
  * POST /api/characters/:id/infusions/imbue et …/release — structure seule :
  * l'existence de l'imprégnation, de la ligne d'inventaire et les limites
  * (niveau 2, plafond d'objets, objet non magique) vivent dans la route, leurs
- * messages métier FR font foi.
+ * messages métier FR font foi. Deux formes, selon l'imprégnation : à cible
+ * d'inventaire (la ligne à imprégner) ou sans (l'objet qu'elle crée, nommé
+ * par le joueur) ; le retrait vise l'objet imprégné ou la ligne de trait.
  */
-export const ImbueBody = Type.Object({
-  inventoryId: Type.Number(),
-  infusionId: Type.String(),
-});
-export const ReleaseBody = Type.Object({ itemId: Type.Number() });
+export const ImbueBody = Type.Union([
+  Type.Object({ infusionId: Type.String(), inventoryId: Type.Number() }),
+  Type.Object({ infusionId: Type.String(), object: Type.String({ minLength: 1, maxLength: 80 }) }),
+]);
+export const ReleaseBody = Type.Union([
+  Type.Object({ itemId: Type.Number() }),
+  Type.Object({ featureId: Type.Number() }),
+]);
 
 // ---------- Schémas : combat ----------
 

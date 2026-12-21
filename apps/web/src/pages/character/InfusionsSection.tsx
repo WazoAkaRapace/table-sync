@@ -2,11 +2,14 @@
  * Imprégnations d'artificier — sous-section du catalogue de classe.
  *
  * Deux limites, comme la table de la classe : les imprégnations CONNUES
- * (lignes de trait du catalogue, choisies ici) et, pour chacune à cible,
- * l'OBJET imprégné qui en porte la version magique. Imprégner retire une
- * unité d'une ligne de la fiche pour poser sa version « +1 » au même
- * emplacement (l'API garde les limites) ; retirer la rend — où que l'objet
- * soit porté (RAW : sans action, à tout moment).
+ * (lignes de trait du catalogue, choisies ici) et, pour chacune, l'OBJET
+ * imprégné. Une imprégnation à cible porte sur un objet de l'inventaire :
+ * imprégner retire une unité d'une ligne de la fiche pour poser sa version
+ * « +1 » au même emplacement (l'API garde les limites) ; retirer la rend — où
+ * que l'objet soit porté (RAW : sans action, à tout moment). Une imprégnation
+ * SANS cible d'inventaire (Réplique d'objet magique, Serviteur homoncule,
+ * Bottes du sentier sinueux) crée son objet : le joueur le nomme, il compte
+ * dans le même plafond, et chaque exemplaire appris a le sien.
  */
 import {
   type Character,
@@ -16,6 +19,7 @@ import {
   renderFeatureTemplate,
 } from '@table-sync/shared';
 import {
+  type ArtificerCreatedObject,
   type ArtificerInfusedObject,
   type ArtificerInfusion,
   type ArtificerInfusionProblem,
@@ -26,7 +30,7 @@ import {
   infusionTargetProblem,
   isArtificerInfusionId,
 } from '@table-sync/shared/artificerInfusions';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { Glyph } from '../../components/Glyph';
@@ -73,6 +77,7 @@ export function InfusionsSection({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [imbuing, setImbuing] = useState<ArtificerInfusion | null>(null);
+  const [naming, setNaming] = useState<ArtificerInfusion | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -116,7 +121,10 @@ export function InfusionsSection({
 
   const knownIds = features.map((f) => f.catalogId).filter(isArtificerInfusionId);
   const objects = state?.objects ?? [];
-  const held = objects.filter((o) => o.holders.length > 0).length;
+  const created = state?.created ?? [];
+  // Places prises : les objets imprégnés encore portés, et les objets créés
+  // par une imprégnation sans cible (un par exemplaire posé).
+  const held = objects.filter((o) => o.holders.length > 0).length + created.length;
   const objectsFull = held >= infusedMax;
 
   const addRow = async (inf: ArtificerInfusion) => {
@@ -128,29 +136,43 @@ export function InfusionsSection({
     }
   };
 
+  const errorOf = (err: unknown, fallback: string): string =>
+    (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? fallback;
+
   const release = async (obj: ArtificerInfusedObject) => {
     try {
       await api.post(`/api/characters/${charId}/infusions/release`, { itemId: obj.itemId });
       await load();
     } catch (err: unknown) {
-      onError(
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          t('traits.impregnations.erreur'),
-      );
+      onError(errorOf(err, t('traits.impregnations.erreur')));
+    }
+  };
+
+  const releaseCreated = async (line: ArtificerCreatedObject) => {
+    try {
+      await api.post(`/api/characters/${charId}/infusions/release`, { featureId: line.featureId });
+      await load();
+    } catch (err: unknown) {
+      onError(errorOf(err, t('traits.impregnations.erreur')));
     }
   };
 
   const placedOf = (inf: ArtificerInfusion): ArtificerInfusedObject[] =>
     objects.filter((o) => o.infusionId === inf.id);
+  const createdOf = (inf: ArtificerInfusion): ArtificerCreatedObject[] =>
+    created.filter((c) => c.infusionId === inf.id);
 
   const actionOf = (inf: ArtificerInfusion, knownCount: number): ReactNode => {
     const placed = placedOf(inf)[0];
+    // Sans cible d'inventaire : chaque exemplaire appris crée son objet, l'un
+    // après l'autre — il en reste à poser tant que tous ne sont pas nommés.
+    const unplaced = knownCount - createdOf(inf).length;
     return (
       <>
-        {/* Marque « ajouté » : seulement sans objet à poser — sinon une action
-            (poser, retirer) dit déjà que l’imprégnation est connue, et le nom
-            garde sa place sur mobile. */}
-        {knownCount > 0 && !inf.target && <AddedTag />}
+        {/* Marque « ajouté » : seulement quand plus aucune action ne reste
+            (poser, retirer) — sinon l'action dit déjà que l’imprégnation est
+            connue, et le nom garde sa place sur mobile. */}
+        {knownCount > 0 && !inf.target && unplaced === 0 && <AddedTag />}
         {placed && (
           <button
             type="button"
@@ -163,28 +185,18 @@ export function InfusionsSection({
           </button>
         )}
         {inf.target && knownCount > 0 && !placed && (
-          <button
-            type="button"
+          <InfuseButton
+            full={objectsFull}
+            label={t('traits.impregnations.poser.name', { name: defName(inf) })}
             onClick={() => setImbuing(inf)}
-            disabled={objectsFull}
-            className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
-              objectsFull
-                ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-                : 'bg-gold-500 text-white hover:bg-gold-600'
-            }`}
-            title={
-              objectsFull
-                ? t('traits.impregnations.plafond.objets')
-                : t('traits.impregnations.poser.name', { name: defName(inf) })
-            }
-            aria-label={
-              objectsFull
-                ? t('traits.impregnations.plafond.objets')
-                : t('traits.impregnations.poser.name', { name: defName(inf) })
-            }
-          >
-            {t('traits.impregnations.poser')}
-          </button>
+          />
+        )}
+        {!inf.target && unplaced > 0 && (
+          <InfuseButton
+            full={objectsFull}
+            label={t('traits.impregnations.creer.name', { name: defName(inf) })}
+            onClick={() => setNaming(inf)}
+          />
         )}
         {(inf.repeatable || knownCount === 0) && (
           <PickButton
@@ -235,6 +247,8 @@ export function InfusionsSection({
           const knownCount = knownIds.filter((id) => id === inf.id).length;
           const levelLocked = (inf.prereqLevel ?? 0) > level;
           const reason = t('traits.impregnations.raison.niveau', { level: inf.prereqLevel });
+          const placed = placedOf(inf)[0];
+          const lines = createdOf(inf);
           return (
             <PicksRow
               key={inf.id}
@@ -253,7 +267,20 @@ export function InfusionsSection({
               }
               action={actionOf(inf, knownCount)}
               subline={
-                placedOf(inf)[0] && <PlacedTag object={placedOf(inf)[0]} ownCharacterId={charId} />
+                placed ? (
+                  <PlacedTag object={placed} ownCharacterId={charId} />
+                ) : lines.length > 0 ? (
+                  // Un objet créé par exemplaire posé : son nom et son retrait.
+                  <span className="flex flex-wrap items-center gap-x-3">
+                    {lines.map((line) => (
+                      <CreatedTag
+                        key={line.featureId}
+                        line={line}
+                        onRelease={() => void releaseCreated(line)}
+                      />
+                    ))}
+                  </span>
+                ) : undefined
               }
               detail={renderFeatureTemplate(defDesc(inf), character)}
             />
@@ -271,7 +298,49 @@ export function InfusionsSection({
           }}
         />
       )}
+      {naming && (
+        <CreatedObjectModal
+          charId={charId}
+          infusion={naming}
+          onClose={() => setNaming(null)}
+          onError={onError}
+          onDone={() => {
+            setNaming(null);
+            void load();
+          }}
+        />
+      )}
     </PicksSection>
+  );
+}
+
+/** « Imprégner… » : grisé au plafond d'objets imprégnés, la raison en info-bulle. */
+function InfuseButton({
+  full,
+  label,
+  onClick,
+}: {
+  full: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  const text = full ? t('traits.impregnations.plafond.objets') : label;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={full}
+      className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
+        full
+          ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
+          : 'bg-gold-500 text-white hover:bg-gold-600'
+      }`}
+      title={text}
+      aria-label={text}
+    >
+      {t('traits.impregnations.poser')}
+    </button>
   );
 }
 
@@ -301,6 +370,100 @@ function PlacedTag({
       <span className="truncate">{objectName(object)}</span>
       <span className="text-ink-400 shrink-0">· {who}</span>
     </span>
+  );
+}
+
+/** Un objet créé par une imprégnation sans cible : son nom et son retrait —
+ *  chaque exemplaire posé a le sien (Réplique d'objet magique apprise deux fois). */
+function CreatedTag({ line, onRelease }: { line: ArtificerCreatedObject; onRelease: () => void }) {
+  const { t } = useTranslation();
+  const name = t('traits.impregnations.retirer.name', { item: line.object });
+  return (
+    <span className="inline-flex items-center gap-1 min-w-0 text-ink-700">
+      <Glyph name="spark" />
+      <span className="truncate">{line.object}</span>
+      <button
+        type="button"
+        onClick={onRelease}
+        className="text-xs px-2 min-h-[44px] rounded-lg shrink-0 text-ink-500 hover:text-blood-600 hover:bg-parchment-200 transition-colors"
+        title={name}
+        aria-label={name}
+      >
+        {t('traits.impregnations.retirer')}
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Une imprégnation sans cible d'inventaire crée son objet : le joueur le
+ * nomme — le nom reste sur l'imprégnation tant qu'elle est posée, pour savoir
+ * quel objet elle a créé.
+ */
+function CreatedObjectModal({
+  charId,
+  infusion,
+  onClose,
+  onError,
+  onDone,
+}: {
+  charId: number;
+  infusion: ArtificerInfusion;
+  onClose: () => void;
+  onError: (msg: string) => void;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const [object, setObject] = useState('');
+  const [busy, setBusy] = useState(false);
+  const name = object.trim();
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (name === '' || busy) return;
+    setBusy(true);
+    try {
+      await api.post(`/api/characters/${charId}/infusions/imbue`, {
+        infusionId: infusion.id,
+        object: name,
+      });
+      onDone();
+    } catch (err: unknown) {
+      onError(
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+          t('traits.impregnations.erreur'),
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title={defName(infusion)}>
+      <form onSubmit={(e) => void submit(e)} className="space-y-3">
+        <p className="text-xs text-ink-500">{t('traits.impregnations.creer.aide')}</p>
+        <div>
+          <label htmlFor="infused-object-name" className="label">
+            {t('traits.impregnations.creer.objet')}
+          </label>
+          <input
+            id="infused-object-name"
+            value={object}
+            onChange={(e) => setObject(e.target.value)}
+            maxLength={80}
+            placeholder={t('traits.impregnations.creer.placeholder')}
+            className="input"
+          />
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className="btn-ghost text-ink-700">
+            {t('traits.annuler')}
+          </button>
+          <button type="submit" disabled={name === '' || busy} className="btn-primary min-h-[44px]">
+            {t('traits.impregnations.choisir.poser')}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

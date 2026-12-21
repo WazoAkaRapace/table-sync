@@ -1,6 +1,7 @@
 /**
  * Artificier — automatisations : imprégnations (sélection bornée, objet de
- * l'inventaire imprégné en sa version « +1 », retrait), sorts de spécialité
+ * l'inventaire imprégné en sa version « +1 », objet créé nommé par le joueur
+ * pour celles sans cible d'inventaire, retrait), sorts de spécialité
  * toujours préparés, élixir expérimental (dé), aperçus de la feuille
  * d'incantation (Érudit alchimique, Arme à feu arcanique, Objet de stockage
  * de sort).
@@ -189,6 +190,66 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
       await openTab(page, 'Inventaire');
       await expect(page.getByText('Épée longue', { exact: true })).toBeVisible();
       await expect(page.getByText('Épée longue +1', { exact: true })).toHaveCount(0);
+    },
+  );
+
+  playerTest(
+    'réplique d’objet magique : l’objet créé se nomme, compte dans le plafond et se retire',
+    async ({ page }) => {
+      // Artificier 3 : 2 objets imprégnés. Une épée imprégnable (une place) et
+      // Réplique d'objet magique apprise deux fois : chaque exemplaire crée son
+      // objet — la fiche demande lequel, pour savoir ce que l'imprégnation a
+      // créé, et l'objet compte comme les autres.
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Orla Grelot',
+            level: 3,
+            subclass: 'alchimiste',
+            items: ['Épée longue'],
+            features: [
+              ['artificier-imp-arme-amelioree', 'Arme améliorée'],
+              ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+              ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+            ],
+          }),
+        ),
+      );
+      await expect(page.getByText('Orla Grelot').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await expect(section.getByText('0/2 objets imprégnés')).toBeVisible();
+
+      // La modale demande l'objet créé ; vide, elle n'envoie rien.
+      const nommer = section.getByRole('button', { name: /Nommer l.objet créé : Réplique/ });
+      await nommer.click();
+      const modal = page.getByRole('dialog', { name: 'Réplique d’objet magique' });
+      await expect(modal).toBeVisible();
+      await expect(modal.getByRole('button', { name: 'Imprégner', exact: true })).toBeDisabled();
+      await modal.getByLabel('Objet créé').fill('Épée courte +1');
+      await modal.getByRole('button', { name: 'Imprégner', exact: true }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(section.getByText('Épée courte +1')).toBeVisible();
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+
+      // La place restante se partage : l'épée de l'inventaire la prend, le
+      // second exemplaire de Réplique grise (plafond atteint).
+      await section.getByRole('button', { name: 'Imprégner un objet : Arme améliorée' }).click();
+      const choix = page.getByRole('dialog', { name: 'Imprégner un objet' });
+      await choix.getByRole('button', { name: 'Imprégner un objet : Épée longue' }).click();
+      await expect(choix).toHaveCount(0);
+      await expect(section.getByText('2/2 objets imprégnés')).toBeVisible();
+      // Grisé, le bouton porte la raison du plafond comme nom.
+      await expect(
+        section.getByRole('button', { name: /Maximum d.objets imprégnés atteint/ }),
+      ).toBeDisabled();
+
+      // Retrait de l'objet créé : son nom disparaît, la place revient.
+      await section
+        .getByRole('button', { name: /Retirer l.imprégnation de Épée courte \+1/ })
+        .click();
+      await expect(section.getByText('Épée courte +1')).toHaveCount(0);
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+      await expect(nommer).toBeEnabled();
     },
   );
 

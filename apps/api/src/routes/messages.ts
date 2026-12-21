@@ -213,6 +213,9 @@ const EN: Record<string, string> = {
   'Cette imprégnation n’est pas apprise par le personnage':
     'This infusion is not known by the character',
   'Cette imprégnation ne s’applique pas à un objet': 'This infusion does not apply to an item',
+  'Nommez l’objet créé par cette imprégnation': 'Name the item this infusion creates',
+  'Cette imprégnation s’applique à un objet de l’inventaire':
+    'This infusion applies to an item of your inventory',
   'Aucune unité à imprégner sur cette ligne': 'No unit left to infuse in this entry',
   'Le personnage n’appartient à aucun groupe': 'The character belongs to no party',
   'L’imprégnation demande le niveau 2 d’artificier': 'Infusing items requires artificer level 2',

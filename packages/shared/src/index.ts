@@ -4917,6 +4917,10 @@ export interface CharacterFeature {
    *  propre et Survie la liste sous lui). null/absent = aucun ; les utilisations
    *  du catalogue tirent leur lien de `ClassFeatureDef.pool`, sans rien stocker. */
   poolOwnerId?: number | null;
+  /** Imprégnation d'artificier sans cible d'inventaire : le nom de l'objet
+   *  qu'elle a créé, tant qu'elle est posée (compte dans le plafond d'objets
+   *  imprégnés — routes/infusions.ts) ; null sinon. */
+  infusedObject?: string | null;
   sortOrder: number;
   createdAt: string;
 }

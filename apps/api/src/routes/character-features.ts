@@ -17,6 +17,7 @@ import type {
   PatchCharacterFeaturePayload,
   ReorderPayload,
 } from '@table-sync/shared';
+import { isArtificerInfusionId } from '@table-sync/shared/artificerInfusions';
 import { classFeatureResourceMax, findClassFeature } from '@table-sync/shared/classFeatures';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -276,7 +277,12 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
       if (body.title !== undefined) values.title = body.title;
       if (body.category !== undefined) values.category = body.category;
       if (body.description !== undefined) values.description = body.description;
-      if (body.catalogId !== undefined) values.catalogId = body.catalogId;
+      if (body.catalogId !== undefined) {
+        values.catalogId = body.catalogId;
+        // La ligne cesse d'être une imprégnation connue : l'objet que celle-ci
+        // avait créé n'a plus de ligne pour le suivre — sa place se libère.
+        if (!isArtificerInfusionId(body.catalogId)) values.infusedObject = null;
+      }
       if (body.resetType !== undefined) values.resetType = body.resetType;
       if (body.counterMax !== undefined) {
         values.counterMax = body.counterMax;

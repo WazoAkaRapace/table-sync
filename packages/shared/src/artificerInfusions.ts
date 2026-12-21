@@ -9,7 +9,11 @@
  * OPTIONS avec prérequis, pas des lignes de table de classe. La sélection
  * persiste comme lignes `character_features` avec `catalog_id` = id
  * d'imprégnation (préfixe artificier-imp-). Aucune imprégnation ne porte de
- * compteur : les objets imprégnés se suivent sur les OBJETS eux-mêmes.
+ * compteur : les objets imprégnés se suivent sur les OBJETS eux-mêmes — y
+ * compris ceux qu'une imprégnation SANS cible d'inventaire crée (Réplique
+ * d'objet magique, Serviteur homoncule, Bottes du sentier sinueux) : le
+ * joueur nomme l'objet créé, le nom vit sur la ligne de trait connue et vaut
+ * pose (`character_features.infused_object`, même plafond que les autres).
  *
  * Effet moteur (`effect`) : une imprégnation à cible s'applique à un objet de
  * l'inventaire — l'API en crée la version magique imprégnée (nom « +1 », bonus
@@ -205,7 +209,20 @@ export interface ArtificerInfusionState {
   knownMax: number;
   infusedMax: number;
   known: string[];
+  /** Objets imprégnés : la version magique d'un objet ordinaire. */
   objects: ArtificerInfusedObject[];
+  /** Objets créés par une imprégnation sans cible d'inventaire. */
+  created: ArtificerCreatedObject[];
+}
+
+/** Objet CRÉÉ par une imprégnation sans cible d'inventaire — le nom que le
+ *  joueur lui a donné en posant l'imprégnation. Chaque exemplaire appris a le
+ *  sien (Réplique d'objet magique se pose une fois par objet reproduit). */
+export interface ArtificerCreatedObject {
+  /** La ligne de trait (`character_features`) qui connaît l'imprégnation posée. */
+  featureId: number;
+  infusionId: string;
+  object: string;
 }
 
 /** Bonus (+1, +2 dès le niveau 10 d'artificier) d'une imprégnation à bonus chiffré ; 0 sans bonus. */
