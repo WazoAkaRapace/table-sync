@@ -395,6 +395,7 @@
   "traits.impregnations.erreur": "Impossible de modifier l'imprégnation",
   "traits.lancer.die": "Lancer 1d{{die}}",
   "traits.lancer.relancer": "Relancer 1d{{die}}",
+  "traits.lancer.table": "Table des résultats (1d{{die}})",
   "traits.table.elixir-experimental.1": "Soins : le buveur regagne 2d4 {{bonus}} PV.",
   "traits.table.elixir-experimental.2": "Rapidité : la vitesse du buveur augmente de 3 m pendant 1 heure.",
   "traits.table.elixir-experimental.3": "Résilience : le buveur obtient +1 à la CA pendant 10 minutes.",

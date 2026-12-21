@@ -395,6 +395,7 @@
   "traits.impregnations.erreur": "Could not change the infusion",
   "traits.lancer.die": "Roll 1d{{die}}",
   "traits.lancer.relancer": "Roll 1d{{die}} again",
+  "traits.lancer.table": "Results table (1d{{die}})",
   "traits.table.elixir-experimental.1": "Healing: the drinker regains 2d4 {{bonus}} HP.",
   "traits.table.elixir-experimental.2": "Swiftness: the drinker's speed increases by 10 feet for 1 hour.",
   "traits.table.elixir-experimental.3": "Resilience: the drinker gains a +1 bonus to AC for 10 minutes.",

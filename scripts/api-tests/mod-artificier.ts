@@ -328,6 +328,59 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await addFeature(novice.id, 'artificier-objet-receptacle', 'Objet de stockage de sort');
   eq(r.data.feature.counterMax, 2, 'INT 8 (mod −1) : plancher de 2 usages');
 
+  // ---------- compagnons : un compteur, ses utilisations (compteur partagé) ----------
+  // Les activations du canon et les actions du défenseur sont des utilisations
+  // du catalogue (`pool`) : ni compteur propre ni rattachement stocké — le lien
+  // se dérive du catalogue (groupFeaturePools, côté fiche).
+  const canonnier = await createCharacter(base, GM, P, {
+    name: 'Canon',
+    classes: [{ classKey: 'Artificier', level: 15, subclassKey: 'artilleur' }],
+    intelligence: 16,
+    maxHp: 20,
+  });
+  r = await addFeature(canonnier.id, 'artilleur-canon-occulte', 'Canon occulte');
+  eq(r.data.feature.counterMax, 2, 'canon occulte : 2 au niveau 15 (Position fortifiée)');
+  r = await addFeature(
+    canonnier.id,
+    'artilleur-canon-lance-flammes',
+    'Canon occulte : lance-flammes',
+  );
+  eq(r.data.feature.counterMax, null, 'une activation du canon : pas de compteur propre');
+  eq(r.data.feature.poolOwnerId ?? null, null, '…ni de rattachement stocké (lien du catalogue)');
+  const armurier = await createCharacter(base, GM, P, {
+    name: 'Forgeron',
+    classes: [{ classKey: 'Artificier', level: 5, subclassKey: 'forgeron-de-guerre' }],
+    intelligence: 16,
+    maxHp: 20,
+  });
+  r = await addFeature(
+    armurier.id,
+    'forgeron-defenseur-reparation',
+    'Défenseur d’acier : réparation',
+  );
+  eq(r.data.feature.counterMax, 3, 'réparation du défenseur : 3 par repos long');
+  r = await addFeature(
+    armurier.id,
+    'forgeron-defenseur-parade',
+    'Défenseur d’acier : parade d’attaque',
+  );
+  eq(r.data.feature.counterMax, null, 'parade d’attaque : une utilisation, pas un compteur');
+  // Maîtrise chimique : un lancer PAR sort (AideDD), donc deux compteurs de 1.
+  r = await addFeature(arti.id, 'alchimiste-maitrise-chimique', 'Maîtrise chimique');
+  eq(r.data.feature.counterMax, null, 'maîtrise chimique : capacité passive, sans compteur');
+  r = await addFeature(
+    arti.id,
+    'alchimiste-maitrise-chimique-restauration',
+    'Maîtrise chimique : restauration supérieure',
+  );
+  eq(r.data.feature.counterMax, 1, '…un compteur de 1 pour restauration supérieure');
+  r = await addFeature(
+    arti.id,
+    'alchimiste-maitrise-chimique-guerison',
+    'Maîtrise chimique : guérison',
+  );
+  eq(r.data.feature.counterMax, 1, '…un compteur de 1 pour guérison');
+
   // ---------- liste de sorts de la classe ----------
   r = await api(base, 'GET', '/api/spells?class=Artificier', { token: GM });
   eq(r.status, 200, 'catalogue filtré sur la classe Artificier');

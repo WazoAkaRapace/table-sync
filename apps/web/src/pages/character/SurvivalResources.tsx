@@ -25,6 +25,7 @@ import { TraitDetailSheet, type TraitDetailPool } from '../../components/TraitDe
 import { Panel, StepButton } from '../../components/ui';
 import { useOwnEchoGuard, useResyncOnReconnect, useSyncEvent } from '../../sync';
 import { featDesc, featName, useEnFeatureNames } from '../CharacterFeaturesTab-lib';
+import { FeatureRollWidget } from './FeatureRollWidget';
 
 const NO_USES: CharacterFeature[] = [];
 
@@ -227,6 +228,12 @@ export function SurvivalResources({
     ? renderFeatureTemplate(featDesc(reading.feature) ?? '', character)
     : '';
 
+  // Capacité à table aléatoire (Élixir expérimental) : la feuille montre sa table
+  // entière et le dé s'y lance — relire « ce que donne un 4 » sans quitter Survie.
+  const readingTable = reading?.feature.catalogId
+    ? (findClassFeature(reading.feature.catalogId)?.rollTable ?? null)
+    : null;
+
   if (resourceFeatures.length === 0) return null;
 
   const openReading =
@@ -424,7 +431,16 @@ export function SurvivalResources({
         pool={readingPool}
         description={readingDescription}
         onClose={closeReading}
-      />
+      >
+        {reading && readingTable && reading.feature.catalogId && (
+          <FeatureRollWidget
+            catalogId={reading.feature.catalogId}
+            table={readingTable}
+            character={character}
+            tableOpen
+          />
+        )}
+      </TraitDetailSheet>
     </Panel>
   );
 }

@@ -371,6 +371,15 @@ SKIP_ELSEWHERE = {
   'occultiste-faveur-lame', 'occultiste-faveur-chaine', 'occultiste-faveur-grimoire',
 }
 
+# Sous-entrées d'une capacité, sans équivalent 5e.tools : les activations d'un
+# canon occulte et les actions d'un défenseur d'acier y sont des lignes de
+# TABLE, les deux lancers de la maîtrise chimique n'y font qu'une capacité. Texte
+# anglais recopié de la capacité mère, émis tel quel. La même source est lue par
+# scripts/test-class-features.ts, qui vérifie que classFeatures.en.ts la porte
+# à l'identique. NB : `id`, `level`, `name` se lisent à la suite (une ligne
+# `pool:` peut s'intercaler) — toute nouvelle clé AVANT `name` doit y être ajoutée.
+HAND_WRITTEN = json.load(open('scripts/i18n/class-features-en.handwritten.json'))
+
 
 def parse_catalog():
   """Extrait (classe → [(id, niveau, nom)]) et (classe → [(sousclé, label, [(id, niveau, nom)])])."""
@@ -379,7 +388,7 @@ def parse_catalog():
   cf = re.search(r'export const CLASS_FEATURES[^=]*=\s*\{(.*?)\n\};', src, re.S).group(1)
   for m in re.finditer(r"\n  ('?)(\w[^:]*?)\1: \[(.*?)\n  \]", cf, re.S):
     _, cls, block = m.groups()
-    cat[cls] = re.findall(r"id: '([^']+)',\s*\n\s*level: (\d+),\s*\n\s*name: '([^']+)'", block)
+    cat[cls] = re.findall(r"id: '([^']+)',\s*\n\s*level: (\d+),\s*\n(?:\s*pool: '[^']+',\s*\n)?\s*name: '([^']+)'", block)
   sc = re.search(r'export const CLASS_SUBCLASSES[^=]*=\s*\{(.*?)\n\};', src, re.S).group(1)
   for chunk in re.split(r"\n  (?='?[A-Z])", sc):
     km = re.match(r"('?)([A-Za-zÀ-ÿ ]+)\1: \[", chunk)
@@ -395,7 +404,7 @@ def parse_catalog():
         elif chunk[i] == ']':
           depth -= 1
         i += 1
-      feats = re.findall(r"id: '([^']+)',\s*\n\s*level: (\d+),\s*\n\s*name: '([^']+)'", chunk[sm.end():i])
+      feats = re.findall(r"id: '([^']+)',\s*\n\s*level: (\d+),\s*\n(?:\s*pool: '[^']+',\s*\n)?\s*name: '([^']+)'", chunk[sm.end():i])
       subs.setdefault(cls, []).append((key, label, feats))
   return cat, subs
 
@@ -444,6 +453,9 @@ def main():
     for fid, level, name in feats:
       if fid in SKIP_ELSEWHERE:
         continue
+      if fid in HAND_WRITTEN:
+        out[fid] = HAND_WRITTEN[fid]
+        continue
       en = F.get(f'{cls}|{name}')
       if en is None:
         errors.append(f'classe {cls}: pas de traduction pour « {name} » ({fid})')
@@ -456,6 +468,9 @@ def main():
       short = SUBCLASS_SHORTNAME[(cls, key)]
       subclass_labels[f'{cls}/{key}'] = short
       for fid, level, name in feats:
+        if fid in HAND_WRITTEN:
+          out[fid] = HAND_WRITTEN[fid]
+          continue
         en = F.get(f'{cls}|{key}|{name}')
         if en is None:
           errors.append(f'sous-classe {cls}/{key}: pas de traduction pour « {name} » ({fid})')

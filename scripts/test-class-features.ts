@@ -62,6 +62,7 @@ import {
   isArtificerInfusionId,
 } from '@table-sync/shared/artificerInfusions';
 import { ARTIFICER_INFUSIONS_EN } from '@table-sync/shared/artificerInfusions.en';
+import { CLASS_FEATURES_EN } from '@table-sync/shared/classFeatures.en';
 import { findWarlockInvocation, WARLOCK_INVOCATIONS } from '@table-sync/shared/warlockInvocations';
 import { WARLOCK_INVOCATIONS_EN } from '@table-sync/shared/warlockInvocations.en';
 import { readFileSync } from 'node:fs';
@@ -650,14 +651,53 @@ check(
   ),
   [3, 1],
 );
-// TCE : Canon occulte — 1 utilisation, recharge repos long
+// TCE : Canon occulte — 1 utilisation, recharge repos long ; 2 avec Position
+// fortifiée (niv. 15). Ses activations et son explosion sont des utilisations
+// de sa réserve (compteur partagé) : elles se listent sous lui en Survie.
 check(
-  'canon occulte @3 : 1 utilisation, recharge repos long (TCE)',
+  'canon occulte : 1 utilisation @3 et @14, 2 @15, recharge repos long (TCE)',
   [
     resourceMaxOf('artilleur-canon-occulte', artificier(3)),
+    resourceMaxOf('artilleur-canon-occulte', artificier(14)),
+    resourceMaxOf('artilleur-canon-occulte', artificier(15)),
     findClassFeature('artilleur-canon-occulte')?.resource?.reset,
   ],
-  [1, 'long'],
+  [1, 1, 2, 'long'],
+);
+const CANNON_USES = [
+  'artilleur-canon-lance-flammes',
+  'artilleur-canon-baliste',
+  'artilleur-canon-protecteur',
+  'artilleur-canon-explosif',
+];
+check(
+  'canon occulte : ses 4 utilisations pointent vers lui, sans compteur propre',
+  CANNON_USES.map((id) => [findClassFeature(id)?.pool, findClassFeature(id)?.resource ?? null]),
+  CANNON_USES.map(() => ['artilleur-canon-occulte', null]),
+);
+check(
+  'canon occulte : chaque activation porte ses jets (DD, attaque avec un sort, PV temporaires)',
+  [
+    findClassFeature('artilleur-canon-lance-flammes')?.description.includes('{{save_dc}}'),
+    findClassFeature('artilleur-canon-baliste')?.description.includes('{{spell_attack}}'),
+    findClassFeature('artilleur-canon-protecteur')?.description.includes('{{int_mod:abs}}'),
+  ],
+  [true, true, true],
+);
+// TCE : Défenseur d’acier — un défenseur par repos long ; sa réparation (3/jour)
+// a son propre compteur ; morsure et parade sont ses utilisations.
+check(
+  'défenseur d’acier : 1 création / repos long, réparation 3 / repos long, 2 utilisations',
+  [
+    resourceMaxOf('forgeron-defenseur-acier', artificier(3)),
+    findClassFeature('forgeron-defenseur-acier')?.resource?.reset,
+    resourceMaxOf('forgeron-defenseur-reparation', artificier(3)),
+    findClassFeature('forgeron-defenseur-reparation')?.resource?.reset,
+    findClassFeature('forgeron-defenseur-morsure')?.pool,
+    findClassFeature('forgeron-defenseur-parade')?.pool,
+    findClassFeature('forgeron-defenseur-morsure')?.description.includes('{{spell_attack}}'),
+  ],
+  [1, 'long', 3, 'long', 'forgeron-defenseur-acier', 'forgeron-defenseur-acier', true],
 );
 // TCE : Décharge arcanique — MOD INT, min 1 (repos long)
 check(
@@ -1551,7 +1591,11 @@ const EVERY_FEATURE: ClassFeatureDef[] = [
     .flatMap((s) => s.features),
 ];
 const poolUses = EVERY_FEATURE.filter((f) => f.pool !== undefined);
-check('ressources partagées : 28 utilisations taguées', poolUses.length, 28);
+check(
+  'ressources partagées : 34 utilisations taguées (28 d’origine + canon occulte 4 + défenseur d’acier 2)',
+  poolUses.length,
+  34,
+);
 const POOL_SIZES: Record<string, number> = {
   'clerc-canalisation-divine': 11,
   'paladin-canalisation-divine': 3,
@@ -1559,6 +1603,8 @@ const POOL_SIZES: Record<string, number> = {
   'ensorceleur-source-de-magie': 4,
   'barde-inspiration-bardique': 2,
   'barbare-rage': 1,
+  'artilleur-canon-occulte': 4,
+  'forgeron-defenseur-acier': 2,
 };
 for (const [poolId, size] of Object.entries(POOL_SIZES)) {
   check(
@@ -1765,6 +1811,11 @@ check(
 
 // Gabarits : modificateur sans signe, variables artificier, aucun double signe.
 const tplChar = mkChar({ characterClass: 'Artificier', level: 9, intelligence: 16 });
+const PACT_BOONS_ELSEWHERE = [
+  'occultiste-faveur-lame',
+  'occultiste-faveur-chaine',
+  'occultiste-faveur-grimoire',
+];
 check(
   'gabarits : {{int_mod:abs}} sans signe, {{int_mod}} signé, save:/skill: intacts',
   [
@@ -1853,22 +1904,63 @@ check(
 
 // Effets moteur : lancers gratuits au compteur du trait, sort stocké, table d'élixir.
 check(
-  'effets : restauration partielle gratuite (Alchimiste 9), 2 gratuits (Maîtrise chimique), sort stocké (niv. 11)',
+  'effets : restauration partielle gratuite (Alchimiste 9), sort stocké (niv. 11)',
   [
     findClassFeature('alchimiste-ingredients-revigorants')?.effects,
-    findClassFeature('alchimiste-maitrise-chimique')?.effects,
-    resourceMaxOf('alchimiste-maitrise-chimique', tplChar),
     findClassFeature('artificier-objet-receptacle')?.effects,
   ],
+  [[{ kind: 'free-cast', spell: 'lesser-restoration' }], [{ kind: 'stored-spell' }]],
+);
+// Maîtrise chimique (AideDD) : « une fois que vous avez lancé l'un ou l'autre de
+// ces sorts avec cette capacité, vous ne pouvez plus lancer ce sort de cette
+// manière avant d'avoir terminé un repos long » — un lancer PAR sort : deux
+// compteurs de 1, jamais une réserve partagée de 2.
+check(
+  'maîtrise chimique : capacité passive sans compteur, un compteur de 1 par sort (TCE)',
   [
-    [{ kind: 'free-cast', spell: 'lesser-restoration' }],
-    [
-      { kind: 'free-cast', spell: 'greater-restoration' },
-      { kind: 'free-cast', spell: 'heal' },
-    ],
-    2,
-    [{ kind: 'stored-spell' }],
+    findClassFeature('alchimiste-maitrise-chimique')?.resource ?? null,
+    findClassFeature('alchimiste-maitrise-chimique')?.effects ?? null,
+    findClassFeature('alchimiste-maitrise-chimique-restauration')?.effects,
+    resourceMaxOf('alchimiste-maitrise-chimique-restauration', tplChar),
+    findClassFeature('alchimiste-maitrise-chimique-restauration')?.resource?.reset,
+    findClassFeature('alchimiste-maitrise-chimique-guerison')?.effects,
+    resourceMaxOf('alchimiste-maitrise-chimique-guerison', tplChar),
   ],
+  [
+    null,
+    null,
+    [{ kind: 'free-cast', spell: 'greater-restoration' }],
+    1,
+    'long',
+    [{ kind: 'free-cast', spell: 'heal' }],
+    1,
+  ],
+);
+// Catalogue anglais : chaque capacité a sa version anglaise (les faveurs de pacte
+// sont traduites dans warlockInvocations.en.ts). Le générateur lit id / level /
+// name à la suite : une ligne `pool:` entre level et name doit passer aussi.
+// Les entrées hors 5e.tools (canon occulte, défenseur d'acier, maîtrise chimique)
+// ont UNE source, lue par le générateur et par ce contrôle : le catalogue généré
+// doit la porter à l'identique, sinon la prochaine régénération l'écraserait.
+const HAND_WRITTEN_EN = JSON.parse(
+  readFileSync(
+    resolve(import.meta.dirname, '../scripts/i18n/class-features-en.handwritten.json'),
+    'utf8',
+  ),
+) as Record<string, { name: string; description: string }>;
+check(
+  'catalogue EN : les entrées hors 5e.tools du générateur sont portées à l’identique',
+  Object.keys(HAND_WRITTEN_EN).filter(
+    (id) => JSON.stringify(CLASS_FEATURES_EN[id]) !== JSON.stringify(HAND_WRITTEN_EN[id]),
+  ),
+  [],
+);
+check(
+  'catalogue EN : chaque capacité du catalogue a sa version anglaise',
+  EVERY_FEATURE.map((f) => f.id).filter(
+    (id) => !CLASS_FEATURES_EN[id] && !PACT_BOONS_ELSEWHERE.includes(id),
+  ),
+  [],
 );
 check(
   'élixir expérimental : table d6 de 6 lignes rendables',

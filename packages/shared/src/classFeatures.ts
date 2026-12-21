@@ -1079,12 +1079,25 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 15,
           name: 'Maîtrise chimique',
           description:
-            'Résistance à l’acide et au poison, immunité à l’état empoisonné ; Restauration supérieure et Guérison lançables sans emplacement ni préparation, 1 fois chacun par repos long.',
-          resource: { max: () => 2, reset: 'long' },
-          effects: [
-            { kind: 'free-cast', spell: 'greater-restoration' },
-            { kind: 'free-cast', spell: 'heal' },
-          ],
+            'Résistance à l’acide et au poison, immunité à l’état empoisonné ; restauration supérieure et guérison se lancent sans emplacement ni préparation, 1 fois chacune par repos long (un compteur par sort : « Maîtrise chimique : … »).',
+        },
+        {
+          id: 'alchimiste-maitrise-chimique-restauration',
+          level: 15,
+          name: 'Maîtrise chimique : restauration supérieure',
+          description:
+            'Lancez restauration supérieure sans emplacement, sans préparation ni composante matérielle, avec votre matériel d’alchimiste comme focaliseur — 1 fois par repos long.',
+          resource: { max: () => 1, reset: 'long' },
+          effects: [{ kind: 'free-cast', spell: 'greater-restoration' }],
+        },
+        {
+          id: 'alchimiste-maitrise-chimique-guerison',
+          level: 15,
+          name: 'Maîtrise chimique : guérison',
+          description:
+            'Lancez guérison sans emplacement, sans préparation ni composante matérielle, avec votre matériel d’alchimiste comme focaliseur — 1 fois par repos long.',
+          resource: { max: () => 1, reset: 'long' },
+          effects: [{ kind: 'free-cast', spell: 'heal' }],
         },
       ],
     },
@@ -1111,8 +1124,33 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Canon occulte',
           description:
-            'En action, créez un canon (CA 18, PV {{cannon_hp}}, activable en action bonus à 18 m) : lance-flammes 2d8 feu (DD {{save_dc}}), baliste 2d8 force ({{spell_attack}}, repousse 1,50 m) ou protecteur (1d8+{{int_mod:abs}} PV temporaires). Un seul canon à la fois, recréable après un repos long ou en dépensant un emplacement de niv. 1+.',
-          resource: { max: () => 1, reset: 'long' },
+            'En action, créez un canon (CA 18, PV {{cannon_hp}}, activable en action bonus à 18 m) : lance-flammes 2d8 feu (DD {{save_dc}}), baliste 2d8 force ({{spell_attack}}, repousse 1,50 m) ou protecteur (1d8+{{int_mod:abs}} PV temporaires) — le détail de chacune se lit en Survie, sous le compteur. Un seul canon à la fois, deux au niveau 15 ; recréable après un repos long ou en dépensant un emplacement de niv. 1+.',
+          // Un canon créé par repos long ; deux avec Position fortifiée (niv. 15).
+          resource: { max: (level) => (level >= 15 ? 2 : 1), reset: 'long' },
+        },
+        {
+          id: 'artilleur-canon-lance-flammes',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : lance-flammes',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : le canon exhale du feu dans un cône adjacent de 4,50 m — sauvegarde de Dextérité contre votre DD {{save_dc}}, 2d8 dégâts de feu en cas d’échec (moitié en cas de réussite). Le feu enflamme les objets inflammables de la zone qui ne sont ni tenus ni portés.',
+        },
+        {
+          id: 'artilleur-canon-baliste',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : baliste de choc',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : attaque à distance avec un sort ({{spell_attack}}), originaire du canon, contre une créature ou un objet à 36 m ou moins de lui. Touché : 2d8 dégâts de force, et une créature est repoussée de 1,50 m.',
+        },
+        {
+          id: 'artilleur-canon-protecteur',
+          level: 3,
+          pool: 'artilleur-canon-occulte',
+          name: 'Canon occulte : protecteur',
+          description:
+            'Action bonus (à 18 m ou moins du canon) : jaillissement d’énergie positive — le canon et chaque créature de votre choix à 3 m ou moins de lui gagnent 1d8 + {{int_mod:abs}} PV temporaires (minimum +1).',
         },
         {
           id: 'artilleur-arme-feu-arcanique',
@@ -1124,16 +1162,17 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
         {
           id: 'artilleur-canon-explosif',
           level: 9,
+          pool: 'artilleur-canon-occulte',
           name: 'Canon explosif',
           description:
-            'Dégâts du canon +1d8 ; en action, faites-le exploser (3d8 force, DD {{save_dc}}) dans un rayon de 6 m.',
+            'Tous les jets de dégâts du canon gagnent +1d8. Action (à 18 m ou moins du canon) : ordonnez-lui d’exploser — il est détruit, et chaque créature à 6 m ou moins de lui réussit une sauvegarde de Dextérité contre votre DD {{save_dc}} ou subit 3d8 dégâts de force (moitié en cas de réussite).',
         },
         {
           id: 'artilleur-position-fortifiee',
           level: 15,
           name: 'Position fortifiée',
           description:
-            'Vous et les alliés à 3 m d’un canon bénéficiez d’un abri partiel ; vous pouvez avoir deux canons à la fois, activables avec la même action bonus.',
+            'Vous et les alliés à 3 m d’un canon bénéficiez d’un abri partiel ; vous pouvez avoir deux canons à la fois (le compteur du canon passe à 2), activables avec la même action bonus.',
         },
       ],
     },
@@ -1167,7 +1206,33 @@ export const CLASS_SUBCLASSES: Record<string, SubclassDef[]> = {
           level: 3,
           name: 'Défenseur d’acier',
           description:
-            'Compagnon mécanique (CA 15, PV {{defender_hp}}) agissant après votre tour en action bonus ; ranimable en 1 h en dépensant un emplacement de niv. 1+, ou recréable après un repos long.',
+            'Compagnon mécanique (CA 15, PV {{defender_hp}}) partageant votre initiative et agissant après votre tour, sur votre ordre en action bonus ; ses actions se lisent en Survie, sous le compteur. Détruit : ranimable en 1 h en dépensant un emplacement de niv. 1+, ou recréé à la fin d’un repos long.',
+          // Un défenseur créé par repos long (la ranimation, elle, passe par un emplacement).
+          resource: { max: () => 1, reset: 'long' },
+        },
+        {
+          id: 'forgeron-defenseur-morsure',
+          level: 3,
+          pool: 'forgeron-defenseur-acier',
+          name: 'Défenseur d’acier : morsure de force',
+          description:
+            'Attaque au corps à corps avec une arme : votre modificateur d’attaque avec un sort au toucher ({{spell_attack}}), allonge 1,50 m, une cible que le défenseur peut voir. Touché : 1d8 + {{prof}} dégâts de force.',
+        },
+        {
+          id: 'forgeron-defenseur-parade',
+          level: 3,
+          pool: 'forgeron-defenseur-acier',
+          name: 'Défenseur d’acier : parade d’attaque',
+          description:
+            'En réaction, le défenseur impose un désavantage au jet d’attaque d’une créature qu’il peut voir à 1,50 m ou moins de lui, si l’attaque vise une créature autre que le défenseur.',
+        },
+        {
+          id: 'forgeron-defenseur-reparation',
+          level: 3,
+          name: 'Défenseur d’acier : réparation',
+          description:
+            'Action du défenseur : les mécanismes magiques restaurent 2d8 + {{prof}} PV au défenseur lui-même ou à un artificiel ou un objet à 1,50 m ou moins de lui.',
+          resource: { max: () => 3, reset: 'long' },
         },
         {
           id: 'forgeron-attaque-supplementaire',

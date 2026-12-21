@@ -47,8 +47,9 @@ interface ArtificierOptions {
   subclass: 'alchimiste' | 'artilleur';
   spells?: string[];
   items?: string[];
-  /** Traits du catalogue posés : [catalog_id, titre]. */
-  features?: Array<[string, string]>;
+  /** Traits du catalogue posés : [catalog_id, titre, description?] — le texte
+   *  voyage avec la ligne, comme l'ajout au catalogue (la feuille de Survie le lit). */
+  features?: Array<[string, string, string?]>;
 }
 
 /** Fiche d'artificier dédiée (INT 16, mod +3) : sorts préparés, objets, traits. */
@@ -78,11 +79,12 @@ async function createArtificier(opts: ArtificierOptions): Promise<number> {
       quantity: 1,
     });
   }
-  for (const [catalog, title] of opts.features ?? []) {
+  for (const [catalog, title, description] of opts.features ?? []) {
     await rest('POST', `/api/characters/${id}/features`, {
       title,
       category: 'class',
       catalogId: catalog,
+      ...(description ? { description } : {}),
     });
   }
   return id;
@@ -294,6 +296,120 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
       // Le compteur du trait se décrémente (6 = 2 × mod INT 3).
       await openTab(page, 'Traits');
       await expect(page.getByText('5 / 6').first()).toBeVisible();
+    },
+  );
+
+  playerTest(
+    'canon occulte : ses activations se listent sous son compteur en Survie, chacune s’ouvre en feuille',
+    async ({ page }) => {
+      // Artilleur 5 (INT 16 : DD 14, attaque avec un sort +6) : le canon et ses trois activations.
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Vost Canon',
+            level: 5,
+            subclass: 'artilleur',
+            features: [
+              [
+                'artilleur-canon-occulte',
+                'Canon occulte',
+                'En action, créez un canon (CA 18, PV {{cannon_hp}}) activable en action bonus à 18 m. Un seul canon à la fois, recréable après un repos long.',
+              ],
+              [
+                'artilleur-canon-lance-flammes',
+                'Canon occulte : lance-flammes',
+                'Action bonus : le canon exhale du feu dans un cône adjacent de 4,50 m — sauvegarde de Dextérité contre votre DD {{save_dc}}.',
+              ],
+              [
+                'artilleur-canon-baliste',
+                'Canon occulte : baliste de choc',
+                'Action bonus : attaque à distance avec un sort ({{spell_attack}}) contre une cible à 36 m ou moins.',
+              ],
+              [
+                'artilleur-canon-protecteur',
+                'Canon occulte : protecteur',
+                'Action bonus : 1d8 + {{int_mod:abs}} PV temporaires au canon et aux créatures choisies à 3 m.',
+              ],
+            ],
+          }),
+        ),
+      );
+      await expect(page.getByText('Vost Canon').first()).toBeVisible();
+      await openTab(page, 'Survie');
+
+      // Un seul compteur, celui du canon — ses activations n'en ont pas.
+      const uses = page.getByRole('list', { name: 'Utilisations · 3' });
+      await expect(uses).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Dépenser Canon occulte', exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        page.getByRole('button', {
+          name: /^Dépenser (Canon occulte :|Lance-flammes|Baliste|Protecteur)/,
+        }),
+      ).toHaveCount(0);
+      await expect(uses.getByText('Lance-flammes', { exact: true })).toBeVisible();
+      await expect(uses.getByText('Baliste de choc', { exact: true })).toBeVisible();
+      await expect(uses.getByText('Protecteur', { exact: true })).toBeVisible();
+
+      // La feuille d'une activation : son texte au niveau du personnage, le
+      // canon épinglé en tête.
+      await uses.getByRole('button', { name: 'Lire Canon occulte : lance-flammes' }).click();
+      const feuille = page.getByRole('dialog', { name: 'Lance-flammes' });
+      await expect(feuille).toBeVisible();
+      await expect(feuille.getByText(/cône adjacent de 4,50 m/)).toBeVisible();
+      await expect(feuille.getByText(/DD 14/)).toBeVisible();
+      await expect(feuille.getByTitle('Puise dans le compteur de Canon occulte')).toHaveText(
+        /Canon occulte/,
+      );
+      await expect(feuille.getByText(/1\s*\/\s*1/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(feuille).toBeHidden();
+
+      await uses.getByRole('button', { name: 'Lire Canon occulte : baliste de choc' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Baliste de choc' }).getByText(/\(\+6\)/),
+      ).toBeVisible();
+    },
+  );
+
+  playerTest(
+    'élixir expérimental : la table des résultats se lit en feuille depuis Survie, le dé s’y lance',
+    async ({ page }) => {
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Poppy Table',
+            level: 3,
+            subclass: 'alchimiste',
+            features: [
+              [
+                'alchimiste-elixir-experimental',
+                'Élixir expérimental',
+                'À la fin d’un repos long, créez un élixir à effet aléatoire (lancez le dé de la table).',
+              ],
+            ],
+          }),
+        ),
+      );
+      await expect(page.getByText('Poppy Table').first()).toBeVisible();
+      await openTab(page, 'Survie');
+
+      // Le titre du compteur ouvre sa feuille : la table entière y est dépliée.
+      await page.getByRole('button', { name: 'Lire Élixir expérimental' }).click();
+      const feuille = page.getByRole('dialog', { name: 'Élixir expérimental' });
+      await expect(feuille).toBeVisible();
+      await expect(feuille.getByText('Table des résultats (1d6)')).toBeVisible();
+      await expect(feuille.getByRole('listitem')).toHaveCount(6);
+      await expect(feuille.getByText(/Soins : le buveur regagne 2d4 \+3 PV/)).toBeVisible();
+      await expect(
+        feuille.getByText(/Vol : le buveur gagne une vitesse de vol de 3 m/),
+      ).toBeVisible();
+
+      // Le dé se lance sans quitter la lecture ; la ligne tirée se met en évidence dans la table.
+      await feuille.getByRole('button', { name: 'Lancer 1d6' }).click();
+      await expect(feuille.getByText(/^[1-6] — /)).toBeVisible();
+      await expect(feuille.locator('li.font-semibold')).toHaveCount(1);
     },
   );
 });
