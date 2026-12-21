@@ -164,7 +164,8 @@ JWT global (`server.ts`).
   changement direct (non vérifiée) vs en attente (vérifiée), clash d'adresse à
   la consommation, renvoi puis plus-rien-à-vérifier, résilience provider 500,
   second boot sans config (`withoutEmail`).
-- **`npm run test:e2e`**, `e2e/password-reset.spec.ts` + `e2e/verify-email.spec.ts` :
+- **`npm run test:e2e -- e2e/password-reset.spec.ts e2e/verify-email.spec.ts`** (cible
+  explicite : le périmètre ne s'en mêle pas) :
   la stack e2e boote sans config Mailjet → états réels « désactivés » /
   « non vérifiée » ; les parcours complets (forgot → confirmation, reset →
   auto-login, verify → succès, chips/bandeau de Mon compte) sont couverts via

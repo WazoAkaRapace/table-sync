@@ -27,6 +27,7 @@
 ## Selon le cas
 
 - [ ] Un texte de l'interface a été ajouté ou modifié : la clé existe dans `fr.json` **et** `en.json`
+- [ ] Un parcours e2e est ajouté, ou un fichier de code fait son apparition : `npm run test-e2e-scope` est vert (la spec a son entrée dans `e2e/scope/manifest.ts`)
 - [ ] Une route en écriture a été ajoutée ou modifiée : elle déclare son schéma TypeBox
 - [ ] Le comportement de l'API a changé : le module de `scripts/api-tests/` qui le couvre est ajouté ou mis à jour
 - [ ] Le schéma de base de données a changé : la migration est générée (`npm -w @table-sync/api run db:generate`) et commitée avec `schema.ts`

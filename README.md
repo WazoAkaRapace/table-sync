@@ -103,9 +103,9 @@ Qualité : [oxlint](https://oxc.rs) + [oxfmt](https://oxc.rs) assurent lint et f
 | `npm run test-theme-contrast` | Contraste WCAG des paires réelles des deux thèmes |
 | `npm run typecheck:api` · `cd apps/web && npx tsc -b` | Typage (0 erreur des deux côtés) |
 | `npm run check:modularity` / `check:duplication` / `check:validation` / `i18n:ratchet` | Gardes-fous « ratchet » : la référence ne peut que s'améliorer |
-| `npm run test:e2e` | Parcours navigateur Playwright (stack jetable dédiée ; `npx playwright install chromium webkit` une fois par machine) |
+| `npm run test:e2e` | Parcours navigateur Playwright — seules les specs dont le périmètre contient un fichier changé (`npm run test:e2e:all` pour toute la suite ; stack jetable dédiée ; `npx playwright install chromium webkit` une fois par machine) |
 
-À chaque PR et push sur `main`, la CI ([ci-test.yml](.github/workflows/ci-test.yml)) enchaîne lint, typecheck, suites de règles et `test-api`, avec la suite E2E en job parallèle. Une PR qui change ce que voit l'utilisateur ajoute une entrée dans [CHANGELOG.json](CHANGELOG.json).
+À chaque PR et push sur `main`, la CI ([ci-test.yml](.github/workflows/ci-test.yml)) enchaîne lint, typecheck, suites de règles et `test-api`, avec la suite E2E en job parallèle — périmétrée elle aussi : n'y jouent que les specs touchées par les fichiers changés, la suite entière dès que le périmètre ne peut pas être établi. Une PR qui change ce que voit l'utilisateur ajoute une entrée dans [CHANGELOG.json](CHANGELOG.json).
 
 Envie de contribuer ? Le parcours complet — environnement, vérifications à lancer avant de pousser, journal des modifications, convention des commits et des PR — est dans [CONTRIBUTING.md](CONTRIBUTING.md). Pour se repérer dans le code : [AGENTS.md](AGENTS.md) (conventions détaillées, sous-systèmes, pièges) et [apps/web/ARCHITECTURE.md](apps/web/ARCHITECTURE.md) (où vit quoi dans le frontend).
 

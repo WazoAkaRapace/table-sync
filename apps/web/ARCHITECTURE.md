@@ -131,7 +131,7 @@ ET au frontmatter de DESIGN.md. Cinzel est auto-hébergé
 |---|---|---|
 | Règles (shared) | `npm run test-weapon-stats` (+ armor/skill/class/multiclass/coin/creation-data) | moteur D&D 5e, pur TS |
 | API | `npm run test-api` | intégration + gate zéro-SQL-brut (serveur jetable) |
-| E2E | `npm run test:e2e` | Playwright : stack jetable (API 4740 + vite 5175, `e2e.sqlite` frais), chromium complet + webkit `@smoke` |
+| E2E | `npm run test:e2e` | Playwright : stack jetable (API 4740 + vite 5175, `e2e.sqlite` frais), chromium complet + webkit `@smoke` — périmétré : ne jouent que les specs dont le périmètre déclaré (`e2e/scope/manifest.ts`) contient un fichier changé (`test:e2e:all` pour tout) |
 | Lint | `npm run lint` | oxlint + oxfmt (gate CI) — 2 espaces, quotes simples |
 | Types | `npm run typecheck:api` + `cd apps/web && npx tsc -b` | les deux gates CI (0 erreur des deux côtés) |
 | Ratchets | `npm run check:modularity`, `check:duplication`, `check:validation`, `i18n:ratchet` | gates CI shrink-only (voir AGENTS.md « Ratchets ») |

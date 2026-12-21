@@ -9,6 +9,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Manuel : pas de base de comparaison → la suite E2E tourne ENTIÈRE.
+  workflow_dispatch:
 
 # One validation run per ref; superseded PR runs are cancelled.
 concurrency:
@@ -107,6 +109,13 @@ jobs:
       - name: Theme contrast gate
         run: npm run test-theme-contrast
 
+      # ---- Périmètre E2E (e2e/scope/) : selftest du moteur + gate du manifeste.
+      #      Rapide (fs seulement) et AVANT le job e2e : un fichier de code
+      #      qu'aucune spec ne couvre y est nommé, au lieu de rejouer en
+      #      silence la suite entière à chaque changement le concernant.
+      - name: E2E scope (selftest + manifest gate)
+        run: npm run test-e2e-scope
+
       # ---- Typecheck ----
       # apps/web `tsc -b` transitively typechecks packages/shared too
       # (shared exports raw TS sources). The baseline errors that used to
@@ -136,11 +145,24 @@ jobs:
   # the explicit `playwright install` below is unaffected by it and fetches
   # the chromium build (full suite) + webkit build (@smoke subset — Safari's
   # engine, the iPads at the table) the suite needs.
+  #
+  # Périmétré (e2e/scope/) : ne jouent que les specs dont le périmètre
+  # contient un fichier changé — PR → diff contre l'ancêtre commun de sa
+  # branche de base, poussée sur main → diff contre le « before » de
+  # l'événement. Le défaut est TOUJOURS la suite entière (déclencheur global,
+  # fichier inconnu, base introuvable, workflow_dispatch) ; rien à jouer
+  # (docs, site, journal seuls) saute l'installation des navigateurs et la stack.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Le périmètre est un DIFF (ancêtre commun de la PR, « before » de
+          # la poussée) : il faut l'historique. Un clone superficiel ne
+          # connaît ni l'un ni l'autre → suite entière, jamais une liste
+          # vide qui passerait pour « rien changé ».
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -150,13 +172,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Imprime la sélection (les specs jouées et pourquoi, les écartées), la
+      # recopie dans le résumé du run, et exporte son compte : 0 → les deux
+      # étapes suivantes sont sautées.
+      - name: E2E scope (fichiers changés → specs à jouer)
+        id: scope
+        run: |
+          set -euo pipefail
+          summary=$(npx tsx scripts/run-e2e.ts --scope)
+          echo "$summary"
+          count=$(printf '%s\n' "$summary" | sed -nE 's/^E2E_SCOPE count=([0-9]+).*/\1/p')
+          echo "count=${count:-0}" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Périmètre E2E'
+            echo
+            echo '```text'
+            printf '%s\n' "$summary" | grep -v '^E2E_SCOPE '
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install Chromium & WebKit for Playwright
+        if: steps.scope.outputs.count != '0'
         run: npx playwright install --with-deps chromium webkit
 
       # Playwright's webServer boots the API (tsx + fresh data/db/e2e.sqlite)
       # and vite dev (proxy /api + /ws), then global-setup seeds the campaign
       # over REST. Never touches any external DB.
       - name: E2E suite (throwaway API + Web stack)
+        if: steps.scope.outputs.count != '0'
         run: npm run test:e2e
 
       - name: Upload Playwright artifacts
