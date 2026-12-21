@@ -54,7 +54,7 @@ export function FeatureRollWidget({
       <button
         type="button"
         onClick={roll}
-        className="inline-flex items-center gap-1.5 text-xs px-3 min-h-[36px] rounded-lg bg-gold-500 text-white hover:bg-gold-600 font-semibold transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs px-3 min-h-11 rounded-lg bg-gold-500 text-white hover:bg-gold-600 font-semibold transition-colors"
       >
         <Glyph name="dice" />{' '}
         {result
@@ -68,7 +68,7 @@ export function FeatureRollWidget({
         </p>
       )}
       <details open={tableOpen} className="group">
-        <summary className="cursor-pointer select-none min-h-[36px] flex items-center gap-1.5 text-xs font-medium text-ink-700">
+        <summary className="cursor-pointer select-none min-h-11 flex items-center gap-1.5 text-xs font-medium text-ink-700">
           <span
             className="text-ink-400 transition-transform group-open:rotate-90 motion-reduce:transition-none"
             aria-hidden="true"

@@ -29,7 +29,6 @@ import {
   SPELL_AC_EFFECTS,
   spellSaveDC,
 } from '@table-sync/shared';
-import { findWarlockInvocation } from '@table-sync/shared/warlockInvocations';
 import { Glyph } from '../components/Glyph';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,8 +55,7 @@ import {
 import { useResyncOnReconnect } from '../sync';
 import {
   atWillSpellSlugs,
-  catalogFreeCasts,
-  type FreeCast,
+  buildFreeCastMap,
   hasBonusSpellSource,
 } from './character/spellcastingBonus';
 
@@ -218,56 +216,6 @@ export default function CharacterSpellsTab({
     return castingLines.find((l) => l.name === classSource)?.mod ?? castingMod;
   };
   const isMultiClass = classesOf(character).length > 1;
-
-  // ---------- Manifestations occultes : sorts sans emplacement (B4-B6) ----------
-  // at-will : sort de manifestation connue → lancer illimité (badge or sur la
-  // ligne). free-cast / Arcanum : compteur du TRAIT > 0 → option gratuite qui
-  // décrémente via PATCH character-features. Rien d'automatique : le joueur
-  // choisit l'option dans la feuille d'incantation.
-  const invIds = invocationIdsOf(features);
-  const atWillSlugs = atWillSpellSlugs(invIds);
-  // Lancers au compteur : free-cast (manifestation) + Arcanum (trait catalogue
-  // occultiste-arcanum-<lvl>, proposé sur chaque sort CONNU du niveau). La
-  // correspondance sort↔Arcanum reste au joueur (le trait ne nomme pas le sort).
-  const freeCastMap: Record<string, FreeCast> = {};
-  for (const f of features) {
-    if (!f.catalogId || (f.counterCurrent ?? 0) <= 0) continue;
-    const inv = findWarlockInvocation(f.catalogId);
-    if (inv?.effect?.kind === 'free-cast') {
-      freeCastMap[inv.effect.spell] = {
-        featureId: f.id,
-        counterCurrent: f.counterCurrent ?? 0,
-        label: 'manifestation',
-      };
-    }
-  }
-  const arcanumFeatureByLevel = new Map<number, CharacterFeature>();
-  for (const f of features) {
-    const m = f.catalogId?.match(/^occultiste-arcanum-(\d)$/);
-    if (m && (f.counterCurrent ?? 0) > 0) arcanumFeatureByLevel.set(Number(m[1]), f);
-  }
-  for (const cs of charSpells) {
-    const lvl = cs.spell.level;
-    if (lvl < 6 || lvl > 9) continue;
-    const feat = arcanumFeatureByLevel.get(lvl);
-    if (!feat || freeCastMap[cs.spell.srdIndex]) continue;
-    freeCastMap[cs.spell.srdIndex] = {
-      featureId: feat.id,
-      counterCurrent: feat.counterCurrent ?? 0,
-      label: 'arcanum',
-    };
-  }
-  // Capacités du catalogue de classe (lancer gratuit nommé, Objet de stockage) : mêmes options.
-  Object.assign(freeCastMap, catalogFreeCasts(character, features, charSpells));
-  // at-will : option illimitée dès que la manifestation est connue (le sort
-  // n'a pas besoin d'être appris par ailleurs — la manifestation l'accorde).
-  for (const slug of atWillSlugs) {
-    if (!freeCastMap[slug]) {
-      freeCastMap[slug] = { featureId: 0, counterCurrent: Infinity, label: 'at-will' };
-    }
-  }
-  // Badge « à volonté » sur une ligne du grimoire : manifestation connue.
-  const isAtWillSpell = (cs: CharacterSpell) => atWillSlugs.has(cs.spell.srdIndex);
 
   // Limites de préparation PAR CLASSE (chacune comme si mono-classe — SRD
   // multiclassage) ; les sorts de domaine restent toujours préparés et hors
@@ -666,6 +614,17 @@ export default function CharacterSpellsTab({
         await api.patch(`/api/character-features/${freeCast.featureId}`, {
           counterCurrent: freeCast.counterCurrent - 1,
         });
+        // Le compteur LOCAL suit tout de suite : sans cela, un second lancer
+        // sans quitter l'onglet réécrivait la valeur lue au montage — les
+        // utilisations suivantes n'étaient plus décomptées. En cas d'échec du
+        // PATCH, l'ancienne valeur reste.
+        setFeatures((fs) =>
+          fs.map((f) =>
+            f.id === freeCast.featureId
+              ? { ...f, counterCurrent: Math.max(0, freeCast.counterCurrent - 1) }
+              : f,
+          ),
+        );
       } catch {
         // Le sort est lancé ; l'échec du compteur n'annule rien — la fiche
         // survit à un compteur optimiste (correction manuelle possible).
@@ -730,6 +689,15 @@ export default function CharacterSpellsTab({
       addedAt: '',
     }));
   const allRows = [...charSpells, ...domainOnly];
+  // ---------- Lancers sans emplacement : manifestations occultes, Arcanum,
+  // à volonté, capacités du catalogue (spécialité d'artificier, Objet de
+  // stockage) — la carte se bâtit sur TOUTES les lignes, sorts toujours
+  // préparés compris. ----------
+  const invIds = invocationIdsOf(features);
+  const atWillSlugs = atWillSpellSlugs(invIds);
+  const freeCastMap = buildFreeCastMap(character, features, charSpells, allRows);
+  // Badge « à volonté » sur une ligne du grimoire : manifestation connue.
+  const isAtWillSpell = (cs: CharacterSpell) => atWillSlugs.has(cs.spell.srdIndex);
   // Filtre « Préparés » PAR CLASSE (multiclassage) : tours de magie, sorts de
   // domaine et sorts préparés de la classe choisie.
   const prepFilterClass = listFilter.startsWith('prep:') ? listFilter.slice(5) : null;
@@ -790,6 +758,7 @@ export default function CharacterSpellsTab({
     character,
     modForClass: modForSpell,
     charLevel: level,
+    attackBonus: focusBonus,
     onSearch: setCatalogSearch,
     onLevel: setCatalogLevel,
     onSchool: setCatalogSchool,
@@ -1122,6 +1091,7 @@ export default function CharacterSpellsTab({
                                     charLevel={level}
                                     character={character}
                                     classSource={cs.classSource}
+                                    attackBonus={focusBonus}
                                   />
                                   <SpellMetaLine spell={spell} />
                                   {canRemove && (
@@ -1439,6 +1409,7 @@ function SpellStatBadges({
   charLevel,
   character,
   classSource = null,
+  attackBonus = 0,
 }: {
   spell: Spell;
   castingMod: number;
@@ -1449,6 +1420,9 @@ function SpellStatBadges({
   /** Classe d'origine du sort (mineurs : mise à l'échelle + Incantation
    *  puissante par niveau de CLASSE) — null au catalogue. */
   classSource?: string | null;
+  /** Bonus d'attaque avec un sort venu des objets imprégnés tenus (Focaliseur
+   *  arcanique amélioré) — le même que le bandeau et la feuille d'incantation. */
+  attackBonus?: number;
 }) {
   const { t } = useTranslation();
   if (!isCaster) return null;
@@ -1472,7 +1446,7 @@ function SpellStatBadges({
   const potentTitle =
     potent > 0 ? t('sorts.degats.incantation.puissante', { mod: potent }) : undefined;
   const healing = spellHealingAtLevel(spell, spell.level, charLevel);
-  const attackBonus = castingMod + profBonus;
+  const attackTotal = castingMod + profBonus + attackBonus;
   const dcValue = spellSaveDC(castingMod, profBonus);
 
   // No relevant data to show
@@ -1499,7 +1473,7 @@ function SpellStatBadges({
       )}
       {spell.attackType && (
         <Chip tone="red">
-          <Glyph name="target" /> {formatModifier(attackBonus)}
+          <Glyph name="target" /> {formatModifier(attackTotal)}
           <span className="text-red-700">
             · {spell.attackType === 'ranged' ? t('sorts.distance') : t('sorts.corps.a.corps')}
           </span>
@@ -1605,6 +1579,7 @@ function SpellCatalog({
   profBonus,
   isCaster,
   charLevel,
+  attackBonus,
   character,
   modForClass,
   knownClassSources,
@@ -1631,6 +1606,8 @@ function SpellCatalog({
   profBonus: number;
   isCaster: boolean;
   charLevel: number;
+  /** Bonus d'attaque des objets imprégnés tenus (Focaliseur arcanique amélioré). */
+  attackBonus: number;
   character: Character;
   /** Modificateur d'incantation d'une classe du personnage (repli : premier
    *  lanceur) — aligne DD/attaque des badges sur la classe du filtre. */
@@ -1823,6 +1800,7 @@ function SpellCatalog({
                             charLevel={charLevel}
                             character={character}
                             classSource={cls}
+                            attackBonus={attackBonus}
                           />
                         );
                       })()}

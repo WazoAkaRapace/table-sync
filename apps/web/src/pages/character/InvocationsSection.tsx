@@ -75,13 +75,19 @@ export function InvocationsSection({
           const pactLocked = inv.prereqPact !== undefined && !hasBoon(inv.prereqPact);
           const locked = !added && (levelLocked || pactLocked);
           const atCap = !added && !locked && invocationKnown >= invocationMax;
-          const reason = levelLocked
+          // Deux badges, deux raisons : une manifestation verrouillée par le
+          // niveau ET par le pacte montrait deux fois la même (le pacte
+          // manquant ne se lisait plus).
+          const levelReason = levelLocked
             ? t('traits.manifestations.raison.niveau', { level: inv.prereqLevel })
-            : inv.prereqPact
+            : null;
+          const pactReason =
+            pactLocked && inv.prereqPact
               ? t('traits.manifestations.raison.pacte', {
                   pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
                 })
-              : t('traits.manifestations.plafond');
+              : null;
+          const reason = levelReason ?? pactReason ?? t('traits.manifestations.plafond');
           return (
             <PicksRow
               key={inv.id}
@@ -90,8 +96,8 @@ export function InvocationsSection({
               onToggle={() => setExpandedId(expandedId === inv.id ? null : inv.id)}
               badges={
                 <>
-                  {levelLocked && <LockBadge title={reason}>{reason}</LockBadge>}
-                  {pactLocked && <LockBadge title={reason}>{reason}</LockBadge>}
+                  {levelReason && <LockBadge title={levelReason}>{levelReason}</LockBadge>}
+                  {pactReason && <LockBadge title={pactReason}>{pactReason}</LockBadge>}
                 </>
               }
               action={

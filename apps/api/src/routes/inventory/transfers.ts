@@ -64,9 +64,23 @@ export async function transfersRoutes(app: FastifyInstance) {
       const { ensureCarriedLocation } = await import('../locations.ts');
       const destLocId = ensureCarriedLocation(toCharacterId);
 
+      // La ligne source a été lue AVANT un `await` (import dynamique) : une
+      // imprégnation ou un autre transfert a pu la vider ou la réduire entre
+      // les deux. Revalidée DANS la transaction — sans débit constaté, pas de
+      // crédit (le receveur voyait un transfert réussi sans rien prélever).
+      let staleStatus = 0;
       getDb().transaction(() => {
+        const current = drizzle
+          .select({ quantity: inventory.quantity })
+          .from(inventory)
+          .where(eq(inventory.id, inv.id))
+          .get() as { quantity: number } | undefined;
+        if (!current || qty > current.quantity) {
+          staleStatus = !current ? 404 : 400;
+          return;
+        }
         // Remove from source
-        if (qty >= inv.quantity) {
+        if (qty >= current.quantity) {
           drizzle.delete(inventory).where(eq(inventory.id, inv.id)).run();
         } else {
           drizzle
@@ -116,6 +130,16 @@ export async function transfersRoutes(app: FastifyInstance) {
         mirrorAcToCombatants(toCharacterId, userId);
       })();
 
+      if (staleStatus) {
+        return reply.code(staleStatus).send({
+          error: apiMsg(
+            req,
+            staleStatus === 404
+              ? 'inventory entry not found for this character'
+              : 'not enough quantity to transfer',
+          ),
+        });
+      }
       // Emit events for both source and destination characters
       bus.emitChange({
         type: 'inventory:change',

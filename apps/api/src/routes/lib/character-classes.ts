@@ -10,7 +10,7 @@ import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
 import { cols } from '../../db/projections.ts';
 import { characterClasses, characters } from '../../db/schema.ts';
-import { refreshInfusedItemBonuses } from './infusions.ts';
+import { announceInfusionChange, refreshInfusedItemBonuses } from './infusions.ts';
 
 // ---------- Multiclassage (SRD 5.1) : lignes de classe ----------
 
@@ -99,7 +99,11 @@ export function validateClassEntries(
  * denormalized flat columns (character_class/level/subclass columns/
  * fighting_style/hit_dice_used = sum). Position 0 = starting class.
  */
-export function replaceCharacterClasses(characterId: number, entries: CharacterClassEntry[]): void {
+export function replaceCharacterClasses(
+  characterId: number,
+  entries: CharacterClassEntry[],
+  announce?: { partyId: number; userId: number },
+): void {
   const db = getDb();
   const drizzle = getDrizzle();
   db.transaction(() => {
@@ -146,6 +150,11 @@ export function replaceCharacterClasses(characterId: number, entries: CharacterC
   })();
   // Artificier : au niveau 10, les imprégnations « améliorées » passent de +1
   // à +2 sur les objets déjà imprégnés (nom et bonus) — suivies ici, au seul
-  // endroit où les lignes de classe s'écrivent.
-  refreshInfusedItemBonuses(getDrizzle(), characterId);
+  // endroit où les lignes de classe s'écrivent. Chaque fiche qui PORTE un
+  // objet modifié (y compris un allié à qui il a été prêté) re-télécharge son
+  // inventaire et voit la CA de ses combattants remirée.
+  const holders = refreshInfusedItemBonuses(getDrizzle(), characterId);
+  if (announce && holders.length > 0) {
+    announceInfusionChange(announce.partyId, holders, announce.userId, 'infuse');
+  }
 }

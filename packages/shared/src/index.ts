@@ -3586,7 +3586,15 @@ export function computeWeaponStats(
         ? dueling
         : 0
       : abilityMod + magicBonus + (includeDuel ? dueling : 0);
-    return renderDamageTemplate(parsed, { strMod: abilityMod, dexMod, magicBonus }, flat);
+    // FOR suit toujours la caractéristique retenue ; DEX aussi quand
+    // l'Intelligence du Forgeron de guerre REMPLACE la caractéristique de l'arme
+    // (attaque ET dégâts) — sans cela l'attaque suivait INT et les dégâts la
+    // vraie DEX.
+    return renderDamageTemplate(
+      parsed,
+      { strMod: abilityMod, dexMod: ability === 'strength' ? dexMod : abilityMod, magicBonus },
+      flat,
+    );
   };
   let damageStr: string | null = null;
   if (dice) {
@@ -5092,17 +5100,24 @@ export function alchemicalSavantBonus(
 
 /** Bonus aux jets d'attaque avec un sort venant des objets IMPRÉGNÉS tenus
  *  (Focaliseur arcanique amélioré : +1, +2 dès le niveau 10 d'artificier — le
- *  bonus est posé sur l'objet à l'imprégnation). */
+ *  bonus est posé sur l'objet à l'imprégnation). Seul un objet TENU compte
+ *  (`equipped` — un focaliseur au fond du sac ne prête rien), et deux objets
+ *  portant la même imprégnation ne se cumulent pas : le plus puissant
+ *  s'applique (règle des effets combinés). */
 export function infusedFocusAttackBonus(
-  entries: readonly { item: { infusionId?: string | null; magicBonus: number | null } }[],
+  entries: readonly {
+    item: { infusionId?: string | null; magicBonus: number | null };
+    equipped?: boolean;
+  }[],
 ): number {
   let bonus = 0;
-  for (const { item } of entries) {
+  for (const { item, equipped } of entries) {
+    if (!equipped) continue;
     if (
       item.infusionId &&
       findArtificerInfusion(item.infusionId)?.effect?.bonus === 'spell-attack'
     ) {
-      bonus += item.magicBonus ?? 0;
+      bonus = Math.max(bonus, item.magicBonus ?? 0);
     }
   }
   return bonus;
@@ -5168,6 +5183,7 @@ export function renderFeatureTemplate(text: string, character: Character): strin
   vars.stored_spell_uses = String(Math.max(2, 2 * intMod)); // Objet de stockage de sort
   vars.cannon_hp = String(5 * artificerLevel); // Canon occulte (Artilleur 3)
   vars.defender_hp = String(2 + intMod + 5 * artificerLevel); // Défenseur d'acier (Forgeron 3)
+  vars.homunculus_hp = String(1 + intMod + artificerLevel); // Serviteur homoncule
 
   // Spellcasting variables
   if (isCaster) {

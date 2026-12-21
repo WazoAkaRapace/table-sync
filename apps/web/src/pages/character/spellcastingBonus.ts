@@ -15,6 +15,7 @@ import {
   type CharacterSpell,
   castAsArtificer,
   classesOf,
+  invocationIdsOf,
 } from '@table-sync/shared';
 import { findClassFeature } from '@table-sync/shared/classFeatures';
 import { findWarlockInvocation } from '@table-sync/shared/warlockInvocations';
@@ -51,6 +52,59 @@ export type FreeCast = {
   counterCurrent: number;
   label: 'at-will' | 'manifestation' | 'arcanum' | 'specialite' | 'stocke';
 };
+
+/** Lancers gratuits de l'onglet Sorts, par slug de sort. Priorité à ce qui ne
+ *  coûte ni emplacement ni compteur : 1. manifestation free-cast (compteur du
+ *  trait), 2. Arcanum mystique (sur les sorts CONNUS), 3. à volonté (illimité),
+ *  4. capacités du catalogue de classe — lancer gratuit nommé, Objet de
+ *  stockage — sur TOUTES les lignes, sorts de spécialité toujours préparés
+ *  compris. Chacune s'installe seulement sur un sort encore libre : une option
+ *  à volonté ne se laisse pas remplacer par un lancer qui dépense un compteur
+ *  (Vigueur fiélonne face à l'Objet de stockage). */
+export function buildFreeCastMap(
+  character: Character,
+  features: CharacterFeature[],
+  knownSpells: CharacterSpell[],
+  spellRows: CharacterSpell[],
+): Record<string, FreeCast> {
+  const map: Record<string, FreeCast> = {};
+  for (const f of features) {
+    if (!f.catalogId || (f.counterCurrent ?? 0) <= 0) continue;
+    const inv = findWarlockInvocation(f.catalogId);
+    if (inv?.effect?.kind === 'free-cast') {
+      map[inv.effect.spell] = {
+        featureId: f.id,
+        counterCurrent: f.counterCurrent ?? 0,
+        label: 'manifestation',
+      };
+    }
+  }
+  const arcanumFeatureByLevel = new Map<number, CharacterFeature>();
+  for (const f of features) {
+    const m = f.catalogId?.match(/^occultiste-arcanum-(\d)$/);
+    if (m && (f.counterCurrent ?? 0) > 0) arcanumFeatureByLevel.set(Number(m[1]), f);
+  }
+  for (const cs of knownSpells) {
+    const lvl = cs.spell.level;
+    if (lvl < 6 || lvl > 9) continue;
+    const feat = arcanumFeatureByLevel.get(lvl);
+    if (!feat || map[cs.spell.srdIndex]) continue;
+    map[cs.spell.srdIndex] = {
+      featureId: feat.id,
+      counterCurrent: feat.counterCurrent ?? 0,
+      label: 'arcanum',
+    };
+  }
+  for (const slug of atWillSpellSlugs(invocationIdsOf(features))) {
+    if (!map[slug]) {
+      map[slug] = { featureId: 0, counterCurrent: Infinity, label: 'at-will' };
+    }
+  }
+  for (const [slug, cast] of Object.entries(catalogFreeCasts(character, features, spellRows))) {
+    map[slug] ??= cast;
+  }
+  return map;
+}
 
 /** Incantation d'UNE action (libellé stocké, français) — Objet de stockage. */
 const ONE_ACTION = '1 action';

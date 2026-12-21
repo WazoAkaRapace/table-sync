@@ -16,10 +16,15 @@ import {
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
-import { getItemImagesDir } from '../db/index.ts';
+import { getDb, getItemImagesDir } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { items, parties, partyMembers } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
+import {
+  emitInfusionChange,
+  mirrorInfusionAc,
+  releaseInfusionsOfBaseItem,
+} from './lib/infusions.ts';
 import { mapItem } from './lib/mappers.ts';
 import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
 import { sendCachedJson } from './httpCache.ts';
@@ -615,7 +620,23 @@ export async function itemRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: apiMsg(req, 'only the GM can delete items') });
       }
 
-      drizzle.delete(items).where(eq(items.id, itemId)).run();
+      // Objets imprégnés dérivés de ce modèle : le modèle part, rien vers quoi
+      // revenir — chacun redevient un objet custom ordinaire sur place (bonus
+      // et « +N » retirés), et ses porteurs sont prévenus (inventaire, CA du
+      // traqueur). Sans cela, la copie gardait son bonus magique, son lien de
+      // filiation tombant à NULL, sans artificier pour la libérer.
+      const released = getDb().transaction(() => {
+        const out = releaseInfusionsOfBaseItem(drizzle, itemId);
+        drizzle.delete(items).where(eq(items.id, itemId)).run();
+        mirrorInfusionAc(
+          out.flatMap((r) => r.holderCharacterIds),
+          userId,
+        );
+        return out;
+      })();
+      for (const r of released) {
+        emitInfusionChange(item.party_id, r.holderCharacterIds, userId, 'release', r.itemName);
+      }
       // Drop the attached illustration file too (the row is gone — leave no orphan).
       if (item.image_url) {
         const filePath = join(getItemImagesDir(), item.image_url);

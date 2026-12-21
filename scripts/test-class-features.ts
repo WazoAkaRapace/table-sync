@@ -1780,6 +1780,37 @@ check(
   computeWeaponStats(smithSword, smith(5, { intelligence: 8, strength: 16 }))?.ability,
   'strength',
 );
+// Le remplacement porte sur l'attaque ET les dégâts : un gabarit « +DEX »
+// (arme finesse ou à distance) suit l'Intelligence retenue, comme « +FOR ».
+const smithRapier = {
+  ...smithSword,
+  name: 'Rapier +1',
+  nameFr: 'Rapière +1',
+  damageDice: '1d8+DEX+magie',
+  properties: ['finesse'],
+};
+const smithFencer = smith(5, { intelligence: 18, dexterity: 12 });
+check(
+  'forgeron de guerre : un gabarit « +DEX » suit l’Intelligence retenue (attaque et dégâts)',
+  [
+    computeWeaponStats(smithRapier, smithFencer)?.ability,
+    computeWeaponStats(smithRapier, smithFencer)?.attackBonus,
+    computeWeaponStats(smithRapier, smithFencer)?.damageStr,
+    // L'arme ORDINAIRE de la même fiche garde sa Dextérité.
+    computeWeaponStats(
+      {
+        ...smithRapier,
+        name: 'Rapier',
+        nameFr: 'Rapière',
+        rarity: 'none',
+        magicBonus: 0,
+        damageDice: '1d8+DEX',
+      },
+      smithFencer,
+    )?.damageStr,
+  ],
+  ['intelligence', 8, '1d8+5', '1d8+1'],
+);
 check(
   'alchimiste : arme magique → Force (pas d’Apte au combat)',
   computeWeaponStats(
@@ -1828,6 +1859,27 @@ check(
   'gabarits artificier : stockage 6, canon 45, défenseur 50 (niv. 9, INT 16)',
   renderFeatureTemplate('{{stored_spell_uses}} {{cannon_hp}} {{defender_hp}}', tplChar),
   '6 45 50',
+);
+// L'homoncule suit le niveau D'ARTIFICIER : {{level}} (niveau total) donnait
+// 1 + mod INT + 10 à un Artificier 2/Magicien 8 au lieu de 1 + mod INT + 2.
+check(
+  'gabarits artificier : PV de l’homoncule = 1 + mod INT + niveau d’artificier (pas le total)',
+  [
+    renderFeatureTemplate('{{homunculus_hp}}', tplChar),
+    renderFeatureTemplate(
+      '{{homunculus_hp}}',
+      mkChar({
+        characterClass: 'Artificier',
+        level: 10,
+        intelligence: 18,
+        classes: [
+          { classKey: 'Artificier', level: 2 },
+          { classKey: 'Magicien', level: 8 },
+        ],
+      }),
+    ),
+  ],
+  ['13', '7'],
 );
 const doubled: string[] = [];
 for (const [cls, list] of Object.entries(CLASS_FEATURES)) {
@@ -2048,20 +2100,36 @@ check(
   ],
   [true, false],
 );
+const FOCUS = 'artificier-imp-focaliseur-arcanique-ameliore';
+const focusItem = (magicBonus: number, equipped = true) => ({
+  item: { infusionId: FOCUS, magicBonus },
+  equipped,
+});
 check(
   'focaliseur arcanique amélioré : +1/+2 aux attaques avec un sort, jamais l’arme imprégnée',
   [
     infusedFocusAttackBonus([
-      { item: { infusionId: 'artificier-imp-focaliseur-arcanique-ameliore', magicBonus: 2 } },
-      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 } },
-      { item: { infusionId: null, magicBonus: 3 } },
+      focusItem(2),
+      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 }, equipped: true },
+      { item: { infusionId: null, magicBonus: 3 }, equipped: true },
     ]),
     infusedFocusAttackBonus([
-      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 } },
+      { item: { infusionId: 'artificier-imp-arme-amelioree', magicBonus: 2 }, equipped: true },
     ]),
     infusedFocusAttackBonus([]),
   ],
   [2, 0, 0],
+);
+check(
+  'focaliseur arcanique amélioré : seulement TENU, deux objets identiques ne se cumulent pas',
+  [
+    // Au fond du sac : rien.
+    infusedFocusAttackBonus([focusItem(2, false)]),
+    // Deux artificiers ont imprégné un focaliseur, les deux sont tenus : le
+    // plus puissant s'applique (effets combinés), jamais +1 +2.
+    infusedFocusAttackBonus([focusItem(1), focusItem(2), focusItem(1)]),
+  ],
+  [0, 2],
 );
 // Table d'élixir : 200 lancers restent dans la table et servent leur ligne.
 const elixirTable = findClassFeature('alchimiste-elixir-experimental')?.rollTable;
@@ -2084,7 +2152,19 @@ const armeAme = findArtificerInfusion('artificier-imp-arme-amelioree')!;
 const boomerang = findArtificerInfusion('artificier-imp-arme-boomerang')!;
 const defense = findArtificerInfusion('artificier-imp-defense-amelioree')!;
 const focaliseur = findArtificerInfusion('artificier-imp-focaliseur-arcanique-ameliore')!;
+const resistante = findArtificerInfusion('artificier-imp-armure-resistante')!;
+const repulsif = findArtificerInfusion('artificier-imp-bouclier-repulsif')!;
 const epee = { category: 'weapon', name: 'Longsword', magicBonus: 0, rarity: 'none' };
+const cotte = { category: 'armor', name: 'Chain mail', magicBonus: 0, rarity: 'none' };
+const bouclier = {
+  category: 'armor',
+  name: 'Shield',
+  nameFr: 'Bouclier',
+  magicBonus: 0,
+  rarity: 'none',
+};
+// Bouclier custom au nom arbitraire : seul sa famille explicite le dit.
+const ecusGraves = { category: 'armor', name: 'Écus gravés', magicBonus: 0, rarity: 'none' };
 const dague = { ...epee, name: 'Dagger', properties: ['finesse', 'thrown'] };
 check(
   'éligibilité : non magique, pas deux fois, arme / lancer / armure / focaliseur',
@@ -2102,6 +2182,15 @@ check(
     infusionTargetProblem(focaliseur, { category: 'gear', name: 'Wand', nameFr: 'Baguette' }),
     infusionTargetProblem(focaliseur, { category: 'gear', name: 'Orb', nameFr: 'Orbe' }),
     infusionTargetProblem(focaliseur, epee),
+    // Armure résistante : une armure, SANS les boucliers ; Bouclier répulsif :
+    // un bouclier, JAMAIS une armure ; Défense améliorée : les deux.
+    infusionTargetProblem(resistante, cotte),
+    infusionTargetProblem(resistante, bouclier),
+    infusionTargetProblem(repulsif, bouclier),
+    infusionTargetProblem(repulsif, cotte),
+    infusionTargetProblem(defense, bouclier),
+    infusionTargetProblem(repulsif, { ...ecusGraves, armorFamily: 'shield' }),
+    infusionTargetProblem(repulsif, ecusGraves),
   ],
   [
     null,
@@ -2117,6 +2206,13 @@ check(
     null,
     'not-focus',
     'not-focus',
+    null,
+    'not-body-armor',
+    null,
+    'not-shield',
+    null,
+    null,
+    'not-shield',
   ],
 );
 

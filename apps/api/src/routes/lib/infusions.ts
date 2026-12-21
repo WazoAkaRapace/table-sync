@@ -11,19 +11,20 @@
  * imprégner retire 1 unité de la pile ordinaire et pose 1 unité de l'objet
  * imprégné au même emplacement, équipée à l'identique — le porteur peut
  * ensuite le donner à un allié comme n'importe quel objet.
+ *
+ * Ici les FLUX (imprégner, retirer, balayer, fin d'imprégnation, événements) ;
+ * la ligne d'objet elle-même (création, illustration, éligibilité, retour à
+ * l'ordinaire sur place) vit dans infused-items.ts.
  */
 
-import { classLevelOf, MUNDANE_WEAPONS, resolveMagicArmorBase } from '@table-sync/shared';
+import { classLevelOf } from '@table-sync/shared';
 import {
   type ArtificerInfusedObject,
   type ArtificerInfusion,
-  type ArtificerInfusionProblem,
   artificerInfusedItems,
   findArtificerInfusion,
   infusionBonusAt,
-  infusionTargetProblem,
 } from '@table-sync/shared/artificerInfusions';
-import { ARTIFICER_INFUSIONS_EN } from '@table-sync/shared/artificerInfusions.en';
 import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import type { getDrizzle } from '../../db/drizzle.ts';
 import { cols } from '../../db/projections.ts';
@@ -36,6 +37,17 @@ import {
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import { mirrorAcToCombatants } from './ac-mirror.ts';
+import {
+  baseItemOf,
+  baseName,
+  createInfusedItem,
+  deleteInfusedItems,
+  holdersOf,
+  infusionTargetError,
+  reusableInfusedItem,
+  stripBonus,
+  stripInfusedItem,
+} from './infused-items.ts';
 
 type Drizzle = ReturnType<typeof getDrizzle>;
 
@@ -127,18 +139,24 @@ export function infusedObjectsOf(drizzle: Drizzle, artificerId: number): Artific
  * Supprime les objets imprégnés sortis de tout inventaire (jetés, supprimés),
  * et termine ceux dont l'artificier a disparu par un autre chemin que sa
  * fiche (la clé pose NULL à sa suppression) : l'objet redevient ordinaire chez
- * qui le porte ; sans objet de base, il reste un simple objet custom.
+ * qui le porte ; sans objet de base, il redevient un objet custom ordinaire
+ * sur place (bonus et « +N » retirés).
  */
 export function sweepOrphanInfusedItems(drizzle: Drizzle): void {
-  drizzle
-    .delete(items)
+  const orphans = drizzle
+    .select({ id: items.id, imageUrl: items.imageUrl })
+    .from(items)
     .where(
       and(
         isNotNull(items.infusionId),
         notInArray(items.id, drizzle.select({ id: inventory.itemId }).from(inventory)),
       ),
     )
-    .run();
+    .all();
+  deleteInfusedItems(
+    drizzle,
+    orphans.map((o) => ({ id: o.id, image_url: o.imageUrl })),
+  );
   const strays = drizzle
     .select(cols(items))
     .from(items)
@@ -147,18 +165,18 @@ export function sweepOrphanInfusedItems(drizzle: Drizzle): void {
   for (const stray of strays) {
     const base = baseItemOf(drizzle, stray);
     if (base) revertInfusedItem(drizzle, stray, base);
-    else drizzle.update(items).set({ infusionId: null }).where(eq(items.id, stray.id)).run();
+    else stripInfusedItem(drizzle, stray);
   }
 }
 
-/** Chaque fiche touchée re-télécharge son inventaire, son résumé sa CA, le
- *  traqueur sa CA de combatant. */
-export function announceInfusionChange(
+/** Événements d'une écriture d'imprégnation : chaque fiche touchée re-télécharge
+ *  son inventaire et son résumé (CA). */
+export function emitInfusionChange(
   partyId: number,
   characterIds: number[],
   userId: number,
   action: 'infuse' | 'release',
-  itemName: string,
+  itemName = '',
 ): void {
   for (const characterId of characterIds) {
     bus.emitChange({
@@ -176,21 +194,41 @@ export function announceInfusionChange(
       action: 'stats',
       actorUserId: userId,
     });
-    mirrorAcToCombatants(characterId, userId);
   }
 }
 
+/** CA des combatants de chaque fiche touchée (armure ou bouclier imprégné) —
+ *  DANS la transaction de l'écriture : l'objet et sa valeur de combat
+ *  changent ensemble (un miroir joué après commit restait en suspens si la
+ *  réponse n'arrivait pas, et rien ne le reprenait). */
+export function mirrorInfusionAc(characterIds: number[], userId: number): void {
+  for (const characterId of characterIds) mirrorAcToCombatants(characterId, userId);
+}
+
+/** Les deux, pour une écriture DÉJÀ commitée (remise à niveau des objets
+ *  imprégnés au passage d'un niveau de classe). */
+export function announceInfusionChange(
+  partyId: number,
+  characterIds: number[],
+  userId: number,
+  action: 'infuse' | 'release',
+  itemName = '',
+): void {
+  emitInfusionChange(partyId, characterIds, userId, action, itemName);
+  mirrorInfusionAc(characterIds, userId);
+}
+
 /** Au niveau 10 d'artificier, les imprégnations « améliorées » passent de +1 à +2
- *  (nom et bonus) — appelé à chaque écriture des lignes de classe. */
-export function refreshInfusedItemBonuses(drizzle: Drizzle, artificerId: number): number {
+ *  (nom et bonus) — appelé à chaque écriture des lignes de classe. Renvoie les
+ *  fiches qui PORTENT un objet modifié (inventaire et CA à rafraîchir). */
+export function refreshInfusedItemBonuses(drizzle: Drizzle, artificerId: number): number[] {
   const level = artificerLevelOf(drizzle, artificerId);
   const rows = drizzle
     .select(cols(items))
     .from(items)
     .where(and(eq(items.infusedBy, artificerId), isNotNull(items.infusionId)))
     .all();
-  let changed = 0;
-  const strip = (s: string | null): string => (s ?? '').replace(/\s*\+\d\s*$/, '');
+  const holders = new Set<number>();
   for (const row of rows) {
     const bonus = infusionBonusAt(findArtificerInfusion(row.infusion_id ?? '')?.effect, level);
     if (!bonus) continue;
@@ -199,14 +237,14 @@ export function refreshInfusedItemBonuses(drizzle: Drizzle, artificerId: number)
       .update(items)
       .set({
         magicBonus: bonus,
-        name: `${strip(row.name)} +${bonus}`,
-        nameFr: row.name_fr ? `${strip(row.name_fr)} +${bonus}` : null,
+        name: `${stripBonus(row.name)} +${bonus}`,
+        nameFr: row.name_fr ? `${stripBonus(row.name_fr)} +${bonus}` : null,
       })
       .where(eq(items.id, row.id))
       .run();
-    changed++;
+    for (const holderId of holdersOf(drizzle, row.id)) holders.add(holderId);
   }
-  return changed;
+  return [...holders];
 }
 
 export type ImbueOutcome =
@@ -252,6 +290,9 @@ function swapUnit(drizzle: Drizzle, row: any, newItemId: number, all = false): v
       set: {
         quantity: sql`${inventory.quantity} + ${moved}`,
         equipped: row.equipped ? 1 : inventory.equipped,
+        // Les notes des unités qui arrivent ne se perdent pas dans la fusion :
+        // la ligne d'accueil garde les siennes si elle en a, sinon prend les leurs.
+        notes: sql`COALESCE(NULLIF(TRIM(${inventory.notes}), ''), excluded.notes)`,
       },
     })
     .run();
@@ -269,7 +310,7 @@ export function imbueInventoryObject(
   },
 ): ImbueOutcome {
   if (!p.infusion.target) {
-    return { ok: false, status: 400, error: "Cette imprégnation ne s'applique pas à un objet" };
+    return { ok: false, status: 400, error: 'Cette imprégnation ne s’applique pas à un objet' };
   }
   if (!p.partyId) {
     return { ok: false, status: 400, error: 'Le personnage n’appartient à aucun groupe' };
@@ -301,6 +342,11 @@ export function imbueInventoryObject(
     .get() as any;
   if (!row || row.character_id !== p.artificierId) {
     return { ok: false, status: 404, error: 'inventory entry not found for this character' };
+  }
+  // Une ligne sans unité (un PATCH fractionnaire peut écrire une quantité de 0
+  // sans supprimer la ligne) ne porte rien à échanger : rien à créer.
+  if ((row.quantity ?? 0) < 1) {
+    return { ok: false, status: 400, error: 'Aucune unité à imprégner sur cette ligne' };
   }
   const base = drizzle
     .select(cols(items))
@@ -339,22 +385,11 @@ export function imbueInventoryObject(
   };
 }
 
-/** L'objet ordinaire dont dérive un objet imprégné (undefined s'il a disparu). */
-function baseItemOf(drizzle: Drizzle, infused: any): any | undefined {
-  if (!infused.derived_from_item_id) return undefined;
-  return drizzle
-    .select(cols(items))
-    .from(items)
-    .where(eq(items.id, infused.derived_from_item_id))
-    .get() as any;
-}
-
-const baseName = (base: any): string => base.name_fr ?? base.name ?? '';
-
 /**
  * Chaque exemplaire imprégné cède sa place à une unité de l'objet ordinaire,
  * et l'objet imprégné disparaît — il n'existe que par son imprégnation (hors
- * catalogue, il ne doit pas rester orphelin). Renvoie les porteurs touchés.
+ * catalogue, il ne doit pas rester orphelin), avec l'illustration qui lui
+ * appartenait. Renvoie les porteurs touchés.
  */
 function revertInfusedItem(drizzle: Drizzle, infused: any, base: any): number[] {
   const holders = drizzle
@@ -363,7 +398,7 @@ function revertInfusedItem(drizzle: Drizzle, infused: any, base: any): number[] 
     .where(eq(inventory.itemId, infused.id))
     .all() as any[];
   for (const row of holders) swapUnit(drizzle, row, base.id, true);
-  drizzle.delete(items).where(eq(items.id, infused.id)).run();
+  deleteInfusedItems(drizzle, [infused]);
   return [...new Set(holders.map((h) => h.character_id))];
 }
 
@@ -386,10 +421,13 @@ export function releaseInfusedObject(
   }
   const base = baseItemOf(drizzle, infused);
   if (!base) {
+    // Le modèle custom de base a été supprimé : rien vers quoi revenir —
+    // l'objet redevient ordinaire sur place (un refus le laissait magique
+    // sans personne pour le libérer).
     return {
-      ok: false,
-      status: 409,
-      error: 'L’objet de base a disparu — imprégnation inchangée',
+      ok: true,
+      itemName: stripBonus(infused.name_fr ?? infused.name),
+      holderCharacterIds: stripInfusedItem(drizzle, infused),
     };
   }
   return {
@@ -417,156 +455,35 @@ export function releaseAllInfusionsOf(drizzle: Drizzle, artificierId: number): R
   const released: ReleasedInfusion[] = [];
   for (const row of rows) {
     const base = baseItemOf(drizzle, row);
-    // Sans objet de base, l'objet imprégné reste tel quel : la clé posera
-    // NULL à la suppression, le balayage en efface la marque.
-    if (!base) continue;
+    // Sans objet de base (modèle custom supprimé), l'objet redevient ordinaire
+    // sur place : le laisser tel quel gardait son bonus magique actif sans
+    // artificier pour le retirer.
+    const holderIds = base ? revertInfusedItem(drizzle, row, base) : stripInfusedItem(drizzle, row);
     released.push({
-      itemName: baseName(base),
-      holderCharacterIds: revertInfusedItem(drizzle, row, base).filter((id) => id !== artificierId),
+      itemName: base ? baseName(base) : stripBonus(row.name_fr ?? row.name),
+      holderCharacterIds: holderIds.filter((id) => id !== artificierId),
     });
   }
   return released;
 }
 
-/** Objet imprégné orphelin identique (même base, même imprégnation, même auteur) —
- *  réutilisé au lieu de recréer une ligne à chaque cycle imbibe/retrait. */
-function reusableInfusedItem(
+/**
+ * Le modèle custom d'objets imprégnés va être supprimé : chacun redevient un
+ * objet custom ordinaire sur place (le modèle part — rien vers quoi revenir).
+ * Renvoie les objets traités et leurs porteurs — à appeler DANS la transaction
+ * de la suppression, AVANT le DELETE.
+ */
+export function releaseInfusionsOfBaseItem(
   drizzle: Drizzle,
-  artificerId: number,
   baseItemId: number,
-  infusionId: string,
-): number | null {
-  const hit = drizzle
-    .select({ id: items.id })
+): ReleasedInfusion[] {
+  const rows = drizzle
+    .select(cols(items))
     .from(items)
-    .where(
-      and(
-        eq(items.infusedBy, artificerId),
-        eq(items.infusionId, infusionId),
-        eq(items.derivedFromItemId, baseItemId),
-        notInArray(items.id, drizzle.select({ id: inventory.itemId }).from(inventory)),
-      ),
-    )
-    .get();
-  return hit?.id ?? null;
-}
-
-/** Crée la version magique de l'objet ordinaire (une ligne d'objet par imprégnation). */
-function createInfusedItem(
-  drizzle: Drizzle,
-  p: {
-    base: any;
-    infusion: ArtificerInfusion;
-    bonus: number;
-    artificierId: number;
-    partyId: number;
-    userId: number;
-  },
-): number {
-  const { base, infusion, bonus } = p;
-  const suffix = bonus > 0 ? ` +${bonus}` : '';
-  const name = `${base.name ?? ''}${suffix}`;
-  const nameFr = base.name_fr ? `${base.name_fr}${suffix}` : null;
-  // Arme : clé de base stable (martial/simple, polyvalence) quand l'ordinaire
-  // n'en porte pas (armes SRD seedées sans base_weapon).
-  const baseWeapon =
-    base.base_weapon ??
-    MUNDANE_WEAPONS.find((m) => m.nameEn === base.name || m.nameFr === base.name_fr)?.nameEn ??
-    null;
-  // Armure : CA de base NULL quand la base se résout (clé ou nom) — convention
-  // SRD des objets magiques, le nom « +N » porte le bonus jusque dans la
-  // projection minimale du miroir traqueur. Famille custom sans base
-  // résoluble : CA explicite conservée (le bonus reste lu sur magic_bonus).
-  const resolvable = resolveMagicArmorBase({
-    name,
-    nameFr,
-    baseArmor: base.base_armor ?? null,
-    armorFamily: base.armor_family ?? null,
-    magicBonus: bonus,
-  });
-  const acBase =
-    base.category === 'armor' && (resolvable.base || resolvable.shield) ? null : base.ac_base;
-  const inserted = drizzle
-    .insert(items)
-    .values({
-      source: 'custom',
-      partyId: p.partyId,
-      createdBy: p.userId,
-      category: base.category,
-      name,
-      nameFr,
-      rarity: base.rarity ?? 'none',
-      weightKg: base.weight_kg ?? null,
-      costQty: base.cost_qty ?? null,
-      costUnit: base.cost_unit ?? null,
-      description: infusion.description,
-      descriptionEn: ARTIFICER_INFUSIONS_EN[infusion.id]?.description ?? null,
-      baseWeapon,
-      baseArmor: base.base_armor ?? null,
-      armorFamily: base.armor_family ?? null,
-      magicBonus: bonus > 0 ? bonus : null,
-      damageDice: base.damage_dice ?? null,
-      damageType: base.damage_type ?? null,
-      twoHandedDice: base.two_handed_dice ?? null,
-      acBase,
-      stealthDisadvantage: base.stealth_disadvantage ? 1 : 0,
-      strMin: base.str_min ?? null,
-      propertiesJson: base.properties_json ?? '[]',
-      aliases: base.aliases ?? null,
-      imagePath: base.image_path ?? null,
-      derivedFromItemId: base.id,
-      infusionId: infusion.id,
-      infusedBy: p.artificierId,
-    })
-    .returning({ id: items.id })
-    .get();
-  return inserted.id;
-}
-
-/** Message FR de la raison d'inéligibilité (messages.ts porte sa traduction EN). */
-const PROBLEM_FR: Record<ArtificerInfusionProblem, string> = {
-  'already-infused': 'Cet objet est déjà imprégné',
-  magical: 'L’imprégnation exige un objet non magique',
-  'not-weapon': 'Cette imprégnation exige une arme',
-  'not-thrown': 'Cette imprégnation exige une arme avec la propriété lancer',
-  'not-armor': 'Cette imprégnation exige une armure ou un bouclier',
-  'not-focus': 'Cette imprégnation exige une baguette, un bâton ou un sceptre',
-};
-
-/** Raison pour laquelle un objet ne peut pas recevoir l'imprégnation (null = ok) —
- *  la règle vit dans le partagé (infusionTargetProblem), la fiche l'applique aussi. */
-export function infusionTargetError(
-  infusion: ArtificerInfusion,
-  base: {
-    category: string;
-    name: string | null;
-    name_fr: string | null;
-    srd_index: string | null;
-    magic_bonus: number | null;
-    rarity: string | null;
-    infusion_id: string | null;
-    properties_json: string | null;
-  },
-): string | null {
-  const problem = infusionTargetProblem(infusion, {
-    category: base.category,
-    name: base.name,
-    nameFr: base.name_fr,
-    srdIndex: base.srd_index,
-    magicBonus: base.magic_bonus,
-    rarity: base.rarity,
-    infusionId: base.infusion_id,
-    properties: parseProperties(base.properties_json),
-  });
-  return problem ? PROBLEM_FR[problem] : null;
-}
-
-function parseProperties(json: string | null | undefined): string[] {
-  if (!json) return [];
-  try {
-    const parsed = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+    .where(and(eq(items.derivedFromItemId, baseItemId), isNotNull(items.infusionId)))
+    .all() as any[];
+  return rows.map((row) => ({
+    itemName: stripBonus(row.name_fr ?? row.name),
+    holderCharacterIds: stripInfusedItem(drizzle, row),
+  }));
 }

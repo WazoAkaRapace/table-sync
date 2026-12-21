@@ -17,7 +17,7 @@
  * Événements : `inventory:change action 'infuse' | 'release'` sur chaque fiche
  * touchée (la sienne, ou celle du porteur d'un objet prêté), `character:change
  * action 'stats'` (CA du résumé), et la CA des combatants de chaque porteur
- * est remirée (armure ou bouclier imprégné).
+ * est remirée dans la transaction de l'écriture (armure ou bouclier imprégné).
  */
 
 import {
@@ -33,10 +33,11 @@ import { ImbueBody, ReleaseBody } from '../validation.ts';
 import { characterFeatures } from '../db/schema.ts';
 import { requireCharacterAccess } from './lib/access.ts';
 import {
-  announceInfusionChange,
   artificerLevelOf,
+  emitInfusionChange,
   imbueInventoryObject,
   infusedObjectsOf,
+  mirrorInfusionAc,
   releaseInfusedObject,
   sweepOrphanInfusedItems,
 } from './lib/infusions.ts';
@@ -104,19 +105,23 @@ export async function infusionRoutes(app: FastifyInstance) {
       }
       // Convention DB du repo : la transaction native se garde en fermeture
       // et s'exécute à l'appel (drizzle joint la transaction ambiante).
-      const imbue = getDb().transaction(() =>
-        imbueInventoryObject(drizzle, {
+      const imbue = getDb().transaction(() => {
+        const outcome = imbueInventoryObject(drizzle, {
           artificierId: ctx.char.id,
           partyId: ctx.char.party_id ?? null,
           userId: ctx.userId,
           inventoryId: req.body.inventoryId,
           infusion,
-        }),
-      );
+        });
+        // La CA du traqueur suit DANS la transaction : l'objet et sa valeur de
+        // combat changent ensemble (armure ou bouclier imprégné).
+        if (outcome.ok) mirrorInfusionAc(outcome.holderCharacterIds, ctx.userId);
+        return outcome;
+      });
       const outcome = imbue();
       if (!outcome.ok)
         return reply.code(outcome.status).send({ error: apiMsg(req, outcome.error) });
-      announceInfusionChange(
+      emitInfusionChange(
         ctx.char.party_id,
         outcome.holderCharacterIds,
         ctx.userId,
@@ -137,16 +142,18 @@ export async function infusionRoutes(app: FastifyInstance) {
     ) => {
       const ctx = requireCharacterAccess(req, reply, Number(req.params.id), OWNER_OR_GM);
       if (ctx === null) return;
-      const release = getDb().transaction(() =>
-        releaseInfusedObject(getDrizzle(), {
+      const release = getDb().transaction(() => {
+        const outcome = releaseInfusedObject(getDrizzle(), {
           artificierId: ctx.char.id,
           itemId: req.body.itemId,
-        }),
-      );
+        });
+        if (outcome.ok) mirrorInfusionAc(outcome.holderCharacterIds, ctx.userId);
+        return outcome;
+      });
       const outcome = release();
       if (!outcome.ok)
         return reply.code(outcome.status).send({ error: apiMsg(req, outcome.error) });
-      announceInfusionChange(
+      emitInfusionChange(
         ctx.char.party_id,
         outcome.holderCharacterIds,
         ctx.userId,

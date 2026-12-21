@@ -671,7 +671,7 @@ export const CLASS_FEATURES_EN: Record<string, { name: string; description: stri
   'forgeron-defenseur-parade': {
     name: 'Steel Defender: Deflect Attack',
     description:
-      'The defender imposes disadvantage on the attack roll of one creature it can see that is within 5 feet of it, provided the attack is against a creature other than the defender.',
+      'As a reaction, the defender imposes disadvantage on the attack roll of one creature it can see that is within 5 feet of it, provided the attack is against a creature other than the defender.',
   },
   'forgeron-defenseur-reparation': {
     name: 'Steel Defender: Repair (3/Day)',

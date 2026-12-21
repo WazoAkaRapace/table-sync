@@ -3,8 +3,12 @@
  * de spécialité toujours préparés, compteur de l’Objet de stockage de sort,
  * et les imprégnations d’objets — imprégner une ligne de SA fiche, plafond,
  * éligibilité, CA miroir du traqueur, objet prêté à un allié, retrait où
- * qu’il soit porté, passage au +2 au niveau 10, nettoyage des orphelins.
+ * qu’il soit porté, passage au +2 au niveau 10, nettoyage des orphelins —
+ * et la revue de code : armure custom au traqueur, allié prévenu au +2,
+ * bouclier / armure, illustration propre, modèle supprimé, annotation.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { api, createCharacter, eq, type Fixtures, ok, type ServerHandle } from './harness.ts';
 
 export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promise<void> {
@@ -114,6 +118,19 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     eq(res.status, 201, 'ajout d’objet à la fiche');
     return res.data.entry;
   };
+  /** La ligne d'inventaire qui porte un objet, chez un personnage. */
+  const rowOf = (characterId: number, itemId: number): number =>
+    srv.query(
+      'SELECT id FROM inventory WHERE character_id = ? AND item_id = ?',
+      characterId,
+      itemId,
+    ).id;
+  const rowsOf = (characterId: number, itemId: number): number =>
+    srv.query(
+      'SELECT COUNT(*) AS c FROM inventory WHERE character_id = ? AND item_id = ?',
+      characterId,
+      itemId,
+    ).c;
   const swords = await add(arti.id, longsword, 2);
   const shirt = await add(arti.id, chainShirt);
   const stick = await add(arti.id, wand);
@@ -130,8 +147,43 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.status, 400, 'Arme boomerang sur une arme sans la propriété lancer → 400');
   r = await imbue(stick.id, 'artificier-imp-serviteur-homoncule');
   eq(r.status, 400, 'imprégnation sans objet (homoncule) → 400');
+  // apiMsg retrouve sa clé EN : le message du helper et la table de traduction
+  // s'écrivent avec la MÊME apostrophe (une courbe face à une droite servait
+  // le français à un joueur anglais).
+  r = await api(base, 'POST', `${INF}/imbue?lang=en`, {
+    token: GM,
+    body: { inventoryId: stick.id, infusionId: 'artificier-imp-serviteur-homoncule' },
+  });
+  eq(
+    r.data.error,
+    'This infusion does not apply to an item',
+    'message d’imprégnation servi en anglais',
+  );
   r = await imbue(999999, 'artificier-imp-arme-amelioree');
   eq(r.status, 404, 'ligne d’inventaire inconnue → 404');
+  // Un PATCH fractionnaire écrit une quantité de 0 SANS supprimer la ligne :
+  // elle ne porte alors aucune unité à échanger — rien ne se crée.
+  // (une dague à part : la pile d'épées sert aux blocs suivants)
+  const dagger = seedId('Dagger');
+  const vide = await add(arti.id, dagger, 1);
+  r = await api(base, 'PATCH', `/api/inventory/${vide.id}`, {
+    token: GM,
+    body: { quantity: 0.5 },
+  });
+  eq(
+    srv.query('SELECT quantity AS q FROM inventory WHERE id = ?', vide.id).q,
+    0,
+    'un PATCH fractionnaire laisse une ligne à 0 unité',
+  );
+  r = await imbue(vide.id, 'artificier-imp-arme-amelioree');
+  eq(r.status, 400, 'imprégner une ligne sans unité → 400');
+  eq(r.data.error, 'Aucune unité à imprégner sur cette ligne', '…le message le dit');
+  eq(
+    srv.query('SELECT COUNT(*) AS c FROM items WHERE derived_from_item_id = ?', dagger).c,
+    0,
+    'aucun objet dérivé ne naît d’une ligne vide',
+  );
+  srv.exec('DELETE FROM inventory WHERE id = ?', vide.id);
   const branSword = await add(fx.charBran.id, longsword);
   r = await imbue(branSword.id, 'artificier-imp-arme-amelioree');
   eq(r.status, 404, 'une ligne d’une AUTRE fiche → 404');
@@ -226,6 +278,15 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(swordObj.holders.length, 1, 'l’objet imprégné prêté reste suivi');
   eq(swordObj.holders[0].characterId, fx.charBran.id, '…chez son porteur');
   eq(swordObj.holders[0].characterName, 'Bran', 'nom du porteur');
+  // Des notes posées sur l'exemplaire imprégné suivent ses unités au retour à
+  // l'ordinaire : la pile d'accueil n'en a pas, elle les prend (la fusion de
+  // deux lignes les perdait).
+  const epeesBranAvant = rowsOf(fx.charBran.id, longsword);
+  r = await api(base, 'PATCH', `/api/inventory/${rowOf(fx.charBran.id, swordObj.itemId)}`, {
+    token: fx.player.token,
+    body: { notes: 'Gravée par Niklaas' },
+  });
+  eq(r.status, 200, 'le porteur note son exemplaire imprégné');
   // La ligne prêtée a grossi à la main (stepper « + ») : chaque unité
   // imprégnée revient à l'ordinaire — aucune ne se perd.
   srv.exec(
@@ -250,6 +311,22 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     0,
     'l’objet imprégné disparaît',
   );
+  eq(
+    srv.query(
+      'SELECT COUNT(*) AS c FROM inventory WHERE character_id = ? AND item_id = ? AND notes = ?',
+      fx.charBran.id,
+      longsword,
+      'Gravée par Niklaas',
+    ).c,
+    1,
+    'les notes de l’exemplaire suivent ses unités dans la pile ordinaire',
+  );
+  eq(
+    rowsOf(fx.charBran.id, longsword),
+    epeesBranAvant,
+    'les unités rentrent dans la pile ordinaire existante (fusion, pas une ligne à côté)',
+  );
+  srv.exec('UPDATE inventory SET notes = NULL WHERE character_id = ?', fx.charBran.id);
   r = await state();
   eq(r.objects.length, 1, 'l’imprégnation libère sa place');
   r = await release(longsword);
@@ -270,17 +347,26 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await imbue(stick.id, 'artificier-imp-focaliseur-arcanique-ameliore');
   eq(r.status, 200, 'imprégner la baguette');
   const stickObj = (await state()).objects[0];
+  // Le lien vers l'objet de base a disparu : rien vers quoi revenir — l'objet
+  // redevient ordinaire SUR PLACE (un refus le laissait magique, sans personne
+  // pour le libérer).
   srv.exec('UPDATE items SET derived_from_item_id = NULL WHERE id = ?', stickObj.itemId);
   r = await release(stickObj.itemId);
-  eq(r.status, 409, 'objet de base disparu → 409, imprégnation inchangée');
-  eq(
-    srv.query('SELECT COUNT(*) AS c FROM items WHERE id = ?', stickObj.itemId).c,
-    1,
-    'objet imprégné conservé',
+  eq(r.status, 200, 'objet de base disparu : le retrait réussit quand même');
+  const redevenu = srv.query(
+    'SELECT infusion_id, magic_bonus, name_fr FROM items WHERE id = ?',
+    stickObj.itemId,
   );
-  srv.exec('UPDATE items SET derived_from_item_id = ? WHERE id = ?', wand, stickObj.itemId);
-  r = await release(stickObj.itemId);
-  eq(r.status, 200, 'base restaurée : retrait possible');
+  eq(redevenu.infusion_id, null, '…la marque d’imprégnation est retirée');
+  eq(redevenu.magic_bonus, null, '…le bonus magique aussi');
+  eq(redevenu.name_fr, itemName(wand), '…et le nom redevient celui de l’objet ordinaire');
+  r = await state();
+  eq(r.objects.length, 0, 'l’imprégnation libère sa place');
+  srv.exec(
+    'DELETE FROM inventory WHERE character_id = ? AND item_id = ?',
+    arti.id,
+    stickObj.itemId,
+  );
 
   // ---------- niveau 10 : +1 → +2 sur les objets imprégnés ----------
   r = await imbue(swords.id, 'artificier-imp-arme-amelioree');
@@ -489,5 +575,231 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       .queryAll('PRAGMA foreign_key_list(items)')
       .some((fk: any) => fk.from === 'infused_by' && fk.on_delete === 'SET NULL'),
     'la clé infused_by porte ON DELETE SET NULL, comme le schéma',
+  );
+
+  // ---------- revue : armure custom au traqueur, allié prévenu au niveau 10,
+  // bouclier / armure, illustration propre, modèle supprimé, annotation ----------
+  const chef = await createCharacter(base, GM, P, {
+    name: 'Niklaas-ancien',
+    classes: [{ classKey: 'Artificier', level: 9 }],
+    dexterity: 12,
+    intelligence: 16,
+    maxHp: 20,
+  });
+  const INF9 = `/api/characters/${chef.id}/infusions`;
+  const imbue9 = (inventoryId: number, infusionId: string) =>
+    api(base, 'POST', `${INF9}/imbue`, { token: GM, body: { inventoryId, infusionId } });
+  for (const id of [
+    'artificier-imp-defense-amelioree',
+    'artificier-imp-armure-resistante',
+    'artificier-imp-bouclier-repulsif',
+    'artificier-imp-arme-amelioree',
+  ]) {
+    await addFeature(chef.id, id, id);
+  }
+  // Armure CUSTOM à nom personnel : sa base ne se lit que par sa clé. Imprégnée,
+  // sa CA de base devient NULL (convention des objets magiques) — la projection
+  // du traqueur doit porter la clé, sinon l'armure sortait de sa CA.
+  r = await api(base, 'POST', `/api/parties/${P}/items`, {
+    token: GM,
+    body: { name: 'Tenue d’essai', category: 'armor', baseArmor: 'Chain Shirt' },
+  });
+  eq(r.status, 201, 'armure custom créée depuis une base SRD');
+  const tenue = r.data.item.id;
+  const tenueRow = await add(chef.id, tenue);
+  await api(base, 'PATCH', `/api/inventory/${tenueRow.id}`, {
+    token: GM,
+    body: { equipped: true },
+  });
+  const essai = await api(base, 'POST', `/api/parties/${P}/encounters`, {
+    token: GM,
+    body: { name: 'Essai des armures custom' },
+  });
+  const essaiId = essai.data.encounter.id;
+  r = await api(base, 'POST', `/api/encounters/${essaiId}/combatants/player`, {
+    token: GM,
+    body: { characterIds: [chef.id] },
+  });
+  eq(r.status, 201, 'combatant ajouté');
+  const chefCombatant = r.data.combatants[0].id;
+  // Chemise de mailles (13) + DEX 12 (+1)
+  eq(r.data.combatants[0].armorClass, 14, 'CA du combatant : armure custom portée');
+  r = await imbue9(tenueRow.id, 'artificier-imp-defense-amelioree');
+  eq(r.status, 200, 'imprégner l’armure custom');
+  eq(
+    srv.query(
+      'SELECT ac_base FROM items WHERE infusion_id IS NOT NULL AND derived_from_item_id = ?',
+      tenue,
+    ).ac_base,
+    null,
+    'l’armure imprégnée suit la convention des objets magiques (CA de base nulle)',
+  );
+  eq(
+    srv.query('SELECT armor_class AS ac FROM combatants WHERE id = ?', chefCombatant).ac,
+    15,
+    'CA du traqueur : l’armure custom imprégnée compte (13 + 1 DEX + 1 magie)',
+  );
+
+  // L'armure imprégnée prêtée à un allié qui combat : au passage au niveau 10
+  // de l'artificier, son +1 devient +2 — la CA du combattant de l'ALLIÉ suit.
+  const tenueInfusee = srv.query(
+    'SELECT id FROM items WHERE infusion_id IS NOT NULL AND derived_from_item_id = ?',
+    tenue,
+  ).id;
+  srv.exec(
+    'UPDATE inventory SET equipped = 0 WHERE character_id = ? AND item_id IN (SELECT id FROM items WHERE category = ?)',
+    fx.charBran.id,
+    'armor',
+  );
+  r = await api(base, 'POST', `/api/characters/${chef.id}/transfer`, {
+    token: GM,
+    body: { toCharacterId: fx.charBran.id, inventoryId: rowOf(chef.id, tenueInfusee), quantity: 1 },
+  });
+  eq(r.status, 200, 'l’armure imprégnée est prêtée à Bran');
+  r = await api(base, 'PATCH', `/api/inventory/${rowOf(fx.charBran.id, tenueInfusee)}`, {
+    token: GM,
+    body: { equipped: true },
+  });
+  eq(r.status, 200, 'Bran la porte');
+  r = await api(base, 'POST', `/api/encounters/${essaiId}/combatants/player`, {
+    token: GM,
+    body: { characterIds: [fx.charBran.id] },
+  });
+  eq(r.status, 201, 'Bran entre dans la rencontre');
+  const branCombatant = r.data.combatants[0].id;
+  const acBran = (): number =>
+    srv.query('SELECT armor_class AS ac FROM combatants WHERE id = ?', branCombatant).ac;
+  const acAvant = acBran();
+  eq(acAvant, r.data.combatants[0].armorClass, 'CA lue du combatant de Bran');
+  eq(acAvant, shirtAc + 2 + 1, 'chemise de mailles +1, DEX 16 plafonnée à +2');
+  r = await api(base, 'PATCH', `/api/characters/${chef.id}`, { token: GM, body: { level: 10 } });
+  eq(r.status, 200, 'l’artificier passe au niveau 10');
+  eq(acBran(), acAvant + 1, 'la CA du combattant de l’ALLIÉ suit le passage au +2');
+  eq(
+    srv.query('SELECT magic_bonus FROM items WHERE id = ?', tenueInfusee).magic_bonus,
+    2,
+    'l’objet prêté est bien passé à +2',
+  );
+
+  // Bouclier et armure : deux familles distinctes selon l'imprégnation.
+  const shield = seedId('Shield');
+  const bouclierRow = await add(chef.id, shield);
+  r = await imbue9(bouclierRow.id, 'artificier-imp-armure-resistante');
+  eq(r.status, 400, 'Armure résistante sur un bouclier → 400');
+  eq(
+    r.data.error,
+    'Cette imprégnation exige une armure (pas un bouclier)',
+    '…le message nomme la famille attendue',
+  );
+  const chemiseRow = await add(chef.id, chainShirt);
+  r = await imbue9(chemiseRow.id, 'artificier-imp-bouclier-repulsif');
+  eq(r.status, 400, 'Bouclier répulsif sur une armure → 400');
+  eq(r.data.error, 'Cette imprégnation exige un bouclier', '…idem');
+  r = await imbue9(bouclierRow.id, 'artificier-imp-bouclier-repulsif');
+  eq(r.status, 200, 'Bouclier répulsif sur un bouclier');
+  const bouclierInfuse = srv.query(
+    'SELECT id FROM items WHERE infusion_id IS NOT NULL AND derived_from_item_id = ?',
+    shield,
+  ).id;
+
+  // Un objet imprégné est un dérivé d'un autre genre : la réinitialisation
+  // d'annotation (retour à l'objet de base) ne le concerne pas — son retrait
+  // passe par la fiche de l'artificier (droits, CA du traqueur, événements).
+  r = await api(base, 'POST', `/api/inventory/${rowOf(chef.id, bouclierInfuse)}/annotation/reset`, {
+    token: GM,
+  });
+  eq(
+    r.status,
+    409,
+    'réinitialiser l’annotation d’un objet imprégné → 409 (retrait par la fiche de l’artificier)',
+  );
+
+  // Illustration téléversée : l'objet imprégné a SON fichier (jamais celui du
+  // modèle, que la suppression de celui-ci efface).
+  const TINY_JPEG = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
+  const RAW_IP = { 'x-real-ip': '203.0.113.250' };
+  r = await api(base, 'POST', `/api/parties/${P}/items`, {
+    token: GM,
+    body: { name: 'Épée de cérémonie', category: 'weapon', baseWeapon: 'Longsword' },
+  });
+  const epeeCustom = r.data.item.id;
+  const form = new FormData();
+  form.append('image', new Blob([TINY_JPEG]), 'illustration.jpg');
+  const put = await fetch(`${base}/api/items/${epeeCustom}/image`, {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${GM}`, ...RAW_IP },
+    body: form,
+  });
+  eq(put.status, 200, 'le MD illustre l’arme custom');
+  const epeeCustomRow = await add(chef.id, epeeCustom);
+  r = await imbue9(epeeCustomRow.id, 'artificier-imp-arme-amelioree');
+  eq(r.status, 200, 'imprégner l’arme illustrée');
+  const epeeInfusee = srv.query(
+    'SELECT id FROM items WHERE infusion_id IS NOT NULL AND derived_from_item_id = ?',
+    epeeCustom,
+  ).id;
+  r = await api(base, 'GET', `/api/characters/${chef.id}/inventory`, { token: GM });
+  const entreeInfusee = r.data.entries.find((e: any) => e.item.id === epeeInfusee);
+  eq(entreeInfusee.item.hasImage, true, 'l’objet imprégné garde l’illustration');
+  const image = await fetch(`${base}/api/items/${epeeInfusee}/image?token=${GM}`, {
+    headers: RAW_IP,
+  });
+  eq(image.status, 200, '…servie par SA propre route d’image');
+  ok(
+    existsSync(join(srv.imagesDir, `${epeeInfusee}.jpg`)) &&
+      existsSync(join(srv.imagesDir, `${epeeCustom}.jpg`)),
+    'deux fichiers distincts : le dérivé ne partage pas celui du modèle',
+  );
+  r = await api(base, 'POST', `${INF9}/release`, {
+    token: GM,
+    body: { itemId: epeeInfusee },
+  });
+  eq(r.status, 200, 'retirer l’imprégnation de l’arme illustrée');
+  ok(
+    !existsSync(join(srv.imagesDir, `${epeeInfusee}.jpg`)) &&
+      existsSync(join(srv.imagesDir, `${epeeCustom}.jpg`)),
+    'au retrait, le fichier du dérivé part — celui du modèle reste',
+  );
+
+  // Le MD supprime le modèle custom d'un objet imprégné encore porté : le
+  // modèle part, rien vers quoi revenir — l'objet redevient ordinaire sur
+  // place (bonus et « +N » retirés), son porteur garde son objet. (Une arme :
+  // Défense améliorée est déjà posée sur la tenue prêtée — une imprégnation ne
+  // porte que sur UN objet à la fois.)
+  r = await api(base, 'POST', `/api/parties/${P}/items`, {
+    token: GM,
+    body: { name: 'Lame de la serpente', category: 'weapon', baseWeapon: 'Longsword' },
+  });
+  const lame = r.data.item.id;
+  const lameRow = await add(chef.id, lame);
+  r = await imbue9(lameRow.id, 'artificier-imp-arme-amelioree');
+  eq(r.status, 200, 'imprégner le modèle custom');
+  const lameInfusee = srv.query(
+    'SELECT id FROM items WHERE infusion_id IS NOT NULL AND derived_from_item_id = ?',
+    lame,
+  ).id;
+  const lameLigne = rowOf(chef.id, lameInfusee);
+  r = await api(base, 'DELETE', `/api/items/${lame}`, { token: GM });
+  eq(r.status, 204, 'le MD supprime le modèle custom');
+  const lameApres = srv.query(
+    'SELECT infusion_id, magic_bonus, derived_from_item_id, COALESCE(name_fr, name) AS n FROM items WHERE id = ?',
+    lameInfusee,
+  );
+  eq(lameApres.infusion_id, null, 'la copie imprégnée redevient ordinaire : marque retirée');
+  eq(lameApres.magic_bonus, null, '…bonus magique retiré');
+  eq(lameApres.derived_from_item_id, null, '…lien de filiation tombé avec le modèle');
+  eq(lameApres.n, 'Lame de la serpente', '…nom sans le « +2 »');
+  eq(
+    srv.query('SELECT quantity AS q FROM inventory WHERE id = ?', lameLigne).q,
+    1,
+    'le porteur garde son objet',
+  );
+  // Restent imprégnés : l'armure prêtée à Bran et le bouclier — l'épée a été
+  // retirée, la lame a perdu son modèle.
+  r = await api(base, 'GET', INF9, { token: GM });
+  ok(
+    r.data.objects.length === 2 &&
+      r.data.objects.every((o: any) => o.infusionId !== 'artificier-imp-arme-amelioree'),
+    'les objets imprégnés restants : l’armure prêtée et le bouclier, rien d’autre',
   );
 }

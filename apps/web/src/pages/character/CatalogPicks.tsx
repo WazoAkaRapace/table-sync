@@ -71,7 +71,7 @@ export function PicksRow({
         <button
           type="button"
           onClick={onToggle}
-          className="flex items-center gap-2 flex-1 min-w-0 text-left"
+          className="flex items-center gap-2 flex-1 min-w-0 min-h-11 text-left"
           aria-expanded={expanded}
         >
           <span className="text-sm font-medium text-ink-800 truncate">{name}</span>

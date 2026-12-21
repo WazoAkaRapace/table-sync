@@ -213,6 +213,7 @@ const EN: Record<string, string> = {
   'Cette imprégnation n’est pas apprise par le personnage':
     'This infusion is not known by the character',
   'Cette imprégnation ne s’applique pas à un objet': 'This infusion does not apply to an item',
+  'Aucune unité à imprégner sur cette ligne': 'No unit left to infuse in this entry',
   'Le personnage n’appartient à aucun groupe': 'The character belongs to no party',
   'L’imprégnation demande le niveau 2 d’artificier': 'Infusing items requires artificer level 2',
   'Cette imprégnation est déjà posée sur un objet — retirez-la d’abord':
@@ -220,15 +221,19 @@ const EN: Record<string, string> = {
   'Maximum d’objets imprégnés atteint': 'Maximum number of infused items reached',
   'Cet objet est déjà imprégné': 'This item is already infused',
   'Imprégnation introuvable': 'Infusion not found',
+  'Cet objet est imprégné : l’imprégnation se retire depuis la fiche de son artificier':
+    'This item is infused: release the infusion from its artificer’s sheet',
   'L’imprégnation exige un objet non magique': 'Infusing requires a nonmagical item',
   'Cette imprégnation exige une arme': 'This infusion requires a weapon',
   'Cette imprégnation exige une arme avec la propriété lancer':
     'This infusion requires a weapon with the thrown property',
   'Cette imprégnation exige une armure ou un bouclier': 'This infusion requires armor or a shield',
+  'Cette imprégnation exige un bouclier': 'This infusion requires a shield',
+  'Cette imprégnation exige une armure (pas un bouclier)':
+    'This infusion requires armor (not a shield)',
   'Cette imprégnation exige une baguette, un bâton ou un sceptre':
     'This infusion requires a wand, a rod or a staff',
-  'L’objet de base a disparu — imprégnation inchangée':
-    'The base item is gone — infusion unchanged',
+
   'inviteCode is required': 'inviteCode is required',
   'item has no illustration to annotate': 'item has no illustration to annotate',
   'itemId is required': 'itemId is required',

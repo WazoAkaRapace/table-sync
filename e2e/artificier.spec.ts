@@ -192,6 +192,34 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
     },
   );
 
+  playerTest(
+    'anglais : une ouverture à froid sur l’inventaire nomme l’imprégnation en anglais',
+    async ({ page }) => {
+      // Imprégnation posée par REST, puis fiche ouverte À FROID sur
+      // l'inventaire (« ?tab=inventory ») : ni l'onglet Traits ni Survie ne
+      // montent, le dictionnaire des noms anglais se charge depuis l'inventaire.
+      const id = await createArtificier({
+        name: 'Wren Cogs',
+        level: 3,
+        subclass: 'alchimiste',
+        items: ['Épée longue'],
+        features: [['artificier-imp-arme-amelioree', 'Arme améliorée']],
+      });
+      const inv = await rest<{ entries: Array<{ id: number }> }>(
+        'GET',
+        `/api/characters/${id}/inventory`,
+      );
+      await rest('POST', `/api/characters/${id}/infusions/imbue`, {
+        inventoryId: inv.entries[0].id,
+        infusionId: 'artificier-imp-arme-amelioree',
+      });
+      await page.addInitScript(() => localStorage.setItem('dnd-inv-lang', 'en'));
+      await page.goto(`${sheetUrl(id)}?tab=inventory`);
+      await expect(page.getByText('Enhanced Weapon', { exact: true })).toBeVisible();
+      await expect(page.getByText('Arme améliorée', { exact: true })).toHaveCount(0);
+    },
+  );
+
   playerTest('sorts de spécialité toujours préparés, hors limite', async ({ page }) => {
     // Alchimiste 3 : Mot de guérison (connu) et Rayon empoisonné (pas connu).
     await page.goto(
@@ -269,7 +297,7 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
   );
 
   playerTest(
-    'objet de stockage de sort (niv. 11) : lancer gratuit au compteur du trait',
+    'objet de stockage de sort (niv. 11) : lancer gratuit au compteur du trait, deux lancers de suite',
     async ({ page }) => {
       await page.goto(
         sheetUrl(
@@ -287,15 +315,29 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
       // Soins (niv. 1, 1 action) : l'option « sans emplacement » de l'objet, en tête.
       await page.getByRole('button', { name: 'Lancer Soins' }).click();
       const cast = page.getByRole('dialog', { name: 'Lancer Soins' });
+      const restants = cast.getByText(/lancer(s)? gratuit(s)? restant(s)?/);
+      await expect(restants).toHaveText('6 lancers gratuits restants — repos long');
       const freeOption = cast.getByRole('button', { name: /Gratuit/ }).first();
       await expect(freeOption).toBeVisible();
       await expect(freeOption).toContainText('objet de stockage');
       await cast.getByRole('button', { name: 'Lancer sans emplacement' }).click();
       await expect(cast).toHaveCount(0);
 
-      // Le compteur du trait se décrémente (6 = 2 × mod INT 3).
+      // Sans quitter l'onglet, la feuille rouverte lit le compteur LOCAL : un
+      // second lancer réécrivait la valeur lue au montage de l'onglet — rien
+      // n'était décompté au-delà du premier.
+      await page.getByRole('button', { name: 'Lancer Soins' }).click();
+      await expect(restants).toHaveText('5 lancers gratuits restants — repos long');
+      await cast.getByRole('button', { name: 'Lancer sans emplacement' }).click();
+      await expect(cast).toHaveCount(0);
+      await page.getByRole('button', { name: 'Lancer Soins' }).click();
+      await expect(restants).toHaveText('4 lancers gratuits restants — repos long');
+      await page.keyboard.press('Escape');
+      await expect(cast).toHaveCount(0);
+
+      // Le compteur du trait a suivi les deux lancers (6 = 2 × mod INT 3).
       await openTab(page, 'Traits');
-      await expect(page.getByText('5 / 6').first()).toBeVisible();
+      await expect(page.getByText('4 / 6').first()).toBeVisible();
     },
   );
 

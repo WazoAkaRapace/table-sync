@@ -23,7 +23,7 @@ import {
   replaceCharacterClasses,
   validateClassEntries,
 } from '../lib/character-classes.ts';
-import { announceInfusionChange, releaseAllInfusionsOf } from '../lib/infusions.ts';
+import { emitInfusionChange, mirrorInfusionAc, releaseAllInfusionsOf } from '../lib/infusions.ts';
 import { mapCharacter, mapCharacterSummary } from '../lib/mappers.ts';
 import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
@@ -281,10 +281,15 @@ export async function characterSheetRoutes(app: FastifyInstance) {
       const remove = getDb().transaction(() => {
         const released = releaseAllInfusionsOf(drizzle, char.id);
         drizzle.delete(characters).where(eq(characters.id, char.id)).run();
+        // La CA du traqueur des porteurs suit DANS la transaction.
+        mirrorInfusionAc(
+          released.flatMap((r) => r.holderCharacterIds),
+          userId,
+        );
         return released;
       });
       for (const released of remove()) {
-        announceInfusionChange(
+        emitInfusionChange(
           char.party_id,
           released.holderCharacterIds,
           userId,

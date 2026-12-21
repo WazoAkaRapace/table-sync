@@ -310,6 +310,17 @@ export async function itemImageRoutes(app: FastifyInstance) {
       if (!derived || derived.derived_from_item_id == null) {
         return reply.code(400).send({ error: apiMsg(req, 'entry is not annotated') });
       }
+      // Un objet IMPRÉGNÉ est un dérivé d'un autre genre : son retrait passe
+      // par la fiche de son artificier (route dédiée — droits, CA du traqueur,
+      // événements). Le porteur d'un objet prêté ne le « réinitialise » pas.
+      if (derived.infusion_id) {
+        return reply.code(409).send({
+          error: apiMsg(
+            req,
+            'Cet objet est imprégné : l’imprégnation se retire depuis la fiche de son artificier',
+          ),
+        });
+      }
       const baseId = derived.derived_from_item_id;
 
       // Le dérivé n'a pu être créé que pour CETTE ligne, mais un transfert a pu

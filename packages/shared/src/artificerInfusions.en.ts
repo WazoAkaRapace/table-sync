@@ -23,7 +23,7 @@ export const ARTIFICER_INFUSIONS_EN: Record<string, LocalizedInfusion> = {
   'artificier-imp-arme-radiante': {
     name: 'Radiant Weapon',
     description:
-      'Item: a simple or martial weapon (requires attunement). This magic weapon grants a +1 bonus to attack and damage rolls made with it. As a bonus action, the wielder can make the weapon shed bright light in a 30-foot radius (dim light 30 feet beyond) or extinguish it. The weapon has 4 charges: as a reaction immediately after being hit by an attack, the wielder can expend 1 charge to blind the attacker until the end of its next turn. It regains 1d4 expended charges daily at dawn.',
+      'Item: a simple or martial weapon (requires attunement). This magic weapon grants a +1 bonus to attack and damage rolls made with it. As a bonus action, the wielder can make the weapon shed bright light in a 30-foot radius (dim light 30 feet beyond) or extinguish it. The weapon has 4 charges: as a reaction immediately after being hit by an attack, the wielder can expend 1 charge to attempt to blind the attacker: the attacker must succeed on a Constitution saving throw against your spell save DC or be blinded until the end of its next turn. It regains 1d4 expended charges daily at dawn.',
   },
   'artificier-imp-armure-resistante': {
     name: 'Resistant Armor',
@@ -58,6 +58,6 @@ export const ARTIFICER_INFUSIONS_EN: Record<string, LocalizedInfusion> = {
   'artificier-imp-serviteur-homoncule': {
     name: 'Homunculus Servant',
     description:
-      'Item: a gem or crystal worth at least 100 gp. A homunculus (Tiny construct, AC 13, HP 1 + {{int_mod}} + {{level}}, speed 20 ft., fly 30 ft.) serves you and acts on your order (bonus action) right after your turn. The mending spell restores 2d6 hit points to it.',
+      'Item: a gem or crystal worth at least 100 gp. A homunculus (Tiny construct, AC 13, HP {{homunculus_hp}}, speed 20 ft., fly 30 ft.) serves you and acts on your order (bonus action) right after your turn. The mending spell restores 2d6 hit points to it.',
   },
 };

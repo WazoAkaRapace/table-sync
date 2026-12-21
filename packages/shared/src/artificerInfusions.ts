@@ -17,8 +17,10 @@
  * attaque avec un sort). Le bonus +1 passe à +2 au niveau 10 d'artificier.
  */
 
-/** Objet recevant l'imprégnation — l'éligibilité se juge sur l'objet d'inventaire. */
-export type ArtificerInfusionTarget = 'weapon' | 'armor' | 'arcane-focus';
+/** Objet recevant l'imprégnation — l'éligibilité se juge sur l'objet d'inventaire.
+ *  `'armor'` : une armure OU un bouclier (Défense améliorée) ; `'body-armor'`
+ *  et `'shield'` : l'un sans l'autre (Armure résistante, Bouclier répulsif). */
+export type ArtificerInfusionTarget = 'weapon' | 'armor' | 'body-armor' | 'shield' | 'arcane-focus';
 
 export interface ArtificerInfusionEffect {
   /** Bonus chiffré posé sur l'objet : 'weapon' (+attaque/dégâts), 'armor' (+CA),
@@ -77,7 +79,7 @@ export const ARTIFICER_INFUSIONS: ArtificerInfusion[] = [
     prereqLevel: 6,
     attunement: true,
     description:
-      'Objet : une arme courante ou de guerre (nécessite un lien). +1 aux jets d’attaque et de dégâts avec cette arme magique. En action bonus, le porteur allume ou éteint une lumière vive dans un rayon de 9 m (faible 9 m au-delà). 4 charges : en réaction après avoir été touché par une attaque, le porteur dépense 1 charge pour aveugler l’attaquant jusqu’à la fin de son prochain tour. L’arme récupère 1d4 charges dépensées chaque jour à l’aube.',
+      'Objet : une arme courante ou de guerre (nécessite un lien). +1 aux jets d’attaque et de dégâts avec cette arme magique. En action bonus, le porteur allume ou éteint une lumière vive dans un rayon de 9 m (faible 9 m au-delà). 4 charges : en réaction après avoir été touché par une attaque, le porteur dépense 1 charge pour aveugler l’attaquant jusqu’à la fin de son prochain tour, sauf si l’attaquant réussit un jet de sauvegarde de Constitution contre le DD de sauvegarde de sort du porteur. L’arme récupère 1d4 charges dépensées chaque jour à l’aube.',
     target: 'weapon',
     effect: { bonus: 'weapon' },
   },
@@ -87,8 +89,8 @@ export const ARTIFICER_INFUSIONS: ArtificerInfusion[] = [
     prereqLevel: 6,
     attunement: true,
     description:
-      'Objet : une armure (nécessite un lien). Le porteur obtient la résistance à un type de dégâts choisi au moment de l’imprégnation : acide, feu, force, foudre, froid, nécrotique, poison, psychique, radiant ou tonnerre.',
-    target: 'armor',
+      'Objet : une armure, sans les boucliers (nécessite un lien). Le porteur obtient la résistance à un type de dégâts choisi au moment de l’imprégnation : acide, feu, force, foudre, froid, nécrotique, poison, psychique, radiant ou tonnerre.',
+    target: 'body-armor',
   },
   {
     id: 'artificier-imp-bottes-du-sentier-sinueux',
@@ -105,7 +107,7 @@ export const ARTIFICER_INFUSIONS: ArtificerInfusion[] = [
     attunement: true,
     description:
       'Objet : un bouclier (nécessite un lien). Le porteur gagne +1 à la CA. 4 charges : en réaction après avoir été touché par une attaque au corps à corps, il dépense 1 charge pour repousser l’attaquant jusqu’à 4,50 m. Le bouclier récupère 1d4 charges dépensées chaque jour à l’aube.',
-    target: 'armor',
+    target: 'shield',
     effect: { bonus: 'armor' },
   },
   {
@@ -137,7 +139,7 @@ export const ARTIFICER_INFUSIONS: ArtificerInfusion[] = [
     id: 'artificier-imp-serviteur-homoncule',
     name: 'Serviteur homoncule',
     description:
-      'Objet : une gemme ou un cristal d’une valeur d’au moins 100 po. Un homoncule (artificiel de taille TP, CA 13, PV 1 + {{int_mod}} + {{level}}, vitesse 6 m et vol 9 m) vous sert et agit après votre tour sur ordre (action bonus). Réparation lui rend 2d6 PV.',
+      'Objet : une gemme ou un cristal d’une valeur d’au moins 100 po. Un homoncule (artificiel de taille TP, CA 13, PV {{homunculus_hp}}, vitesse 6 m et vol 9 m) vous sert et agit après votre tour sur ordre (action bonus). Réparation lui rend 2d6 PV.',
     effect: { companion: 'homunculus' },
   },
 ];
@@ -222,6 +224,8 @@ export type ArtificerInfusionProblem =
   | 'not-weapon'
   | 'not-thrown'
   | 'not-armor'
+  | 'not-body-armor'
+  | 'not-shield'
   | 'not-focus';
 
 /** Objet d'inventaire tel que l'éligibilité le lit — l'API (ligne brute) et la fiche (Item). */
@@ -233,8 +237,14 @@ export interface InfusableItem {
   magicBonus?: number | null;
   rarity?: string | null;
   infusionId?: string | null;
+  armorFamily?: string | null;
   properties?: string[];
 }
+
+/** Un bouclier : famille explicite (objets custom) ou nom (objets du catalogue). */
+const isShield = (item: InfusableItem): boolean =>
+  item.armorFamily === 'shield' ||
+  /bouclier|shield/i.test(`${item.name ?? ''} ${item.nameFr ?? ''}`);
 
 /** Focaliseurs arcaniques improvisés hors SRD (objets custom « Baguette de… »). */
 const FOCUS_NAME = /^(baguette|bâton|bâtonnet|sceptre|wand|rod|staff)\b/i;
@@ -243,8 +253,8 @@ const FOCUS_SRD = new Set(['wand', 'rod', 'staff']);
 /**
  * Un objet peut-il recevoir cette imprégnation ? Règle RAW : un objet NON
  * MAGIQUE, jamais deux imprégnations, de la famille de la cible (arme — avec
- * la propriété lancer pour Arme boomerang —, armure ou bouclier, baguette,
- * bâton ou sceptre). Renvoie la raison du refus, null si l'objet convient —
+ * la propriété lancer pour Arme boomerang —, armure ou bouclier, armure sans
+ * bouclier, bouclier seul, baguette, bâton ou sceptre). Renvoie la raison du refus, null si l'objet convient —
  * API (message 400) et fiche (ligne grisée) lisent la MÊME règle.
  */
 export function infusionTargetProblem(
@@ -261,6 +271,10 @@ export function infusionTargetProblem(
       return null;
     case 'armor':
       return item.category === 'armor' ? null : 'not-armor';
+    case 'body-armor':
+      return item.category === 'armor' && !isShield(item) ? null : 'not-body-armor';
+    case 'shield':
+      return item.category === 'armor' && isShield(item) ? null : 'not-shield';
     case 'arcane-focus':
       return FOCUS_SRD.has(item.srdIndex ?? '') ||
         FOCUS_NAME.test(item.name ?? '') ||

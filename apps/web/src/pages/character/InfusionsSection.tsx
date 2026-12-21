@@ -30,7 +30,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { Glyph } from '../../components/Glyph';
-import { EmptyState, Modal } from '../../components/ui';
+import { EmptyState, ErrorMsg, Modal } from '../../components/ui';
 import { appLang } from '../../i18n';
 import { useResyncOnReconnect, useSyncEvent } from '../../sync';
 import { defDesc, defName } from '../CharacterFeaturesTab-lib';
@@ -67,6 +67,9 @@ export function InfusionsSection({
   const knownMax = artificerInfusionsKnown(level);
   const infusedMax = artificerInfusedItems(level);
   const [state, setState] = useState<ArtificerInfusionState | null>(null);
+  // Une lecture en échec n'est pas un résultat vide : l'état lu reste affiché
+  // (jamais remplacé par « 0 objet ») et la reprise est proposée sur place.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [imbuing, setImbuing] = useState<ArtificerInfusion | null>(null);
@@ -75,8 +78,11 @@ export function InfusionsSection({
     try {
       const res = await api.get(`/api/characters/${charId}/infusions`);
       setState(res.data);
+      setLoadFailed(false);
     } catch {
-      // état relu au prochain rafraîchissement (événement, reconnexion)
+      // L'état lu reste tel quel : la reprise est proposée, et l'état se relit
+      // au prochain rafraîchissement (événement, reconnexion).
+      setLoadFailed(true);
     }
   }, [charId]);
 
@@ -215,6 +221,14 @@ export function InfusionsSection({
       }
       notice={knownIds.length >= knownMax ? t('traits.impregnations.plafond.court') : undefined}
     >
+      {loadFailed && (
+        <div className="p-3">
+          <ErrorMsg
+            message={t('traits.impregnations.erreur.chargement')}
+            onRetry={() => void load()}
+          />
+        </div>
+      )}
       {[...ARTIFICER_INFUSIONS]
         .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
         .map((inf) => {
@@ -305,22 +319,29 @@ function ImbueModal({
 }) {
   const { t } = useTranslation();
   const [entries, setEntries] = useState<InventoryEntry[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  // Un échec de lecture n'affiche PAS « aucun objet ne convient » : la modale
+  // propose de recharger la liste.
   useEffect(() => {
     let alive = true;
     api
       .get(`/api/characters/${charId}/inventory`)
       .then((res) => {
-        if (alive) setEntries(res.data?.entries ?? []);
+        if (alive) {
+          setEntries(res.data?.entries ?? []);
+          setLoadFailed(false);
+        }
       })
       .catch(() => {
-        if (alive) setEntries([]);
+        if (alive) setLoadFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [charId]);
+  }, [charId, attempt]);
 
   // Lignes de la bonne famille : les objets éligibles d'abord, puis ceux
   // refusés avec leur raison (objet magique, déjà imprégné…).
@@ -362,7 +383,12 @@ function ImbueModal({
         </p>
         {entries === null ? (
           <p className="text-sm text-ink-400 animate-pulse">{t('traits.chargement')}</p>
-        ) : eligible.length === 0 ? (
+        ) : loadFailed ? (
+          <ErrorMsg
+            message={t('traits.impregnations.choisir.erreur')}
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
+        ) : visible.length === 0 ? (
           <EmptyState
             icon={<Glyph name="search" />}
             title={t('traits.impregnations.choisir.aucun')}

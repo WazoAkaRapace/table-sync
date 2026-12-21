@@ -40,6 +40,13 @@ export function equippedAcRows(characterId: number): any[] {
       str_min: items.strMin,
       name_fr: items.nameFr,
       name: items.name,
+      // Clés d'armure et bonus magique explicite (objets custom) : sans elles,
+      // une armure dont la base ne se lit que par sa clé — nom personnalisé —
+      // sortait de la CA du traqueur (imprégnation d'une armure custom, armure
+      // custom « CA 13, +2 magique »).
+      base_armor: items.baseArmor,
+      armor_family: items.armorFamily,
+      magic_bonus: items.magicBonus,
       equipped: inventory.equipped,
     })
     .from(inventory)
