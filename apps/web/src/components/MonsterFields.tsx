@@ -84,6 +84,20 @@ export function MonsterFields({
         ? { ...d, actions: list }
         : { ...d, legendaryActions: list };
 
+  // Clés i18n par genre d'éditeur (littéraux pointés, jamais un gabarit).
+  const entryLabel = (kind: 'trait' | 'action' | 'legendaire') =>
+    kind === 'trait'
+      ? t('monstrecustom.trait')
+      : kind === 'action'
+        ? t('monstrecustom.action')
+        : t('monstrecustom.legendaire');
+  const entryAddLabel = (kind: 'trait' | 'action' | 'legendaire') =>
+    kind === 'trait'
+      ? t('monstrecustom.trait.ajouter')
+      : kind === 'action'
+        ? t('monstrecustom.action.ajouter')
+        : t('monstrecustom.legendaire.ajouter');
+
   const entryEditor = (entries: MonsterEntryDraft[], kind: 'trait' | 'action' | 'legendaire') => (
     <div className="space-y-2">
       {entries.map((entry, i) => (
@@ -100,8 +114,8 @@ export function MonsterFields({
                 next[i] = { ...entry, name: e.target.value };
                 onChange(withEntries(kind, draft, next));
               }}
-              placeholder={t(`monstrecustom.${kind}`)}
-              aria-label={`${t(`monstrecustom.${kind}`)} ${i + 1}`}
+              placeholder={entryLabel(kind)}
+              aria-label={`${entryLabel(kind)} ${i + 1}`}
             />
             <button
               type="button"
@@ -141,7 +155,7 @@ export function MonsterFields({
         onClick={() => onChange(withEntries(kind, draft, [...entries, { name: '', text: '' }]))}
         className="btn-secondary min-h-11 text-sm"
       >
-        {t(`monstrecustom.${kind}.ajouter`)}
+        {entryAddLabel(kind)}
       </button>
     </div>
   );
