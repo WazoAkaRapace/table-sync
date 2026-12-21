@@ -31,7 +31,7 @@
     "@types/node": "^26.6.12",
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }
 }
