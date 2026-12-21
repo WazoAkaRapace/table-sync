@@ -1,7 +1,7 @@
 [
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.21-3",
+    "sha": "2459a59c",
     "date": "2026-12-21",
     "title": "artificier automatisé",
     "items": [
@@ -29,8 +29,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.21-2",
+    "sha": "2459a59c",
     "date": "2026-12-21",
     "title": "ressources partagées en survie",
     "items": [
@@ -40,8 +40,8 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.21",
+    "sha": "2459a59c",
     "date": "2026-12-21",
     "title": "libellés manquants",
     "items": [
