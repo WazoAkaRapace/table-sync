@@ -8,6 +8,7 @@ import {
   proficiencyBonus,
   resolveMagicArmorBase,
 } from '@table-sync/shared';
+import { findArtificerInfusion } from '@table-sync/shared/artificerInfusions';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appLang } from '../../i18n';
@@ -21,6 +22,7 @@ import {
 } from '../../i18n/labels';
 import { useItemDescription } from '../../lazyDetails';
 import { LOCATION_TYPE_ICON } from './types';
+import { defName } from '../CharacterFeaturesTab-lib';
 import { Glyph } from '../../components/Glyph';
 
 // ---------- Inventory row ----------
@@ -87,6 +89,8 @@ export function InventoryRow({
     !!entry.notes ||
     item.hasImage; // un objet réduit à son image (carte sans texte) reste dépliable
   const itemName = item.name;
+  // Version imprégnée d'un objet ordinaire (artificier) — null : objet ordinaire.
+  const infusion = item.infusionId ? findArtificerInfusion(item.infusionId) : null;
   // Stats d'arme mémoïsées : computeWeaponStats (résolution d'armes magiques =
   // tri + regex sur la table SRD) tournait à CHAQUE render de chaque ligne,
   // y compris repliée — la page re-render au moindre état local.
@@ -230,6 +234,15 @@ export function InventoryRow({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-medium truncate">{itemName}</span>
                   {item.rarity !== 'none' && <RarityBadge rarity={item.rarity} />}
+                  {/* L'imprégnation se retire depuis l'onglet Traits. */}
+                  {infusion && (
+                    <Chip
+                      tone="gold"
+                      title={t('rangee.impregnee.title', { name: defName(infusion) })}
+                    >
+                      <Glyph name="spark" /> {defName(infusion)}
+                    </Chip>
+                  )}
                   {item.hasImage && (
                     <span
                       aria-hidden="true"

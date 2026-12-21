@@ -16,6 +16,7 @@ import {
   type ServerHandle,
   startServer,
 } from './api-tests/harness.ts';
+import { run as artificier } from './api-tests/mod-artificier.ts';
 import { run as authParties } from './api-tests/mod-auth-parties.ts';
 import { run as characterAccess } from './api-tests/mod-character-access.ts';
 import { run as authRefresh } from './api-tests/mod-auth-refresh.ts';
@@ -77,6 +78,7 @@ const MODULES: Array<{
   { name: 'multiclassage', run: multiclass },
   { name: 'wild shape + rests', run: wildshapeRest },
   { name: 'état Rage du barbare (#189)', run: rage },
+  { name: 'artificier — sorts, spécialité et imprégnations', run: artificier },
   { name: 'issues #143–#148', run: issues143148 },
   { name: 'combat — correctifs audit 2026-10-30', run: combatAudit },
   { name: 'combat — le tour suit son combattant', run: combatTurn },

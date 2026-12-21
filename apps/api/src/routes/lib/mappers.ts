@@ -75,6 +75,8 @@ export function mapItem(row: any, lang: AppLang = 'fr', summary = false): Item {
     hasImage: !!row.image_url,
     imageRev: row.image_url ? imageRevision(row.image_url) : null,
     derivedFromItemId: row.derived_from_item_id ?? null,
+    infusionId: row.infusion_id ?? null,
+    infusedBy: row.infused_by ?? null,
   };
 }
 
@@ -238,6 +240,8 @@ export function mapInventoryEntry(row: any, lang: AppLang = 'fr'): InventoryEntr
         image_path: row.i_image_path,
         image_url: row.i_image_url,
         derived_from_item_id: row.i_derived_from_item_id,
+        infusion_id: row.i_infusion_id,
+        infused_by: row.i_infused_by,
       }
     : row;
 

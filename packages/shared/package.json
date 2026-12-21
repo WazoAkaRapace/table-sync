@@ -11,6 +11,8 @@
     "./rests": "./src/rests.ts",
     "./classFeatures.en": "./src/classFeatures.en.ts",
     "./warlockInvocations": "./src/warlockInvocations.ts",
-    "./warlockInvocations.en": "./src/warlockInvocations.en.ts"
+    "./warlockInvocations.en": "./src/warlockInvocations.en.ts",
+    "./artificerInfusions": "./src/artificerInfusions.ts",
+    "./artificerInfusions.en": "./src/artificerInfusions.en.ts"
   }
 }

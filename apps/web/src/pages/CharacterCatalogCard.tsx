@@ -1,22 +1,19 @@
 /**
  * Catalogue SRD de l'onglet Traits — capacités par classe / sous-classe /
- * niveau, ajout en 1 clic, et sous-section des manifestations occultes.
- * Sorti de CharacterFeaturesTab.tsx (ratchet de taille R1) — déplacement pur.
+ * niveau, ajout en 1 clic, et les sélections bornées de la classe
+ * (manifestations occultes, imprégnations d'artificier). Sorti de
+ * CharacterFeaturesTab.tsx (ratchet de taille R1).
  */
+
 import {
   type Character,
+  type CharacterFeature,
   classesOf,
   classLevelOf,
   DND_CLASSES,
-  eldritchInvocationsCount,
   findClass,
   renderFeatureTemplate,
 } from '@table-sync/shared';
-import {
-  type PactBoon,
-  WARLOCK_INVOCATIONS,
-  type WarlockInvocation,
-} from '@table-sync/shared/warlockInvocations';
 import {
   CLASS_FEATURES,
   CLASS_SUBCLASSES,
@@ -30,6 +27,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classNameLabel } from '../i18n/labels';
 import { defDesc, defName } from './CharacterFeaturesTab-lib';
+import { type CatalogPick } from './character/CatalogPicks';
+import { InfusionsSection } from './character/InfusionsSection';
+import { InvocationsSection } from './character/InvocationsSection';
 
 // ---------- Catalogue SRD (capacités par classe/niveau) ----------
 
@@ -55,14 +55,20 @@ function resetLabel(
 
 export function CatalogCard({
   character,
+  charId,
+  features,
   addedCatalogIds,
   onAdd,
-  onAddInvocation,
+  onAddPick,
+  onError,
 }: {
   character: Character;
+  charId: number;
+  features: CharacterFeature[];
   addedCatalogIds: Set<string>;
   onAdd: (def: ClassFeatureDef) => Promise<void>;
-  onAddInvocation: (inv: WarlockInvocation) => Promise<void>;
+  onAddPick: (pick: CatalogPick) => Promise<void>;
+  onError: (msg: string) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -103,28 +109,13 @@ export function CatalogCard({
     }
   };
 
-  // ---------- Manifestations occultes (sous-section Occultiste) ----------
-  // Visible dès que le personnage EST occultiste (pas seulement quand le
-  // catalogue affiche la classe). Compteur borné au niveau d'occultiste,
-  // prérequis de niveau/pacte grisés avec la raison — orange règle, or magie.
-  const warlockLevel = classLevelOf(character, 'Occultiste');
-  const isWarlock = warlockLevel > 0;
-  const invocationMax = isWarlock ? eldritchInvocationsCount(warlockLevel) : 0;
-  const knownInvocationIds = new Set(
-    WARLOCK_INVOCATIONS.map((i) => i.id).filter((id) => addedCatalogIds.has(id)),
-  );
-  const invocationKnown = knownInvocationIds.size;
-  // Faveur de pacte posée (prérequis pacte des manifestations) — les traits
-  // mutex occultiste-faveur-* existants servent de vérité.
-  const hasBoon = (boon: PactBoon) => addedCatalogIds.has(`occultiste-faveur-${boon}`);
-  const addInvocationRow = async (inv: WarlockInvocation) => {
-    setAddingId(inv.id);
-    try {
-      await onAddInvocation(inv);
-    } finally {
-      setAddingId(null);
-    }
-  };
+  // ---------- Sélections bornées (sous-sections de la classe) ----------
+  // Visibles dès que le personnage EST de la classe (pas seulement quand le
+  // catalogue affiche la classe) : manifestations occultes dès le niveau 1
+  // d'occultiste, imprégnations dès le niveau 2 d'artificier (niveau 1 : la
+  // capacité n'est pas encore acquise).
+  const isWarlock = classLevelOf(character, 'Occultiste') > 0;
+  const hasInfusions = classLevelOf(character, 'Artificier') >= 2;
 
   return (
     <div className="card p-4" data-tuto="traits-catalogue">
@@ -294,145 +285,22 @@ export function CatalogCard({
             })}
           </div>
 
-          {/* — Sous-section Manifestations occultes (uniquement Occultiste) — */}
+          {/* — Sélections bornées : manifestations occultes, imprégnations — */}
           {isWarlock && (
-            <div className="rounded-lg border border-gold-300 overflow-hidden mt-3">
-              <div className="flex items-center justify-between gap-2 bg-gold-50 px-3 py-2">
-                <h4 className="text-sm font-semibold text-ink-800">
-                  {t('traits.manifestations.occultes')}
-                </h4>
-                <span
-                  className="text-xs font-bold tabular-nums text-gold-700"
-                  data-tuto="manifestations-compteur"
-                >
-                  {t('traits.manifestations.compteur', {
-                    known: invocationKnown,
-                    max: invocationMax,
-                  })}
-                </span>
-              </div>
-              {invocationKnown >= invocationMax && (
-                <p className="px-3 py-2 text-xs text-orange-700 bg-orange-50 border-t border-orange-200">
-                  {t('traits.manifestations.plafond')}
-                </p>
-              )}
-              <div className="divide-y divide-parchment-100">
-                {[...WARLOCK_INVOCATIONS]
-                  .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-                  .map((inv) => {
-                    const added = knownInvocationIds.has(inv.id);
-                    const levelLocked =
-                      inv.prereqLevel !== undefined && warlockLevel < inv.prereqLevel;
-                    const pactLocked = inv.prereqPact !== undefined && !hasBoon(inv.prereqPact);
-                    const locked = !added && (levelLocked || pactLocked);
-                    const atCap = !added && !locked && invocationKnown >= invocationMax;
-                    return (
-                      <div key={inv.id} className="bg-parchment-50/60">
-                        <div className="flex items-center gap-2 px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedId(expandedId === inv.id ? null : inv.id)}
-                            className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                            aria-expanded={expandedId === inv.id}
-                          >
-                            <span className="text-sm font-medium text-ink-800 truncate">
-                              {defName(inv)}
-                            </span>
-                            {levelLocked && (
-                              <span
-                                className="text-[10px] text-orange-700 shrink-0 font-medium"
-                                title={t('traits.manifestations.raison.niveau', {
-                                  level: inv.prereqLevel,
-                                })}
-                              >
-                                {t('traits.manifestations.raison.niveau', {
-                                  level: inv.prereqLevel,
-                                })}
-                              </span>
-                            )}
-                            {pactLocked && (
-                              <span
-                                className="text-[10px] text-orange-700 shrink-0 font-medium"
-                                title={t('traits.manifestations.raison.pacte', {
-                                  pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                })}
-                              >
-                                {t('traits.manifestations.raison.pacte', {
-                                  pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                })}
-                              </span>
-                            )}
-                          </button>
-                          {added ? (
-                            <span className="text-xs text-green-700 font-semibold shrink-0">
-                              {t('traits.ajoute')}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => addInvocationRow(inv)}
-                              disabled={locked || atCap || addingId === inv.id}
-                              className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
-                                locked || atCap
-                                  ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-                                  : 'bg-gold-500 text-white hover:bg-gold-600 disabled:opacity-50'
-                              }`}
-                              title={
-                                locked
-                                  ? levelLocked
-                                    ? t('traits.manifestations.raison.niveau', {
-                                        level: inv.prereqLevel,
-                                      })
-                                    : t('traits.manifestations.raison.pacte', {
-                                        pact: t(`traits.manifestations.pacte.${inv.prereqPact}`),
-                                      })
-                                  : atCap
-                                    ? t('traits.manifestations.plafond')
-                                    : t('traits.manifestations.ajouter')
-                              }
-                              aria-label={
-                                locked
-                                  ? t('traits.manifestations.raison.full', {
-                                      name: defName(inv),
-                                      raison: levelLocked
-                                        ? t('traits.manifestations.raison.niveau', {
-                                            level: inv.prereqLevel,
-                                          })
-                                        : t('traits.manifestations.raison.pacte', {
-                                            pact: t(
-                                              `traits.manifestations.pacte.${inv.prereqPact}`,
-                                            ),
-                                          }),
-                                    })
-                                  : atCap
-                                    ? t('traits.manifestations.plafond')
-                                    : t('traits.manifestations.ajouter.name', {
-                                        name: defName(inv),
-                                      })
-                              }
-                            >
-                              {addingId === inv.id ? (
-                                '…'
-                              ) : locked ? (
-                                <Glyph name="lock" />
-                              ) : atCap ? (
-                                '＋'
-                              ) : (
-                                t('traits.ajouter')
-                              )}
-                            </button>
-                          )}
-                        </div>
-                        {expandedId === inv.id && (
-                          <p className="text-xs text-ink-600 px-3 pb-2.5 leading-relaxed whitespace-pre-line">
-                            {renderFeatureTemplate(defDesc(inv), character)}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
+            <InvocationsSection
+              character={character}
+              addedCatalogIds={addedCatalogIds}
+              onAdd={onAddPick}
+            />
+          )}
+          {hasInfusions && (
+            <InfusionsSection
+              character={character}
+              charId={charId}
+              features={features}
+              onAdd={onAddPick}
+              onError={onError}
+            />
           )}
           <p className="text-[10px] text-ink-400">{t('traits.le.compteur.se.recharge.via.les')}</p>
         </div>

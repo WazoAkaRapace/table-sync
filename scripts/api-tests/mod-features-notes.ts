@@ -49,7 +49,10 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(feat.sortOrder, 0, 'first sort order');
 
   // catalog feature with a resource → counterMax derived from the SRD formula
-  const withResource = ALL_FEATURES.find((f: any) => f.resource);
+  // Rage du barbare : 3 au niveau 5 (2@1, 3@3) — le max ramené à 2 plus bas
+  // borne bien le courant. (L'imprégnation d'artificier, première ressource du
+  // catalogue, n'a plus de compteur : ses objets se suivent sur la fiche.)
+  const withResource = ALL_FEATURES.find((f: any) => f.id === 'barbare-rage');
   ok(withResource, 'catalog has resource features');
   r = await api(base, 'POST', `/api/characters/${A}/features`, {
     token: fx.gm.token,

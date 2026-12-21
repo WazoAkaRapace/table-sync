@@ -60,6 +60,8 @@ export const INVENTORY_WITH_ITEM = {
   i_image_path: items.imagePath,
   i_image_url: items.imageUrl,
   i_derived_from_item_id: items.derivedFromItemId,
+  i_infusion_id: items.infusionId,
+  i_infused_by: items.infusedBy,
 };
 
 /** The entry row (with its item) for one inventory id. */

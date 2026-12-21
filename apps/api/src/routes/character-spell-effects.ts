@@ -21,19 +21,24 @@
  * bouge) — le traqueur suit la CA en continu, plus seulement à l'ajout.
  */
 
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
-import { characterSpellEffects, characters, combatants, encounters, spells } from '../db/schema.ts';
+import { characterSpellEffects, characters, spells } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { equippedAcRows } from './lib/conditions.ts';
 import { checkCharacterAccess, getCharacterById, requireCharacterAccess } from './lib/access.ts';
 import { requireUser } from './lib/membership.ts';
 import { type AppLang, langFromReq } from './lang.ts';
 import { apiMsg } from './messages.ts';
-import { abilityModifier, computeAC, SPELL_AC_EFFECTS } from '@table-sync/shared';
+import { SPELL_AC_EFFECTS } from '@table-sync/shared';
+
+// Miroir de CA (effets actifs, CA traqueur, resynchronisation des combatants) :
+// déplacé dans routes/lib/ac-mirror.ts pour rester importable par toute
+// ressource (R4) — ré-exporté ici, les importateurs hérités ne changent pas.
+import { activeAcEffectsOf, mirrorAcToCombatants, trackerAcOf } from './lib/ac-mirror.ts';
+export { activeAcEffectsOf, mirrorAcToCombatants, trackerAcOf };
 
 interface CreateSpellEffectPayload {
   spellId: number;
@@ -41,30 +46,6 @@ interface CreateSpellEffectPayload {
   targetCharacterId?: number;
   /** v2 « Autre » : nom libre de la cible sans fiche (trim non vide, ≤ 60). */
   targetLabel?: string;
-}
-
-/**
- * Effets CA actifs du personnage → forme consommée par computeAC (miroir
- * traqueur). v2 : un effet « Autre » (target_label rempli) vit sur la fiche
- * du LANCEUR pour ses chips mais ne touche PAS sa CA — filtré ici.
- */
-export function activeAcEffectsOf(
-  characterId: number,
-): Array<{ effectKind: string; acValue: number }> {
-  return getDrizzle()
-    .select({
-      effectKind: characterSpellEffects.effectKind,
-      acValue: characterSpellEffects.acValue,
-    })
-    .from(characterSpellEffects)
-    .where(
-      and(
-        eq(characterSpellEffects.characterId, characterId),
-        isNull(characterSpellEffects.targetLabel),
-        eq(characterSpellEffects.active, 1),
-      ),
-    )
-    .all() as any[];
 }
 
 /**
@@ -161,101 +142,6 @@ export function expireEphemeralEffects(casterId: number): number[] {
     .run();
   const bearerIds = [...new Set(dropped.map((r) => r.characterId))];
   return bearerIds;
-}
-
-/**
- * CA effective du personnage TELLE QUE PORTÉE PAR UN COMBATTANT : équipement
- * + effets de sort actifs, l'override manuel GAGNE (même règle qu'à l'ajout
- * du combatant — combat.ts). Relu à chaque appel : les lignes d'effet et la
- * fiche viennent d'être écrites par l'appelant, la relecture les voit.
- */
-export function trackerAcOf(char: any): number {
-  const invRows = equippedAcRows(char.id);
-  const acResult = computeAC(
-    invRows.map((r: any) => ({
-      item: {
-        category: r.category,
-        acBase: r.ac_base,
-        strMin: r.str_min,
-        nameFr: r.name_fr,
-        name: r.name,
-      },
-      equipped: !!r.equipped,
-    })),
-    abilityModifier(char.dexterity ?? 10),
-    char.fighting_style === 'defense',
-    {
-      constitution: char.constitution,
-      wisdom: char.wisdom,
-      characterClass: char.character_class,
-    },
-    'fr',
-    activeAcEffectsOf(char.id),
-  );
-  return char.armor_class_override ?? acResult.ac;
-}
-
-/**
- * Fiche → traqueur : resynchronise la CA des combatants du personnage dans
- * les rencontres non terminées. Appelé par TOUTE écriture qui change une
- * entrée de la CA (effet posé/levé, rupture de concentration — y compris
- * depuis le traqueur, override manuel, DEX, équipement). Idempotent : ni
- * écriture ni événement si la CA calculée égale celle des lignes.
- * En forme sauvage, les miroirs wild shape possèdent la CA du combatant —
- * on n'y touche pas. `emit: false` quand la route appelante émet déjà son
- * combat:change chirurgical (PATCH combatant, qui porte l'encounterId).
- */
-export function mirrorAcToCombatants(
-  charId: number,
-  actorUserId: number,
-  options: { emit?: boolean | 'per-encounter' } = {},
-): void {
-  const drizzle = getDrizzle();
-  const char = getCharacterById(drizzle, charId);
-  if (!char || char.wild_shape_slug) return;
-  const rows = drizzle
-    .select({
-      id: combatants.id,
-      armor_class: combatants.armorClass,
-      encounter_id: encounters.id,
-    })
-    .from(combatants)
-    .innerJoin(encounters, eq(combatants.encounterId, encounters.id))
-    .where(
-      and(
-        eq(combatants.characterId, charId),
-        eq(combatants.type, 'player'),
-        ne(encounters.status, 'ended'),
-      ),
-    )
-    .all() as any[];
-  if (rows.length === 0) return;
-  const ac = trackerAcOf(char);
-  let changed = false;
-  const affectedEncounterIds = new Set<number>();
-  for (const row of rows) {
-    if (row.armor_class === ac) continue;
-    drizzle.update(combatants).set({ armorClass: ac }).where(eq(combatants.id, row.id)).run();
-    changed = true;
-    affectedEncounterIds.add(row.encounter_id);
-  }
-  if (!changed) return;
-  if (options.emit === 'per-encounter') {
-    // Une émission CHIRURGICALE par rencontre affectée (CodeRabbit #281 :
-    // le porteur peut combattre dans PLUSIEURS rencontres — l'émission
-    // unique de la route appelante ne couvre que la sienne).
-    for (const encounterId of affectedEncounterIds) {
-      bus.emitChange({
-        type: 'combat:change',
-        partyId: char.party_id,
-        encounterId,
-        action: 'ac',
-        actorUserId,
-      });
-    }
-  } else if (options.emit !== false) {
-    bus.emitChange({ type: 'combat:change', partyId: char.party_id, action: 'ac', actorUserId });
-  }
 }
 
 function mapSpellEffect(row: any, lang: AppLang) {

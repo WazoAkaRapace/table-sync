@@ -3,6 +3,28 @@
     "version": null,
     "sha": null,
     "date": "2026-12-21",
+    "title": "artificier automatisé",
+    "items": [
+      "La liste des sorts d'artificier arrive au grimoire : 89 sorts, filtrables par classe.",
+      "Les sorts de spécialité (Alchimiste, Artilleur, Forgeron de guerre) sont toujours préparés.",
+      "Forgeron de guerre : armes de guerre, Intelligence sur les armes magiques, attaque supplémentaire au niveau 5.",
+      "L'expertise de l'outillage de l'artificier est comptée à son niveau d'artificier.",
+      "L'Objet de stockage de sort a son compteur, et chaque sort d'artificier de niveau 1 ou 2 s'y lance sans emplacement.",
+      "Alchimiste : restauration partielle, restauration supérieure et Guérison se lancent sans emplacement, au compteur du trait.",
+      "L'Élixir expérimental a son bouton pour lancer le dé et lire le résultat.",
+      "Les imprégnations d'artificier se choisissent dans l'onglet Traits, dans la limite de leur nombre par niveau.",
+      "Un objet non magique de l'inventaire peut être imprégné : il devient sa version magique (+1, +2 au niveau 10).",
+      "Une imprégnation se retire à tout moment, même sur un objet prêté à un allié.",
+      "Supprimer la fiche d'un artificier met fin à ses imprégnations : les objets prêtés redeviennent ordinaires.",
+      "Le Focaliseur arcanique amélioré imprégné ajoute son bonus aux jets d'attaque avec un sort.",
+      "La feuille d'incantation affiche les bonus d'Arme à feu arcanique et d'Érudit alchimique sur les sorts concernés.",
+      "Les descriptions de capacités n'affichent plus de double signe devant certains bonus."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-21",
     "title": "ressources partagées en survie",
     "items": [
       "Un compteur partagé liste sous lui tout ce qu'il permet de faire.",

@@ -36,6 +36,7 @@ import { domainSpellRoutes } from './routes/domain-spells.ts';
 import { gmaRoutes } from './routes/gma/index.ts';
 import { inventoryRoutes } from './routes/inventory/index.ts';
 import { itemImageRoutes } from './routes/item-images.ts';
+import { infusionRoutes } from './routes/infusions.ts';
 import { itemRoutes } from './routes/items.ts';
 import { locationRoutes } from './routes/locations.ts';
 import { monsterRoutes } from './routes/monsters.ts';
@@ -193,6 +194,7 @@ async function buildServer() {
 
   // Routes
   await app.register(authRoutes, { prefix: '/api/auth' });
+  await app.register(infusionRoutes, { prefix: '/api' });
   await app.register(itemRoutes, { prefix: '/api' });
   await app.register(itemImageRoutes, { prefix: '/api' });
   await app.register(partyRoutes, { prefix: '/api' });

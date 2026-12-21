@@ -51,6 +51,10 @@ export interface SyncEvent {
     // joueur (distinct de 'custom-monster'/'custom-item' : chaque onglet ne
     // se réveille que sur ses propres écritures)
     | 'custom-spell'
+    // Imprégnations d'artificier — un objet de la fiche devient (ou cesse
+    // d'être) sa version imprégnée : la fiche re-télécharge son inventaire
+    | 'infuse'
+    | 'release'
     | 'join'
     | 'remove'
     | 'ban'

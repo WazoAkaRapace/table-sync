@@ -10,6 +10,7 @@ import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
 import { cols } from '../../db/projections.ts';
 import { characterClasses, characters } from '../../db/schema.ts';
+import { refreshInfusedItemBonuses } from './infusions.ts';
 
 // ---------- Multiclassage (SRD 5.1) : lignes de classe ----------
 
@@ -143,4 +144,8 @@ export function replaceCharacterClasses(characterId: number, entries: CharacterC
       .where(eq(characters.id, characterId))
       .run();
   })();
+  // Artificier : au niveau 10, les imprégnations « améliorées » passent de +1
+  // à +2 sur les objets déjà imprégnés (nom et bonus) — suivies ici, au seul
+  // endroit où les lignes de classe s'écrivent.
+  refreshInfusedItemBonuses(getDrizzle(), characterId);
 }

@@ -1,0 +1,299 @@
+/**
+ * Artificier — automatisations : imprégnations (sélection bornée, objet de
+ * l'inventaire imprégné en sa version « +1 », retrait), sorts de spécialité
+ * toujours préparés, élixir expérimental (dé), aperçus de la feuille
+ * d'incantation (Érudit alchimique, Arme à feu arcanique, Objet de stockage
+ * de sort).
+ *
+ * Chromium (pas de @smoke). Auto-suffisant : chaque fiche d'artificier est
+ * créée par REST dans son test — la base est partagée, workers: 1.
+ */
+import { expect, type Page } from 'playwright/test';
+import { API_BASE } from './env';
+import { openTab, playerTest, seed, sheetUrl } from './fixtures';
+
+/** Appel REST authentifié (jeton de la joueuse — propriétaire des fiches créées). */
+async function rest<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: {
+      // Sans corps, content-type: application/json serait rejeté par Fastify.
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      authorization: `Bearer ${seed().player.token}`,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    throw new Error(`E2E : ${method} ${path} → ${res.status} ${await res.text().catch(() => '')}`);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Id catalogue par nom français exact (payloads mono-locale : le nom servi EST le nom FR). */
+async function catalogId(kind: 'items' | 'spells', nameFr: string): Promise<number> {
+  const res = await rest<{ [k: string]: Array<{ id: number; name: string }> }>(
+    'GET',
+    `/api/${kind}?search=${encodeURIComponent(nameFr)}&limit=25`,
+  );
+  const hit = res[kind].find((r) => r.name === nameFr);
+  if (!hit) throw new Error(`E2E : « ${nameFr} » introuvable au catalogue ${kind}`);
+  return hit.id;
+}
+
+interface ArtificierOptions {
+  name: string;
+  level: number;
+  subclass: 'alchimiste' | 'artilleur';
+  spells?: string[];
+  items?: string[];
+  /** Traits du catalogue posés : [catalog_id, titre]. */
+  features?: Array<[string, string]>;
+}
+
+/** Fiche d'artificier dédiée (INT 16, mod +3) : sorts préparés, objets, traits. */
+async function createArtificier(opts: ArtificierOptions): Promise<number> {
+  const { character } = await rest<{ character: { id: number } }>(
+    'POST',
+    `/api/parties/${seed().partyId}/characters`,
+    {
+      name: opts.name,
+      classes: [{ classKey: 'Artificier', level: opts.level, subclassKey: opts.subclass }],
+      intelligence: 16,
+      dexterity: 12,
+      maxHp: 20,
+      currentHp: 20,
+    },
+  );
+  const id = character.id;
+  for (const name of opts.spells ?? []) {
+    await rest('POST', `/api/characters/${id}/spells`, {
+      spellId: await catalogId('spells', name),
+      prepared: true,
+    });
+  }
+  for (const name of opts.items ?? []) {
+    await rest('POST', `/api/characters/${id}/inventory`, {
+      itemId: await catalogId('items', name),
+      quantity: 1,
+    });
+  }
+  for (const [catalog, title] of opts.features ?? []) {
+    await rest('POST', `/api/characters/${id}/features`, {
+      title,
+      category: 'class',
+      catalogId: catalog,
+    });
+  }
+  return id;
+}
+
+/** Onglet Traits → Catalogue de classe → la sous-section Imprégnations. */
+async function openInfusions(page: Page) {
+  await openTab(page, 'Traits');
+  await page.getByRole('button', { name: 'Catalogue de classe' }).click();
+  const section = page
+    .locator('.border-gold-300')
+    .filter({ has: page.getByRole('heading', { name: 'Imprégnations connues' }) });
+  await expect(section).toBeVisible();
+  return section;
+}
+
+playerTest.describe('Artificier (imprégnations et spécialités)', () => {
+  playerTest(
+    'la sous-section imprégnations n’apparaît pas pour un non-artificier',
+    async ({ page }) => {
+      await page.goto(sheetUrl(seed().guerrier.id));
+      await openTab(page, 'Traits');
+      await page.getByRole('button', { name: 'Catalogue de classe' }).click();
+      await expect(
+        page.getByRole('combobox', { name: 'Classe du catalogue', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText('Imprégnations connues')).toHaveCount(0);
+    },
+  );
+
+  playerTest(
+    'sélection : deux compteurs, ajout, prérequis grisés avec raison',
+    async ({ page }) => {
+      // Artificier 3 : 4 imprégnations connues possibles, 2 objets imprégnables.
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Nadia Fizzwick',
+            level: 3,
+            subclass: 'alchimiste',
+            spells: ['Mot de guérison', 'Trait de feu'],
+          }),
+        ),
+      );
+      await expect(page.getByText('Nadia Fizzwick').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await expect(section.getByText('0/4 connues')).toBeVisible();
+      await expect(section.getByText('0/2 objets imprégnés')).toBeVisible();
+
+      await section.getByRole('button', { name: 'Apprendre Arme améliorée' }).click();
+      await expect(section.getByText('1/4 connues')).toBeVisible();
+      await expect(
+        section.getByRole('button', { name: 'Imprégner un objet : Arme améliorée' }),
+      ).toBeVisible();
+
+      // Prérequis de niveau manquant (artificier 3 < 6) : rang désactivé + raison.
+      await expect(
+        section.getByRole('button', { name: 'Arme radiante — Niv. artificier 6 requis' }),
+      ).toBeDisabled();
+      await expect(section.getByText('Niv. artificier 6 requis').first()).toBeVisible();
+    },
+  );
+
+  playerTest(
+    'imprégner une épée : version +1 dans l’inventaire, puis retrait',
+    async ({ page }) => {
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Basil Tinclink',
+            level: 3,
+            subclass: 'alchimiste',
+            items: ['Épée longue'],
+            features: [['artificier-imp-arme-amelioree', 'Arme améliorée']],
+          }),
+        ),
+      );
+      await expect(page.getByText('Basil Tinclink').first()).toBeVisible();
+      const section = await openInfusions(page);
+
+      // Une unité de l'inventaire devient sa version imprégnée.
+      await section.getByRole('button', { name: 'Imprégner un objet : Arme améliorée' }).click();
+      const modal = page.getByRole('dialog', { name: 'Imprégner un objet' });
+      await expect(modal).toBeVisible();
+      await modal.getByRole('button', { name: 'Imprégner un objet : Épée longue' }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+      await expect(section.getByText('Épée longue +1')).toBeVisible();
+      await expect(section.getByText('porté par vous')).toBeVisible();
+
+      // La fiche porte le nom « +1 » et le nom de l'imprégnation.
+      await openTab(page, 'Inventaire');
+      await expect(page.getByText('Épée longue +1', { exact: true })).toBeVisible();
+      await expect(page.getByText('Arme améliorée', { exact: true })).toBeVisible();
+
+      // Retrait : l'objet ordinaire revient, la place se libère.
+      const reopened = await openInfusions(page);
+      await reopened
+        .getByRole('button', { name: /Retirer l.imprégnation de Épée longue \+1/ })
+        .click();
+      await expect(reopened.getByText('0/2 objets imprégnés')).toBeVisible();
+      await openTab(page, 'Inventaire');
+      await expect(page.getByText('Épée longue', { exact: true })).toBeVisible();
+      await expect(page.getByText('Épée longue +1', { exact: true })).toHaveCount(0);
+    },
+  );
+
+  playerTest('sorts de spécialité toujours préparés, hors limite', async ({ page }) => {
+    // Alchimiste 3 : Mot de guérison (connu) et Rayon empoisonné (pas connu).
+    await page.goto(
+      sheetUrl(
+        await createArtificier({
+          name: 'Orla Verdin',
+          level: 3,
+          subclass: 'alchimiste',
+          spells: ['Mot de guérison'],
+        }),
+      ),
+    );
+    await openTab(page, 'Sorts');
+    const row = page.locator('li', { hasText: 'Rayon empoisonné' });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('img', { name: 'Sort de domaine toujours préparé' })).toBeVisible();
+  });
+
+  playerTest('élixir expérimental : le dé se lance et sert sa ligne', async ({ page }) => {
+    await page.goto(
+      sheetUrl(
+        await createArtificier({
+          name: 'Poppy Vernen',
+          level: 3,
+          subclass: 'alchimiste',
+          features: [['alchimiste-elixir-experimental', 'Élixir expérimental']],
+        }),
+      ),
+    );
+    await openTab(page, 'Traits');
+    await page.getByRole('button', { name: 'Lancer 1d6' }).click();
+    await expect(page.getByText(/^[1-6] — /)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Relancer 1d6' })).toBeVisible();
+  });
+
+  playerTest('érudit alchimique (niv. 5) : +3 (INT) sur Trait de feu', async ({ page }) => {
+    await page.goto(
+      sheetUrl(
+        await createArtificier({
+          name: 'Alric Fume',
+          level: 5,
+          subclass: 'alchimiste',
+          spells: ['Trait de feu'],
+        }),
+      ),
+    );
+    await openTab(page, 'Sorts');
+    await page.getByRole('button', { name: 'Lancer Trait de feu' }).click();
+    const cast = page.getByRole('dialog', { name: 'Lancer Trait de feu' });
+    const chip = cast.getByTitle(/Érudit alchimique/);
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveText('+3');
+  });
+
+  playerTest(
+    'arme à feu arcanique (Artilleur 5) : +1d8 sur un sort d’artificier',
+    async ({ page }) => {
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Vost Cog',
+            level: 5,
+            subclass: 'artilleur',
+            spells: ['Trait de feu'],
+          }),
+        ),
+      );
+      await openTab(page, 'Sorts');
+      await page.getByRole('button', { name: 'Lancer Trait de feu' }).click();
+      const cast = page.getByRole('dialog', { name: 'Lancer Trait de feu' });
+      const chip = cast.getByTitle(/Arme à feu arcanique/);
+      await expect(chip).toBeVisible();
+      await expect(chip).toHaveText('+1d8');
+    },
+  );
+
+  playerTest(
+    'objet de stockage de sort (niv. 11) : lancer gratuit au compteur du trait',
+    async ({ page }) => {
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Iri Boulon',
+            level: 11,
+            subclass: 'artilleur',
+            spells: ['Soins'],
+            features: [['artificier-objet-receptacle', 'Objet de stockage de sort']],
+          }),
+        ),
+      );
+      await openTab(page, 'Sorts');
+
+      // Soins (niv. 1, 1 action) : l'option « sans emplacement » de l'objet, en tête.
+      await page.getByRole('button', { name: 'Lancer Soins' }).click();
+      const cast = page.getByRole('dialog', { name: 'Lancer Soins' });
+      const freeOption = cast.getByRole('button', { name: /Gratuit/ }).first();
+      await expect(freeOption).toBeVisible();
+      await expect(freeOption).toContainText('objet de stockage');
+      await cast.getByRole('button', { name: 'Lancer sans emplacement' }).click();
+      await expect(cast).toHaveCount(0);
+
+      // Le compteur du trait se décrémente (6 = 2 × mod INT 3).
+      await openTab(page, 'Traits');
+      await expect(page.getByText('5 / 6').first()).toBeVisible();
+    },
+  );
+});

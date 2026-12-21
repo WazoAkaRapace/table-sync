@@ -16,6 +16,7 @@ import {
   DND_CLASSES,
   findClass,
   formatModifier,
+  infusedFocusAttackBonus,
   invocationIdsOf,
   potentCantripBonus,
   preparedLimits,
@@ -53,6 +54,12 @@ import {
   toActiveAcEffects,
 } from '../spellEffects';
 import { useResyncOnReconnect } from '../sync';
+import {
+  atWillSpellSlugs,
+  catalogFreeCasts,
+  type FreeCast,
+  hasBonusSpellSource,
+} from './character/spellcastingBonus';
 
 import {
   type DomainSpell,
@@ -70,6 +77,7 @@ export default function CharacterSpellsTab({
   onWarn,
   onEffectsChanged,
   currentEffectiveAc,
+  heldItems,
 }: Props) {
   const { t } = useTranslation();
   const [charSpells, setCharSpells] = useState<CharacterSpell[]>([]);
@@ -167,6 +175,9 @@ export default function CharacterSpellsTab({
     if (forgetTimer.current) clearTimeout(forgetTimer.current);
   };
 
+  // Objet imprégné tenu (Focaliseur arcanique amélioré) : bonus d'attaque avec un sort.
+  const focusBonus = infusedFocusAttackBonus(heldItems ?? []);
+
   // Multiclassage (SRD 5.1) : deux pools — Incantation (table de
   // l'incantateur multiclassé) et Magie de pacte (Occultiste, recharge au
   // repos court). Une fiche mono-classe garde UN rail, sans étiquette.
@@ -196,7 +207,7 @@ export default function CharacterSpellsTab({
         ability: info.spellcastingAbility,
         mod,
         dc: spellSaveDC(mod, profBonus),
-        atk: formatModifier(mod + profBonus),
+        atk: formatModifier(mod + profBonus + focusBonus),
       };
     })
     .filter((l): l is NonNullable<typeof l> => l !== null);
@@ -214,21 +225,10 @@ export default function CharacterSpellsTab({
   // décrémente via PATCH character-features. Rien d'automatique : le joueur
   // choisit l'option dans la feuille d'incantation.
   const invIds = invocationIdsOf(features);
-  const atWillSlugs = new Set<string>();
-  for (const id of invIds) {
-    const inv = findWarlockInvocation(id);
-    if (inv?.effect?.kind === 'at-will') {
-      for (const s of inv.effect.spells) atWillSlugs.add(s);
-    }
-  }
+  const atWillSlugs = atWillSpellSlugs(invIds);
   // Lancers au compteur : free-cast (manifestation) + Arcanum (trait catalogue
   // occultiste-arcanum-<lvl>, proposé sur chaque sort CONNU du niveau). La
   // correspondance sort↔Arcanum reste au joueur (le trait ne nomme pas le sort).
-  type FreeCast = {
-    featureId: number;
-    counterCurrent: number;
-    label: 'at-will' | 'manifestation' | 'arcanum';
-  };
   const freeCastMap: Record<string, FreeCast> = {};
   for (const f of features) {
     if (!f.catalogId || (f.counterCurrent ?? 0) <= 0) continue;
@@ -257,6 +257,8 @@ export default function CharacterSpellsTab({
       label: 'arcanum',
     };
   }
+  // Capacités du catalogue de classe (lancer gratuit nommé, Objet de stockage) : mêmes options.
+  Object.assign(freeCastMap, catalogFreeCasts(character, features, charSpells));
   // at-will : option illimitée dès que la manifestation est connue (le sort
   // n'a pas besoin d'être appris par ailleurs — la manifestation l'accorde).
   for (const slug of atWillSlugs) {
@@ -414,13 +416,8 @@ export default function CharacterSpellsTab({
   }, [character.partyId, charId]);
 
   // Always-prepared bonus spells: cleric domain, druid circle terrain,
-  // paladin oath (derived — refetched with the character)
-  const hasBonusSource = classesOf(character).some((c) => {
-    if (c.classKey === 'Clerc') return !!c.subclassKey;
-    if (c.classKey === 'Druide') return c.subclassKey === 'terre' && !!character.landCircle;
-    if (c.classKey === 'Paladin') return !!c.subclassKey;
-    return false;
-  });
+  // paladin oath, artificer specialist (derived — refetched with the character)
+  const hasBonusSource = hasBonusSpellSource(character);
   useEffect(() => {
     if (!hasBonusSource) {
       setDomainSpells([]);
@@ -1207,6 +1204,8 @@ export default function CharacterSpellsTab({
           character={character}
           invocationIds={invIds}
           freeCasts={freeCastMap}
+          classSource={allRows.find((cs) => cs.id === castingRowId)?.classSource ?? null}
+          attackBonus={focusBonus}
           activeAcEffects={
             character.armorClassOverride == null ? toActiveAcEffects(spellEffects) : undefined
           }
