@@ -3819,7 +3819,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 296
+    "sourcePage": 296,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "arbre-feuilledragon",
@@ -4029,7 +4032,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 297
+    "sourcePage": 297,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "arcanaloth",
@@ -16232,7 +16238,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "radiant"
+    ]
   },
   {
     "slug": "derro-antipaladin-des-ombres",
@@ -30656,7 +30665,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 137
+    "sourcePage": 137,
+    "damageVulnerabilities": [
+      "tonnerre"
+    ]
   },
   {
     "slug": "elementaire-du-feu",
@@ -31493,7 +31505,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "erina-defenseur",
@@ -34444,7 +34459,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "psychique"
+    ]
   },
   {
     "slug": "fomorien",
@@ -55058,7 +55076,11 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 218
+    "sourcePage": 218,
+    "damageVulnerabilities": [
+      "contondant",
+      "feu"
+    ]
   },
   {
     "slug": "mephite-de-magma",
@@ -55134,7 +55156,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 218
+    "sourcePage": 218,
+    "damageVulnerabilities": [
+      "froid"
+    ]
   },
   {
     "slug": "mephite-de-poussiere",
@@ -55206,7 +55231,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 219
+    "sourcePage": 219,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "mephite-de-vapeur",
@@ -55435,7 +55463,11 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "contondant",
+      "feu"
+    ]
   },
   {
     "slug": "mephite-magmatique",
@@ -55516,7 +55548,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "froid"
+    ]
   },
   {
     "slug": "mephite-poussiereux",
@@ -55592,7 +55627,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "mephite-vaporeux",
@@ -56971,7 +57009,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 225
+    "sourcePage": 225,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "momie-auguste",
@@ -57076,7 +57117,10 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 226
+    "sourcePage": 226,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "momie-venimeuse",
@@ -61837,7 +61881,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 237
+    "sourcePage": 237,
+    "damageVulnerabilities": [
+      "radiant"
+    ]
   },
   {
     "slug": "oni",
@@ -66805,7 +66852,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 248
+    "sourcePage": 248,
+    "damageVulnerabilities": [
+      "perforant par les armes magiques brandies par des créatures bonnes"
+    ]
   },
   {
     "slug": "ramag",
@@ -70209,7 +70259,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 254
+    "sourcePage": 254,
+    "damageVulnerabilities": [
+      "froid"
+    ]
   },
   {
     "slug": "sanglier",
@@ -71501,7 +71554,10 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "feu"
+    ]
   },
   {
     "slug": "selang",
@@ -71847,7 +71903,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "froid"
+    ]
   },
   {
     "slug": "serpent-de-mer",
@@ -74357,7 +74416,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 265
+    "sourcePage": 265,
+    "damageVulnerabilities": [
+      "contondant"
+    ]
   },
   {
     "slug": "squelette-cheval-de-guerre",
@@ -74405,7 +74467,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 265
+    "sourcePage": 265,
+    "damageVulnerabilities": [
+      "contondant"
+    ]
   },
   {
     "slug": "squelette-de-cheval-de-guerre",
@@ -74456,7 +74521,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "contondant"
+    ]
   },
   {
     "slug": "squelette-de-minotaure",
@@ -74523,7 +74591,10 @@
     ],
     "legendaryActions": [],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "damageVulnerabilities": [
+      "contondant"
+    ]
   },
   {
     "slug": "squelette-de-troll-des-lianes",
@@ -74718,7 +74789,10 @@
     ],
     "legendaryActions": [],
     "source": "Créatures & Oppositions",
-    "sourcePage": 265
+    "sourcePage": 265,
+    "damageVulnerabilities": [
+      "contondant"
+    ]
   },
   {
     "slug": "stanimir",

@@ -273,6 +273,15 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     'descriptions EN nettoyées (plus de balises 5e.tools)',
   );
 
+  // ---------- vulnérabilités du bestiaire seedé (amendement 5e.tools) ----------
+  r = await api(base, 'GET', '/api/monsters/squelette', { token: fx.player.token });
+  eq(r.status, 200, 'SRD monster detail');
+  eq(
+    r.data.monster.damageVulnerabilities.join(','),
+    'contondant',
+    'vulnérabilités seedées servies',
+  );
+
   // ---------- monstres personnalisés (PR2 « Contenus personnalisés ») ----------
   const ZALKIR = {
     nameFr: 'Zalkir, prêtre-serpent',
