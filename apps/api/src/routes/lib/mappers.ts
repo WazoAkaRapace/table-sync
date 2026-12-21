@@ -381,6 +381,7 @@ export function mapFeature(row: any): CharacterFeature {
     counterMax: row.counter_max ?? null,
     counterCurrent: row.counter_current ?? null,
     poolOwnerId: row.pool_owner_id ?? null,
+    infusedObject: row.infused_object ?? null,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
   };

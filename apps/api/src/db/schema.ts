@@ -559,6 +559,11 @@ export const characterFeatures = sqliteTable(
     poolOwnerId: integer('pool_owner_id').references((): AnySQLiteColumn => characterFeatures.id, {
       onDelete: 'set null',
     }),
+    // Imprégnation SANS cible d'inventaire (Réplique d'objet magique, Serviteur
+    // homoncule, Bottes du sentier sinueux) : le nom de l'objet qu'elle CRÉE,
+    // saisi par le joueur. Non NULL = l'imprégnation est posée : elle prend une
+    // place dans le plafond d'objets imprégnés (routes/infusions.ts).
+    infusedObject: text('infused_object'),
   },
   (t) => [index('idx_character_features_char').on(t.characterId)],
 );

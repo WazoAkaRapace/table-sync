@@ -5,7 +5,10 @@
  * éligibilité, CA miroir du traqueur, objet prêté à un allié, retrait où
  * qu’il soit porté, passage au +2 au niveau 10, nettoyage des orphelins —
  * et la revue de code : armure custom au traqueur, allié prévenu au +2,
- * bouclier / armure, illustration propre, modèle supprimé, annotation.
+ * bouclier / armure, illustration propre, modèle supprimé, annotation — et
+ * les objets CRÉÉS par une imprégnation sans cible d'inventaire (Réplique
+ * d'objet magique, homoncule, bottes) : nommés par le joueur, comptés dans le
+ * même plafond.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,6 +54,7 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.data.infusedMax, 2, '2 objets imprégnés au niveau 2');
   eq(r.data.known.length, 0, 'aucune imprégnation connue');
   eq(r.data.objects.length, 0, 'aucun objet imprégné');
+  eq(r.data.created.length, 0, 'aucun objet créé');
   r = await api(base, 'GET', INF, { token: fx.player.token });
   eq(r.status, 403, 'lecture : membre non propriétaire → 403');
   r = await api(base, 'GET', INF, { token: fx.outsider.token });
@@ -146,7 +150,7 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await imbue(swords.id, 'artificier-imp-arme-boomerang');
   eq(r.status, 400, 'Arme boomerang sur une arme sans la propriété lancer → 400');
   r = await imbue(stick.id, 'artificier-imp-serviteur-homoncule');
-  eq(r.status, 400, 'imprégnation sans objet (homoncule) → 400');
+  eq(r.status, 400, 'imprégnation sans cible (homoncule) : sans nom d’objet → 400');
   // apiMsg retrouve sa clé EN : le message du helper et la table de traduction
   // s'écrivent avec la MÊME apostrophe (une courbe face à une droite servait
   // le français à un joueur anglais).
@@ -156,7 +160,7 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   });
   eq(
     r.data.error,
-    'This infusion does not apply to an item',
+    'Name the item this infusion creates',
     'message d’imprégnation servi en anglais',
   );
   r = await imbue(999999, 'artificier-imp-arme-amelioree');
@@ -802,4 +806,177 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       r.data.objects.every((o: any) => o.infusionId !== 'artificier-imp-arme-amelioree'),
     'les objets imprégnés restants : l’armure prêtée et le bouclier, rien d’autre',
   );
+
+  // ---------- objets créés : les imprégnations sans cible comptent dans le plafond ----------
+  // RAW : l'objet reproduit, la gemme de l'homoncule et les bottes sont des
+  // objets imprégnés — ils prennent une place. Aucune ligne d'inventaire à
+  // imprégner : le joueur NOMME l'objet en posant l'imprégnation, et le nom
+  // reste lu sur la ligne de trait qui la connaît (savoir quel objet cette
+  // imprégnation a créé). Artificier 6 : 3 objets imprégnés.
+  const faiseur = await createCharacter(base, GM, P, {
+    name: 'Sable-Visse',
+    classes: [{ classKey: 'Artificier', level: 6 }],
+    dexterity: 12,
+    intelligence: 16,
+    maxHp: 20,
+  });
+  const INFF = `/api/characters/${faiseur.id}/infusions`;
+  const place = (infusionId: string, object: unknown, token: string = GM) =>
+    api(base, 'POST', `${INFF}/imbue`, { token, body: { infusionId, object } });
+  const releaseLine = (featureId: number) =>
+    api(base, 'POST', `${INFF}/release`, { token: GM, body: { featureId } });
+  const stateF = async () => (await api(base, 'GET', INFF, { token: GM })).data;
+  const featuresF = async (): Promise<any[]> =>
+    (await api(base, 'GET', `/api/characters/${faiseur.id}/features`, { token: GM })).data.features;
+  const REPLIQUE = 'artificier-imp-replique-d-objet-magique';
+  const HOMONCULE = 'artificier-imp-serviteur-homoncule';
+  const BOTTES = 'artificier-imp-bottes-du-sentier-sinueux';
+  for (const id of [REPLIQUE, REPLIQUE, HOMONCULE, BOTTES, 'artificier-imp-arme-amelioree']) {
+    await addFeature(faiseur.id, id, id);
+  }
+  const linesF = (): any[] =>
+    srv.queryAll(
+      'SELECT id, catalog_id FROM character_features WHERE character_id = ? ORDER BY id',
+      faiseur.id,
+    );
+  const repliques = () => linesF().filter((l: any) => l.catalog_id === REPLIQUE);
+  const ligneDe = (catalogId: string): number =>
+    linesF().find((l: any) => l.catalog_id === catalogId).id;
+
+  // Garde-fous : un nom, une imprégnation apprise et SANS cible, le niveau 2,
+  // et le propriétaire (ou le MD).
+  r = await place(HOMONCULE, '   ');
+  eq(r.status, 400, 'objet créé : un nom blanc → 400');
+  eq(r.data.error, 'Nommez l’objet créé par cette imprégnation', '…qui dit de nommer l’objet');
+  r = await api(base, 'POST', `${INFF}/imbue?lang=en`, {
+    token: GM,
+    body: { infusionId: HOMONCULE, object: ' ' },
+  });
+  eq(r.data.error, 'Name the item this infusion creates', 'message servi en anglais');
+  r = await place(HOMONCULE, 'x'.repeat(81));
+  eq(r.status, 400, 'objet créé : plus de 80 caractères → 400 (schéma)');
+  r = await place('artificier-imp-arme-amelioree', 'Épée courte +1');
+  eq(r.status, 400, 'imprégnation à cible : un nom ne remplace pas l’objet → 400');
+  eq(
+    r.data.error,
+    'Cette imprégnation s’applique à un objet de l’inventaire',
+    '…qui redit vers l’objet de l’inventaire',
+  );
+  r = await place('artificier-imp-arme-boomerang', 'Hache de lancer');
+  eq(r.status, 400, 'objet créé : imprégnation non apprise → 400');
+  r = await place(HOMONCULE, 'Gemme d’onyx', fx.player.token);
+  eq(r.status, 403, 'objet créé : membre non propriétaire → 403');
+  await addFeature(novice.id, REPLIQUE, 'Réplique d’objet magique');
+  r = await api(base, 'POST', `/api/characters/${novice.id}/infusions/imbue`, {
+    token: GM,
+    body: { infusionId: REPLIQUE, object: 'Épée courte +1' },
+  });
+  eq(r.status, 400, 'objet créé au niveau 1 → 400');
+
+  // La pose : le nom nettoyé, lu sur la ligne de trait et dans l'état.
+  r = await place(REPLIQUE, '  Épée courte +1  ');
+  eq(r.status, 200, 'poser Réplique d’objet magique en nommant l’objet');
+  eq(r.data.itemName, 'Épée courte +1', 'le nom servi est nettoyé');
+  r = await place(HOMONCULE, 'Gemme d’onyx');
+  eq(r.status, 200, 'poser Serviteur homoncule');
+  let sf = await stateF();
+  eq(sf.infusedMax, 3, '3 objets imprégnés au niveau 6');
+  eq(sf.created.length, 2, 'deux objets créés');
+  ok(
+    sf.created.some(
+      (c: any) =>
+        c.featureId === repliques()[0].id &&
+        c.infusionId === REPLIQUE &&
+        c.object === 'Épée courte +1',
+    ),
+    'l’objet créé désigne la ligne de trait qui connaît l’imprégnation',
+  );
+  ok(
+    sf.created.some((c: any) => c.object === 'Gemme d’onyx'),
+    '…et la gemme de l’homoncule',
+  );
+  let rowsF = await featuresF();
+  eq(
+    rowsF.find((f: any) => f.id === repliques()[0].id).infusedObject,
+    'Épée courte +1',
+    'la ligne de trait porte le nom de l’objet créé',
+  );
+  eq(
+    rowsF.find((f: any) => f.id === repliques()[1].id).infusedObject,
+    null,
+    'le second exemplaire de Réplique est encore libre',
+  );
+  r = await place(HOMONCULE, 'Gemme de jade');
+  eq(r.status, 409, 'une imprégnation non répétable ne se pose qu’une fois → 409');
+
+  // Le plafond est COMMUN : un objet de l'inventaire et un objet créé se
+  // disputent les mêmes places (3 au niveau 6).
+  const epeeF = await add(faiseur.id, longsword);
+  r = await api(base, 'POST', `${INFF}/imbue`, {
+    token: GM,
+    body: { inventoryId: epeeF.id, infusionId: 'artificier-imp-arme-amelioree' },
+  });
+  eq(r.status, 200, 'l’objet de l’inventaire prend la troisième place');
+  r = await place(REPLIQUE, 'Bourse merveilleuse');
+  eq(r.status, 409, 'quatrième objet (créé) → 409');
+  eq(r.data.error, 'Maximum d’objets imprégnés atteint', '…au plafond d’objets imprégnés');
+
+  // Retrait par la ligne de trait : le nom repart, la place se libère.
+  const ligneHomoncule = ligneDe(HOMONCULE);
+  r = await releaseLine(ligneHomoncule);
+  eq(r.status, 200, 'retirer l’objet créé de l’homoncule');
+  eq(r.data.itemName, 'Gemme d’onyx', 'la réponse nomme l’objet repris');
+  sf = await stateF();
+  eq(sf.created.length, 1, 'un seul objet créé reste');
+  eq(
+    (await featuresF()).find((f: any) => f.id === ligneHomoncule).infusedObject,
+    null,
+    'la ligne de trait ne porte plus de nom',
+  );
+  r = await releaseLine(ligneHomoncule);
+  eq(r.status, 404, 'retirer deux fois le même objet créé → 404');
+  r = await releaseLine(repliques()[1].id);
+  eq(r.status, 404, 'retirer un objet jamais posé → 404');
+  r = await releaseLine(999999);
+  eq(r.status, 404, 'retirer par une ligne inconnue → 404');
+
+  // Chaque exemplaire appris d'une répétable se pose séparément.
+  r = await place(REPLIQUE, 'Bourse merveilleuse');
+  eq(r.status, 200, 'le second exemplaire de Réplique crée son propre objet');
+  sf = await stateF();
+  eq(sf.created.length, 2, 'deux objets créés : les deux répliques');
+  const chemiseF = await add(faiseur.id, chainShirt);
+  await addFeature(faiseur.id, 'artificier-imp-defense-amelioree', 'Défense améliorée');
+  r = await api(base, 'POST', `${INFF}/imbue`, {
+    token: GM,
+    body: { inventoryId: chemiseF.id, infusionId: 'artificier-imp-defense-amelioree' },
+  });
+  eq(r.status, 409, '…et l’inventier voit le plafond pris par les objets créés → 409');
+
+  // Supprimer la ligne de trait (retrait de l'imprégnation connue depuis la
+  // grille) libère la place de son objet : rien ne reste posé sans ligne.
+  r = await api(base, 'DELETE', `/api/character-features/${repliques()[0].id}`, { token: GM });
+  eq(r.status, 204, 'supprimer la ligne d’une imprégnation qui a créé un objet');
+  sf = await stateF();
+  eq(sf.created.length, 1, 'la place de son objet est libérée');
+  eq(sf.created[0].object, 'Bourse merveilleuse', '…l’autre réplique reste posée');
+  eq(
+    sf.known.filter((id: string) => id === REPLIQUE).length,
+    1,
+    '…et son exemplaire n’est plus connu',
+  );
+
+  // Une ligne qui cesse d'être une imprégnation (catalogue changé à la main)
+  // n'entraîne plus son objet.
+  r = await place(BOTTES, 'Bottes de cuir');
+  eq(r.status, 200, 'poser Bottes du sentier sinueux');
+  const ligneBottes = ligneDe(BOTTES);
+  r = await api(base, 'PATCH', `/api/character-features/${ligneBottes}`, {
+    token: GM,
+    body: { catalogId: null },
+  });
+  eq(r.status, 200, 'la ligne cesse d’être une imprégnation connue');
+  eq(r.data.feature.infusedObject, null, '…son objet créé ne reste pas posé');
+  sf = await stateF();
+  eq(sf.created.length, 1, 'une seule ligne d’objet créé demeure');
 }

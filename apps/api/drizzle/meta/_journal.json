@@ -337,6 +337,13 @@
       "when": 1797857606405,
       "tag": "0047_unusual_the_anarchist",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797869416991,
+      "tag": "0048_true_tyrannus",
+      "breakpoints": true
     }
   ]
 }

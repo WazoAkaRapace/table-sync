@@ -12,6 +12,13 @@
  * imprégné au même emplacement, équipée à l'identique — le porteur peut
  * ensuite le donner à un allié comme n'importe quel objet.
  *
+ * Les imprégnations SANS cible d'inventaire (Réplique d'objet magique,
+ * Serviteur homoncule, Bottes du sentier sinueux) créent leur objet : le
+ * joueur le nomme en les posant, et l'objet compte dans le même plafond. Le
+ * nom vit sur la ligne de trait qui connaît l'imprégnation
+ * (`character_features.infused_object`, non NULL = posée) : chaque exemplaire
+ * appris a le sien, et supprimer la ligne libère la place.
+ *
  * Ici les FLUX (imprégner, retirer, balayer, fin d'imprégnation, événements) ;
  * la ligne d'objet elle-même (création, illustration, éligibilité, retour à
  * l'ordinaire sur place) vit dans infused-items.ts.
@@ -19,6 +26,7 @@
 
 import { classLevelOf } from '@table-sync/shared';
 import {
+  type ArtificerCreatedObject,
   type ArtificerInfusedObject,
   type ArtificerInfusion,
   artificerInfusedItems,
@@ -30,6 +38,7 @@ import type { getDrizzle } from '../../db/drizzle.ts';
 import { cols } from '../../db/projections.ts';
 import {
   characterClasses,
+  characterFeatures,
   characters,
   inventory,
   items,
@@ -135,6 +144,40 @@ export function infusedObjectsOf(drizzle: Drizzle, artificerId: number): Artific
   }));
 }
 
+/** Imprégnations sans cible d'inventaire qui ont créé leur objet : une ligne
+ *  de trait par objet posé — le nom saisi vaut pose. */
+export function createdInfusionObjects(
+  drizzle: Drizzle,
+  characterId: number,
+): ArtificerCreatedObject[] {
+  return drizzle
+    .select({
+      featureId: characterFeatures.id,
+      infusionId: characterFeatures.catalogId,
+      object: characterFeatures.infusedObject,
+    })
+    .from(characterFeatures)
+    .where(
+      and(
+        eq(characterFeatures.characterId, characterId),
+        isNotNull(characterFeatures.infusedObject),
+      ),
+    )
+    .all()
+    .map((r) => ({
+      featureId: r.featureId,
+      infusionId: r.infusionId ?? '',
+      object: r.object ?? '',
+    }));
+}
+
+/** Places prises dans le plafond d'objets imprégnés : les objets encore portés
+ *  (hors de tout inventaire = place libre, balayée à la lecture) et les objets créés. */
+const placesTaken = (
+  objects: ArtificerInfusedObject[],
+  created: ArtificerCreatedObject[],
+): number => objects.filter((o) => o.holders.length > 0).length + created.length;
+
 /**
  * Supprime les objets imprégnés sortis de tout inventaire (jetés, supprimés),
  * et termine ceux dont l'artificier a disparu par un autre chemin que sa
@@ -195,6 +238,22 @@ export function emitInfusionChange(
       actorUserId: userId,
     });
   }
+}
+
+/** Événement d'une imprégnation qui CRÉE son objet : seule la ligne de trait a
+ *  changé (ni inventaire ni CA) — données privées de fiche. */
+export function emitCreatedObjectChange(
+  partyId: number,
+  characterId: number,
+  userId: number,
+): void {
+  bus.emitChange({
+    type: 'character:change',
+    partyId,
+    characterId,
+    action: 'sheet',
+    actorUserId: userId,
+  });
 }
 
 /** CA des combatants de chaque fiche touchée (armure ou bouclier imprégné) —
@@ -320,15 +379,16 @@ export function imbueInventoryObject(
   if (maxObjects <= 0) {
     return { ok: false, status: 400, error: 'L’imprégnation demande le niveau 2 d’artificier' };
   }
-  const objects = infusedObjectsOf(drizzle, p.artificierId).filter((o) => o.holders.length > 0);
-  if (objects.some((o) => o.infusionId === p.infusion.id)) {
+  const objects = infusedObjectsOf(drizzle, p.artificierId);
+  const held = objects.filter((o) => o.holders.length > 0);
+  if (held.some((o) => o.infusionId === p.infusion.id)) {
     return {
       ok: false,
       status: 409,
       error: 'Cette imprégnation est déjà posée sur un objet — retirez-la d’abord',
     };
   }
-  if (objects.length >= maxObjects) {
+  if (placesTaken(objects, createdInfusionObjects(drizzle, p.artificierId)) >= maxObjects) {
     return {
       ok: false,
       status: 409,
@@ -385,6 +445,95 @@ export function imbueInventoryObject(
   };
 }
 
+/**
+ * Pose une imprégnation SANS cible d'inventaire : elle crée son objet — le
+ * joueur le nomme, il prend une place dans le plafond d'objets imprégnés.
+ * Chaque exemplaire appris d'une imprégnation répétable se pose séparément
+ * (Réplique d'objet magique : une fois par objet reproduit) ; les autres ne se
+ * posent qu'une fois. Rien à remirer : ni inventaire ni CA ne bougent — à
+ * appeler DANS une transaction.
+ */
+export function placeInfusionObject(
+  drizzle: Drizzle,
+  p: { artificierId: number; infusion: ArtificerInfusion; object: string },
+): ImbueOutcome {
+  if (p.infusion.target) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Cette imprégnation s’applique à un objet de l’inventaire',
+    };
+  }
+  const object = p.object.trim();
+  if (!object) {
+    return { ok: false, status: 400, error: 'Nommez l’objet créé par cette imprégnation' };
+  }
+  const level = artificerLevelOf(drizzle, p.artificierId);
+  const maxObjects = artificerInfusedItems(level);
+  if (maxObjects <= 0) {
+    return { ok: false, status: 400, error: 'L’imprégnation demande le niveau 2 d’artificier' };
+  }
+  const placed = createdInfusionObjects(drizzle, p.artificierId);
+  const alreadyPlaced: ImbueOutcome = {
+    ok: false,
+    status: 409,
+    error: 'Cette imprégnation est déjà posée sur un objet — retirez-la d’abord',
+  };
+  if (!p.infusion.repeatable && placed.some((o) => o.infusionId === p.infusion.id)) {
+    return alreadyPlaced;
+  }
+  if (placesTaken(infusedObjectsOf(drizzle, p.artificierId), placed) >= maxObjects) {
+    return { ok: false, status: 409, error: 'Maximum d’objets imprégnés atteint' };
+  }
+  // Le premier exemplaire appris qui n'a pas encore créé son objet.
+  const line = drizzle
+    .select({ id: characterFeatures.id })
+    .from(characterFeatures)
+    .where(
+      and(
+        eq(characterFeatures.characterId, p.artificierId),
+        eq(characterFeatures.catalogId, p.infusion.id),
+        isNull(characterFeatures.infusedObject),
+      ),
+    )
+    .orderBy(characterFeatures.id)
+    .get();
+  if (!line) return alreadyPlaced;
+  drizzle
+    .update(characterFeatures)
+    .set({ infusedObject: object })
+    .where(eq(characterFeatures.id, line.id))
+    .run();
+  return { ok: true, itemName: object, holderCharacterIds: [] };
+}
+
+/**
+ * Retire une imprégnation qui a créé son objet : son nom quitte la ligne de
+ * trait, la place se libère — à appeler DANS une transaction.
+ */
+export function releaseCreatedObject(
+  drizzle: Drizzle,
+  p: { artificierId: number; featureId: number },
+): ImbueOutcome {
+  const line = drizzle
+    .select({ id: characterFeatures.id, object: characterFeatures.infusedObject })
+    .from(characterFeatures)
+    .where(
+      and(
+        eq(characterFeatures.id, p.featureId),
+        eq(characterFeatures.characterId, p.artificierId),
+        isNotNull(characterFeatures.infusedObject),
+      ),
+    )
+    .get();
+  if (!line) return { ok: false, status: 404, error: 'Imprégnation introuvable' };
+  drizzle
+    .update(characterFeatures)
+    .set({ infusedObject: null })
+    .where(eq(characterFeatures.id, line.id))
+    .run();
+  return { ok: true, itemName: line.object ?? '', holderCharacterIds: [] };
+}
 /**
  * Chaque exemplaire imprégné cède sa place à une unité de l'objet ordinaire,
  * et l'objet imprégné disparaît — il n'existe que par son imprégnation (hors
