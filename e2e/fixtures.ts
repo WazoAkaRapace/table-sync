@@ -63,6 +63,38 @@ export function seed(): SeedData {
   return cached;
 }
 
+/** Le groupe de l'écran de table (e2e/.seed-table.json, écrit au globalSetup). */
+export interface TableSeed {
+  gm: SeedSession;
+  player: SeedSession;
+  partyId: number;
+  partyName: string;
+  clerc: { id: number; name: string };
+  occultiste: { id: number; name: string };
+}
+
+const tableSeedPath = path.resolve(process.cwd(), 'e2e', '.seed-table.json');
+let cachedTable: TableSeed | null = null;
+
+/**
+ * Le SECOND groupe du seed, propriété de l'écran de table : la spec qui le lit
+ * joue dans son couloir, en parallèle de la suite (scripts/run-e2e.ts), et ne
+ * touche jamais au groupe
+ * que les autres specs se partagent.
+ */
+export function tableSeed(): TableSeed {
+  if (!cachedTable) {
+    try {
+      cachedTable = JSON.parse(readFileSync(tableSeedPath, 'utf8')) as TableSeed;
+    } catch {
+      throw new Error(
+        `E2E : ${tableSeedPath} illisible — le globalSetup doit tourner en premier (lance « npm run test:e2e »).`,
+      );
+    }
+  }
+  return cachedTable;
+}
+
 // ---------------------------------------------------------------------------
 // Sessions injectées + helpers de navigation
 // ---------------------------------------------------------------------------
@@ -114,8 +146,28 @@ async function injectSession(page: Page, session: SeedSession) {
   );
 }
 
+/**
+ * Option `bootSplash` (défaut : false) — la chorégraphie du splash de
+ * démarrage ne joue JAMAIS en e2e. Chaque test ouvre un contexte neuf, donc le
+ * drapeau « déjà joué cette session » (sessionStorage, posé par index.html au
+ * premier chargement) manquait à chaque fois : la gravure rejouait 1,75 s
+ * devant CHAQUE test, pour rien. Le drapeau posé avant le chargement prend le
+ * chemin du rafraîchissement (`html.ts-calm` : splash masqué avant la première
+ * peinture). `E2E_BOOT_SPLASH=1` le rétablit partout ; une spec qui teste le
+ * splash lui-même le réclame par `gmTest.use({ bootSplash: true })`.
+ */
+const splashBase = base.extend<{ bootSplash: boolean }>({
+  bootSplash: [process.env.E2E_BOOT_SPLASH === '1', { option: true }],
+  context: async ({ context, bootSplash }, use) => {
+    if (!bootSplash) {
+      await context.addInitScript(() => sessionStorage.setItem('ts-splash-played', '1'));
+    }
+    await use(context);
+  },
+});
+
 /** Fixture auto : session de la JOUEUSE (lyra) injectée dans chaque page. */
-export const playerTest = base.extend({
+export const playerTest = splashBase.extend({
   playerSession: [
     async ({ page }, use) => {
       await injectSession(page, seed().player);
@@ -126,7 +178,7 @@ export const playerTest = base.extend({
 });
 
 /** Fixture auto : session du MAÎTRE DU JEU (maitre) injectée dans chaque page. */
-export const gmTest = base.extend({
+export const gmTest = splashBase.extend({
   gmSession: [
     async ({ page }, use) => {
       await injectSession(page, seed().gm);
@@ -145,21 +197,30 @@ export function sheetUrl(charId: number): string {
 /** Ouvre un onglet de la fiche sur mobile : dock direct, ou hub si secondaire. */
 export async function openTab(page: Page, label: string) {
   const dockBtn = page.getByRole('button', { name: label, exact: true }).first();
-  if (
-    await dockBtn.waitFor({ state: 'visible', timeout: 4000 }).then(
-      () => true,
-      () => false,
-    )
-  ) {
-    await dockBtn.click();
-    return;
-  }
   // Onglet secondaire : le hub central du dock s'appelle « Autres onglets »,
   // ou « Combat en cours » quand un combat est actif pour ce personnage.
   const hub = page
     .getByRole('button', { name: 'Autres onglets' })
     .or(page.getByRole('button', { name: 'Combat en cours' }))
     .first();
+  // Le hub et les boutons primaires du dock rendent dans le même commit :
+  // l'attendre (ou le bouton cherché — barre d'onglets du haut en viewport
+  // ≥ lg, où le dock est masqué) dit que le dock est là. La présence du
+  // bouton cherché se lit alors SANS délai. (Attendre le bouton lui-même
+  // coûtait les 4 s entiers sur chaque onglet secondaire, jamais dans le
+  // dock : Inventaire, Calendrier, Traits… — leçon suite e2e 2026-12.)
+  const dockThere = await dockBtn
+    .or(hub)
+    .first()
+    .waitFor({ state: 'visible', timeout: 4000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (dockThere && (await dockBtn.isVisible())) {
+    await dockBtn.click();
+    return;
+  }
   await hub.click();
   await page.getByRole('button', { name: label, exact: true }).last().click();
 }

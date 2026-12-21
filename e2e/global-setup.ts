@@ -340,4 +340,62 @@ export default async function globalSetup(): Promise<void> {
   };
   const seedPath = path.resolve(process.cwd(), 'e2e', '.seed.json');
   await writeFile(seedPath, `${JSON.stringify(seed, null, 2)}\n`, 'utf8');
+
+  // — Un SECOND groupe, pour l'écran de table (table-screen.spec.ts) —
+  //    La spec a SON groupe : elle joue en parallèle du reste de la suite
+  //    (workers: 2) et ne doit ni suivre ni suspendre les combats que les
+  //    autres specs laissent actifs dans le groupe principal. Mêmes comptes,
+  //    mêmes héroïnes (une Clerce, une Occultiste possédées par la joueuse) :
+  //    la spec ne lit que le groupe, leurs noms et leurs identifiants.
+  const table = await call<{ party: { id: number; name: string; inviteCode: string } }>(
+    'POST',
+    '/api/parties',
+    { token: gmToken, body: { name: 'La table de Jehan' } },
+  );
+  await call('POST', '/api/parties/join', {
+    token: playerToken,
+    body: { inviteCode: table.party.inviteCode },
+  });
+  const tableHeroine = async (
+    name: string,
+    characterClass: string,
+    level: number,
+    stats: Record<string, number>,
+  ) => {
+    const { character } = await call<{ character: { id: number; name: string } }>(
+      'POST',
+      `/api/parties/${table.party.id}/characters`,
+      { token: playerToken, body: { name, characterClass, level, race: 'Humain' } },
+    );
+    await call('PATCH', `/api/characters/${character.id}`, { token: playerToken, body: stats });
+    return { id: character.id, name: character.name };
+  };
+  const tableSeed = {
+    gm: toSession(gmLogin),
+    player: toSession(playerLogin),
+    partyId: table.party.id,
+    partyName: table.party.name,
+    clerc: await tableHeroine('Mira Aubedouce', 'Clerc', 5, {
+      strength: 14,
+      dexterity: 10,
+      constitution: 16,
+      intelligence: 11,
+      wisdom: 18,
+      charisma: 12,
+      maxHp: 40,
+      currentHp: 40,
+    }),
+    occultiste: await tableHeroine('Vesper Corvidae', 'Occultiste', 11, {
+      strength: 9,
+      dexterity: 14,
+      constitution: 14,
+      intelligence: 11,
+      wisdom: 12,
+      charisma: 16,
+      maxHp: 62,
+      currentHp: 62,
+    }),
+  };
+  const tableSeedPath = path.resolve(process.cwd(), 'e2e', '.seed-table.json');
+  await writeFile(tableSeedPath, `${JSON.stringify(tableSeed, null, 2)}\n`, 'utf8');
 }

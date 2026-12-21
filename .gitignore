@@ -50,8 +50,11 @@ gui-test-screenshots/
 
 # Playwright E2E: HTML report, traces, per-run seed (fresh DB per run is the contract)
 playwright-report/
+playwright-report-table/
 test-results/
+test-results-table/
 e2e/.seed.json
+e2e/.seed-table.json
 e2e/.captures/
 
 # Marketing site: assets are copied from docs/ by scripts/serve-site.mjs
