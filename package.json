@@ -54,7 +54,7 @@
     "drizzle-orm": "^0.45.3",
     "jscpd": "^5.4.3",
     "oxfmt": "^0.82.0",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.98.0",
     "playwright": "^1.66.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
