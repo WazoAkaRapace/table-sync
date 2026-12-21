@@ -98,6 +98,7 @@ npm run test-multiclass-rules
 npm run test-coin-rules
 npm run test-creation-data
 npm run test-theme-contrast
+npm run test-e2e-scope
 (cd apps/web && npx tsc -b)
 npm run typecheck:api
 npm run test-api
@@ -108,11 +109,15 @@ npm run test-api
 Les parcours navigateur forment un job CI à part :
 
 ```bash
-npm run test:e2e                                  # toute la suite
+npm run test:e2e                                  # les specs dont le périmètre contient un fichier changé
+npm run test:e2e:all                              # toute la suite
+npm run e2e:scope                                 # ce que jouerait `npm run test:e2e`, sans rien lancer
 npx playwright test e2e/inventory.spec.ts         # une seule spec, voir e2e/ pour la liste
 ```
 
 `npm run test:e2e` lance sa propre pile (API sur 4740, web sur 5175, base `e2e.sqlite` recréée à chaque lancement). Ne pas lancer deux suites en parallèle : les parcours partagent un seul état.
+
+Par défaut, seules jouent les specs dont le périmètre contient un fichier changé : par rapport à `origin/main` en local (modifs non poussées comprises), à la base de la PR ou au dernier commit poussé en CI. Chaque spec déclare ce qu'elle exerce — l'onglet ouvert, la page, la route API — dans `e2e/scope/manifest.ts`, et ce qu'elle importe suit tout seul. Une spec nouvelle doit y avoir son entrée, sinon elle joue à chaque tir : `npm run test-e2e-scope` le vérifie, et refuse aussi un fichier de code qu'aucune spec ne couvre. Quand rien n'a changé dans un périmètre connu, le tir s'arrête sans lancer la pile ; ce qu'il n'a pas joué, il le dit à la fin.
 
 ## Journal des modifications
 

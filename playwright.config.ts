@@ -9,18 +9,21 @@
  *   état vierge) : on supprime e2e.sqlite ici, avant tout démarrage.
  * - workers: 1 — une seule stack partagée et une seule base : du parallélisme
  *   ferait courir les specs l'une contre l'autre sur l'état partagé.
+ * - Périmètre (e2e/scope/) : `testIgnore` écarte les specs dont le périmètre
+ *   déclaré ne contient aucun fichier changé — la stack ne boot que pour ce
+ *   qu'il y a à jouer (voir le bloc « Périmètre » plus bas).
  */
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'playwright/test';
 import { API_BASE, E2E_API_PORT, E2E_WEB_PORT, WEB_BASE } from './e2e/env';
+import { describeScope, isMainProcess, resolveScopeOnce, testIgnoreOf } from './e2e/scope/resolve';
 
 // Base de données neuve par lancement — data/db/ est gitignoré.
 // ⚠ Nettoyage garde-fou : Playwright ré-importe ce module dans CHAQUE worker —
 // n'exécuter le rmSync qu'une fois, dans le process principal, sinon un worker
 // efface la base (et les illustrations seedées par globalSetup) sous les pieds
 // du serveur lancé par webServer (leçon e2e 2026-08-23 : GET /image → 404).
-const isMainProcess = !process.env.TEST_WORKER_INDEX;
 const dbPath = path.resolve(process.cwd(), 'data', 'db', 'e2e.sqlite');
 if (isMainProcess) {
   for (const suffix of ['', '-wal', '-shm']) {
@@ -32,9 +35,21 @@ if (isMainProcess) {
 }
 const imagesPath = path.resolve(process.cwd(), 'data', 'db', 'e2e-images');
 
+// Périmètre (e2e/scope/) : ne jouent que les specs dont le périmètre contient
+// un fichier changé (branche vs origin/main en local, PR vs sa base et
+// poussée vs son « before » en CI). Le défaut est TOUJOURS la suite entière
+// (spec hors manifeste, fichier inconnu, déclencheur global) ; une cible
+// explicite sur la ligne de commande (« npx playwright test e2e/x.spec.ts »,
+// --grep, --ui, --debug) court-circuite le périmètre. Le process principal
+// calcule UNE fois, les workers relisent (TS_E2E_SCOPE) — même garde que le
+// rmSync ci-dessus.
+const scope = resolveScopeOnce();
+if (isMainProcess) console.log(`\n${describeScope(scope)}\n`);
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '*.spec.ts',
+  testIgnore: testIgnoreOf(scope.selection),
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },
@@ -42,7 +57,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 2 : 1,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // Un reporter personnalisé se donne par CHEMIN (tuple [nom, argument]) :
+  // Playwright refuse une instance dans ce tableau. Le rappel du périmètre
+  // vient en dernier — après la ligne « N passed ».
+  reporter: [['list'], ['html', { open: 'never' }], ['./e2e/scope/reporter.ts']],
   use: {
     baseURL: WEB_BASE,
     // Mobile-first : même viewport 390×844 que l'outil de captures.
