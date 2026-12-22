@@ -14,6 +14,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseMonsterLegendaryActionsPerTurn } from '@table-sync/shared';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -57,6 +58,7 @@ interface SeedMonster {
   traits: MonsterAction[];
   actions: MonsterAction[];
   legendaryActions: MonsterAction[];
+  legendaryActionsPerTurn?: number | null;
   source: string;
   sourcePage: number | null;
 }
@@ -278,6 +280,9 @@ interface ParsedBody {
   traits: MonsterAction[];
   actions: MonsterAction[];
   legendaryActions: MonsterAction[];
+  /** Nombre d'actions légendaires par tour — parsé de l'intro de la section
+   *  (« peut effectuer 3 actions légendaires »), null si absente. */
+  legendaryActionsPerTurn: number | null;
 }
 
 /** Split the markdown body (after frontmatter) into sections, then parse entries. */
@@ -294,11 +299,20 @@ export function parseBody(md: string): ParsedBody {
     sections.push({ heading, content });
   }
 
-  const result: ParsedBody = { traits: [], actions: [], legendaryActions: [] };
+  const result: ParsedBody = {
+    traits: [],
+    actions: [],
+    legendaryActions: [],
+    legendaryActionsPerTurn: null,
+  };
   for (const s of sections) {
     const entries = parseSectionEntries(s.content);
     if (s.heading.includes('légendaire')) {
       result.legendaryActions = entries;
+      // Le compte par tour vit dans l'INTRO de la section (avant la première
+      // entrée en gras) — le même gabarit d'isEntryStart que le parseur d'entrées.
+      const intro = s.content.split(/^\s*(?:\*\*_|_\*\*|\*\*)/m)[0] ?? '';
+      result.legendaryActionsPerTurn = parseMonsterLegendaryActionsPerTurn(intro);
     } else if (s.heading.startsWith('action')) {
       result.actions = entries;
     } else {
@@ -557,6 +571,7 @@ export function convertMonster(
     traits: body.traits,
     actions: body.actions,
     legendaryActions: body.legendaryActions,
+    legendaryActionsPerTurn: body.legendaryActionsPerTurn,
     source: String(fm.source ?? ''),
     sourcePage: fm.source_page != null ? Number(fm.source_page) : null,
   };
@@ -709,7 +724,7 @@ async function main() {
 }
 
 // Export for tests / reuse
-export { emptyStats, fetchRenderedStats, type RenderedStats, type SeedMonster };
+export { emptyStats, ensureRepoClone, fetchRenderedStats, type RenderedStats, type SeedMonster };
 
 // Only run main() when this file is executed directly (not when imported)
 import { pathToFileURL } from 'node:url';

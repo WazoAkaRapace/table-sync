@@ -171,7 +171,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 21
+    "sourcePage": 21,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "abothid",
@@ -428,7 +429,8 @@
       }
     ],
     "source": "Tombe de l'Annihilation",
-    "sourcePage": 210
+    "sourcePage": 210,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "acolyte",
@@ -736,7 +738,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 84
+    "sourcePage": 84,
+    "legendaryActionsPerTurn": 2
   },
   {
     "slug": "ala",
@@ -1246,7 +1249,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 86
+    "sourcePage": 86,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "alseide",
@@ -2126,7 +2130,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "angatra",
@@ -3766,7 +3771,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 98
+    "sourcePage": 98,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "arbre-eveille",
@@ -5416,7 +5422,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 45
+    "sourcePage": 45,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "avatar-de-la-mort",
@@ -9263,7 +9270,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 87
+    "sourcePage": 87,
+    "legendaryActionsPerTurn": 2
   },
   {
     "slug": "cambion",
@@ -15916,7 +15924,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "demi-ogre",
@@ -19373,7 +19382,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-blanc-adulte",
@@ -19491,7 +19501,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 81
+    "sourcePage": 81,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-blanc-ancien",
@@ -19612,7 +19623,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-blanc-dragonnet",
@@ -19889,7 +19901,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 80
+    "sourcePage": 80,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-bleu-adulte",
@@ -20002,7 +20015,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 86
+    "sourcePage": 86,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-bleu-ancien",
@@ -20118,7 +20132,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-bleu-dragonnet",
@@ -20383,7 +20398,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 84
+    "sourcePage": 84,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-airain-adulte",
@@ -20504,7 +20520,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 103
+    "sourcePage": 103,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-airain-ancien",
@@ -20640,7 +20657,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-airain-dragonnet",
@@ -20921,7 +20939,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 102
+    "sourcePage": 102,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-argent-adulte",
@@ -21045,7 +21064,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 107
+    "sourcePage": 107,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-argent-ancien",
@@ -21180,7 +21200,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-argent-dragonnet",
@@ -21462,7 +21483,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 106
+    "sourcePage": 106,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-ombre-rouge-jeune",
@@ -21689,7 +21711,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 123
+    "sourcePage": 123,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-or-ancien",
@@ -21829,7 +21852,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-or-dragonnet",
@@ -22128,7 +22152,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 120
+    "sourcePage": 120,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-bronze-adulte",
@@ -22253,7 +22278,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 113
+    "sourcePage": 113,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-bronze-ancien",
@@ -22389,7 +22415,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-bronze-dragonnet",
@@ -22680,7 +22707,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 111
+    "sourcePage": 111,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-cuivre-adulte",
@@ -22797,7 +22825,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 117
+    "sourcePage": 117,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-cuivre-ancien",
@@ -22928,7 +22957,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-cuivre-dragonnet",
@@ -23205,7 +23235,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 116
+    "sourcePage": 116,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-flammes-adulte",
@@ -23342,7 +23373,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 126
+    "sourcePage": 126,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-flammes-dragonnet",
@@ -23666,7 +23698,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 128
+    "sourcePage": 128,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-mithral-adulte",
@@ -23803,7 +23836,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 130
+    "sourcePage": 130,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-mithral-jeune",
@@ -24043,7 +24077,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 131
+    "sourcePage": 131,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-des-cavernes-adulte",
@@ -24175,7 +24210,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 133
+    "sourcePage": 133,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-des-cavernes-dragonnet",
@@ -24492,7 +24528,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 136
+    "sourcePage": 136,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vent-dragonnet",
@@ -24802,7 +24839,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 138
+    "sourcePage": 138,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vide-adulte",
@@ -24948,7 +24986,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 140
+    "sourcePage": 140,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vide-dragonnet",
@@ -25296,7 +25335,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 142
+    "sourcePage": 142,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-feerique",
@@ -25503,7 +25543,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 144
+    "sourcePage": 144,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-marin-dragonnet",
@@ -25783,7 +25824,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 145
+    "sourcePage": 145,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-murene",
@@ -26006,7 +26048,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 90
+    "sourcePage": 90,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-noir-ancien",
@@ -26126,7 +26169,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-noir-dragonnet",
@@ -26405,7 +26449,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 88
+    "sourcePage": 88,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-rouge-adulte",
@@ -26518,7 +26563,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 94
+    "sourcePage": 94,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-rouge-ancien",
@@ -26633,7 +26679,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-rouge-dragonnet",
@@ -26898,7 +26945,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 92
+    "sourcePage": 92,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-vert-adulte",
@@ -27027,7 +27075,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 99
+    "sourcePage": 99,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-vert-ancien",
@@ -27161,7 +27210,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-vert-dragonnet",
@@ -27456,7 +27506,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 96
+    "sourcePage": 96,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-tortue",
@@ -28471,7 +28522,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 157
+    "sourcePage": 157,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "drakon",
@@ -31064,7 +31116,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "enfant-des-bruyeres",
@@ -36281,7 +36334,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 206
+    "sourcePage": 206,
+    "legendaryActionsPerTurn": 1
   },
   {
     "slug": "geant-obese",
@@ -40024,7 +40078,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 219
+    "sourcePage": 219,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "grand-singe",
@@ -40206,7 +40261,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 186
+    "sourcePage": 186,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "grell",
@@ -42127,7 +42183,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 232
+    "sourcePage": 232,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "gynosphinx",
@@ -42234,7 +42291,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "habitant-de-leng",
@@ -42983,7 +43041,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 237
+    "sourcePage": 237,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "hezrou",
@@ -45383,7 +45442,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 204
+    "sourcePage": 204,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "hundun",
@@ -48108,7 +48168,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 259
+    "sourcePage": 259,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "kot-bayun",
@@ -48292,7 +48353,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 196
+    "sourcePage": 196,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "kuo-toa",
@@ -49586,7 +49648,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 202
+    "sourcePage": 202,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "liche-canine",
@@ -49764,7 +49827,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 204
+    "sourcePage": 204,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "lief-lipsiege",
@@ -52144,7 +52208,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 102
+    "sourcePage": 102,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "mammouth",
@@ -54553,7 +54618,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 90
+    "sourcePage": 90,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "medazur-a-defenses",
@@ -57120,7 +57186,8 @@
     "sourcePage": 226,
     "damageVulnerabilities": [
       "feu"
-    ]
+    ],
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "momie-venimeuse",
@@ -59558,7 +59625,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 8
+    "sourcePage": 8,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "nikolai-wachter",
@@ -66258,7 +66326,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 92
+    "sourcePage": 92,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "quadrone",
@@ -67646,7 +67715,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 180
+    "sourcePage": 180,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "reine-des-neiges",
@@ -67764,7 +67834,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 182
+    "sourcePage": 182,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "reine-des-sorcieres",
@@ -67890,7 +67961,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 184
+    "sourcePage": 184,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "rejeton-d-akyishigal",
@@ -69016,7 +69088,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 188
+    "sourcePage": 188,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-des-ours",
@@ -69140,7 +69213,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 190
+    "sourcePage": 190,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-des-rats",
@@ -69343,7 +69417,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 192
+    "sourcePage": 192,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-reine-lezard",
@@ -71557,7 +71632,8 @@
     "sourcePage": null,
     "damageVulnerabilities": [
       "feu"
-    ]
+    ],
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "selang",
@@ -73489,7 +73565,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 28
+    "sourcePage": 28,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sorcelueur",
@@ -73913,7 +73990,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 261
+    "sourcePage": 261,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sphinx-gynosphinx",
@@ -74011,7 +74089,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 263
+    "sourcePage": 263,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sphinx-gypsosphinx",
@@ -74128,7 +74207,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 369
+    "sourcePage": 369,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "spinosaure",
@@ -74226,7 +74306,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 119
+    "sourcePage": 119,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "spinosaure-jeune",
@@ -75090,7 +75171,8 @@
       }
     ],
     "source": "Malédiction de Strahd",
-    "sourcePage": 240
+    "sourcePage": 240,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "strahd-zombie",
@@ -76359,7 +76441,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 271
+    "sourcePage": 271,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "templier-mecaforge",
@@ -78083,7 +78166,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 386
+    "sourcePage": 386,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "totivillus",
@@ -78217,7 +78301,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 104
+    "sourcePage": 104,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "traqueur-invisible",
@@ -78990,7 +79075,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "tyrannoeil",
@@ -79107,7 +79193,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "tyrannosaure",
@@ -79544,7 +79631,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 391
+    "sourcePage": 391,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "urwin-martikov",
@@ -80063,7 +80151,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 395
+    "sourcePage": 395,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampire",
@@ -80181,7 +80270,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 279
+    "sourcePage": 279,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampire-umbral",
@@ -80402,7 +80492,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 426
+    "sourcePage": 426,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampirien",
@@ -84882,7 +84973,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 414
+    "sourcePage": 414,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "zimwi",
@@ -85173,7 +85265,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 416
+    "sourcePage": 416,
+    "legendaryActionsPerTurn": 1
   },
   {
     "slug": "zmey-bebecephale",
