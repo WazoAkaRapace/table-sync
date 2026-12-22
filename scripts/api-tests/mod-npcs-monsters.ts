@@ -253,6 +253,16 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await api(base, 'GET', `/api/monsters/${goblin.slug}`, { token: fx.gm.token });
   eq(r.status, 200, 'monster detail');
   ok(r.data.monster.abilities?.dex, 'abilities parsed');
+  // Bestiaire seedé : les actions d'antre du MM 2014 (backfill par slug) et le
+  // compte d'actions légendaires arrivent jusqu'à l'état servi.
+  r = await api(base, 'GET', '/api/monsters/dragon-rouge-adulte', { token: fx.gm.token });
+  eq(r.status, 200, 'dragon detail (lair backfill)');
+  eq(r.data.monster.legendaryActionsPerTurn, 3, 'compte légendaire du seed servi');
+  eq(r.data.monster.lairActions.length, 4, "actions d'antre du seed servies (initiative + 3)");
+  eq(r.data.monster.lairActions[0].name, 'Initiative 20', 'consigne de timing en premier entry');
+  r = await api(base, 'GET', '/api/monsters/dragon-rouge-adulte?lang=en', { token: fx.gm.token });
+  eq(r.data.monster.lairActions[0].name, 'Initiative count 20', 'overlay EN lairActions servi');
+  eq(r.data.monster.lairActions[1].name, 'Magma Eruption', 'overlay EN option nommée');
   r = await api(base, 'GET', '/api/monsters/pas-un-monstre', { token: fx.gm.token });
   eq(r.status, 404, 'monster 404');
 
