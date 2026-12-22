@@ -1,5 +1,14 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-22",
+    "title": "sélecteur de monstres",
+    "items": [
+      "Le nom des monstres de la table est de nouveau visible dans le sélecteur de combat."
+    ]
+  },
+  {
     "version": "2026.12.22-2",
     "sha": "f03ca415",
     "date": "2026-12-22",
