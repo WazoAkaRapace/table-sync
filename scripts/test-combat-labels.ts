@@ -101,6 +101,23 @@ check('sans groupe : nom seul', () => {
   assert.deepEqual(numberedCombatantLabels(cs), ['Acerérak']);
 });
 
+check('groupe solitaire : nom nu — le numéro ne sert qu’à distinguer des frères', () => {
+  // Un « Frêne » seul sur son bloc de stats se lit comme un PNJ posé à la
+  // main, jamais « Frêne 1 » ; un vrai groupe de 2 reste numéroté.
+  const cs = [
+    { id: 1, name: 'Frêne', groupId: 40 },
+    { id: 2, name: 'Milicien de Chult', groupId: null },
+    { id: 3, name: 'Gobelin', groupId: 50 },
+    { id: 4, name: 'Gobelin', groupId: 50 },
+  ].map(asCombatant);
+  assert.deepEqual(numberedCombatantLabels(cs), [
+    'Frêne',
+    'Milicien de Chult',
+    'Gobelin 1',
+    'Gobelin 2',
+  ]);
+});
+
 console.log('Ordre circulaire & modèle écran de table');
 
 check('ordre circulaire : courant en tête, filet au rebouclage, déjà servis après', () => {
@@ -508,6 +525,105 @@ check('camps & densité se lisent sur le modèle : un combat sans monstres', () 
   const board = buildTableBoard(enc);
   assert.equal(tableCamps(board.heroes.length, board.adversaries.length), 'heroes');
   assert.equal(tableDensity(board.heroes.length, 0), 'sparse');
+});
+
+console.log('Camps — les alliés chez les héros');
+
+// Le camp est une DONNÉE du combattant, plus fine que le type : le PNJ qui
+// voyage avec le groupe (bloc de stats renommé ou participant sans bloc) se
+// lit comme un héros — colonne de gauche, compté dans la densité — pendant
+// que ses anciens voisins restent chez les adversaires.
+check('un PNJ allié rejoint la colonne des héros et compte comme un héros', () => {
+  const enc: any = {
+    id: 1,
+    partyId: 1,
+    name: 'La caravane',
+    round: 1,
+    turnIndex: 0,
+    status: 'active',
+    createdAt: '2026-12-14',
+    combatants: [
+      fighter(1, 'Lyra', 18, { type: 'player', hitPoints: 20, maxHitPoints: 20 }),
+      // « Frêne » sur un bloc de stats de Soldat : type monster, camp allié.
+      fighter(2, 'Frêne', 15, { side: 'ally', hitPoints: 13, maxHitPoints: 13 }),
+      fighter(3, 'Gobelin', 10, { groupId: 7 }),
+      fighter(4, 'Gobelin', 10, { groupId: 7 }),
+    ],
+  };
+  const board = buildTableBoard(enc);
+  assert.deepEqual(
+    board.heroes.map((h: any) => h.combatant.name),
+    ['Lyra', 'Frêne'],
+  );
+  assert.deepEqual(
+    board.adversaries.map((a: any) => a.name),
+    ['Gobelin'],
+  );
+  // La densité lit le modèle : 2 héros (l'allié compris) + 2 monstres = sparse.
+  assert.equal(
+    tableDensity(
+      board.heroes.length,
+      board.adversaries.reduce((n: number, a: any) => n + a.members.length, 0),
+    ),
+    'sparse',
+  );
+});
+
+check(
+  'le repère « Ensuite » suit le créneau du groupe allié, et les frères portent leur rang',
+  () => {
+    // Un allié qui rejoint un groupe allié tient UN créneau (`g-`) : ses
+    // cartes héros lisent la clé du créneau pour « Ensuite » — et chaque
+    // frère porte son rang (« Milicien 1 », « Milicien 2 »), un solitaire
+    // son nom nu.
+    const enc: any = {
+      id: 1,
+      partyId: 1,
+      name: 'La patrouille',
+      round: 1,
+      turnIndex: 0,
+      status: 'active',
+      createdAt: '2026-12-14',
+      combatants: [
+        fighter(1, 'Lyra', 18, { type: 'player', hitPoints: 20, maxHitPoints: 20 }),
+        fighter(2, 'Milicien', 15, { side: 'ally', groupId: 60, hitPoints: 11, maxHitPoints: 11 }),
+        fighter(3, 'Milicien', 15, { side: 'ally', groupId: 60, hitPoints: 11, maxHitPoints: 11 }),
+        fighter(4, 'Gobelin', 10, { groupId: 70 }),
+      ],
+    };
+    const board = buildTableBoard(enc);
+    assert.deepEqual(
+      board.heroes.map((h: any) => `${h.label}:${h.isNext ? 'N' : '.'}`),
+      ['Lyra:.', 'Milicien 1:N', 'Milicien 2:N'],
+    );
+  },
+);
+
+check('le camp décide seul : le même monstre sans side reste un adversaire', () => {
+  const enc: any = {
+    id: 1,
+    partyId: 1,
+    name: 'Classique',
+    round: 1,
+    turnIndex: 0,
+    status: 'active',
+    createdAt: '2026-12-14',
+    combatants: [
+      fighter(1, 'Lyra', 18, { type: 'player', hitPoints: 20, maxHitPoints: 20 }),
+      fighter(2, 'Loup', 12),
+      // Un combattant ennemi tombé reste classé chez les adversaires.
+      fighter(3, 'Squelette', 5, { defeated: true }),
+    ],
+  };
+  const board = buildTableBoard(enc);
+  assert.deepEqual(
+    board.heroes.map((h: any) => h.combatant.name),
+    ['Lyra'],
+  );
+  assert.deepEqual(
+    board.adversaries.map((a: any) => a.name),
+    ['Loup', 'Squelette'],
+  );
 });
 
 console.log('Camps — qui vient ensuite');

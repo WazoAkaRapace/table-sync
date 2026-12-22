@@ -89,6 +89,9 @@ export function combatOutcomeLabel(outcome: CombatOutcome, t: (key: string) => s
  * (id croissant), jamais sa position dans la liste affichée — la mort
  * (sortCombatants envoie les vaincus en fin de liste) ne renumérote donc
  * jamais les survivants, et le numéro accompagne le mob toute la rencontre.
+ * UN SEUL membre, pas de numéro : un « Frêne » solitaire sur son bloc de
+ * stats se lit comme un PNJ posé à la main (« Milicien de Chult »), jamais
+ * « Frêne 1 » — le numéro n'existe que pour DISTINGUER des frères.
  */
 export function numberedCombatantLabels(combatants: Combatant[]): string[] {
   // Rang d'insertion par groupe : tri des ids UNE fois, hors ordre d'affichage.
@@ -108,7 +111,9 @@ export function numberedCombatantLabels(combatants: Combatant[]): string[] {
   }
   return combatants.map((c) => {
     if (c.groupId === null) return c.name;
-    const n = rankByGroupId.get(c.groupId)?.get(c.id) ?? 1;
+    const ranks = rankByGroupId.get(c.groupId);
+    if (!ranks || ranks.size <= 1) return c.name; // solitaire : nom nu
+    const n = ranks.get(c.id) ?? 1;
     return `${c.name} ${n}`;
   });
 }

@@ -2458,5 +2458,21 @@
   "table.hors.ligne": "Hors ligne — le combat affiché peut ne plus être à jour",
   "table.creature.inconnue": "Créature inconnue",
   "table.impossible.de.charger": "L'écran de table n'a pas pu charger le groupe.",
-  "table.groupe.de": "groupe de {{n}}"
+  "table.groupe.de": "groupe de {{n}}",
+  "combat.pnj": "+ PNJ",
+  "combat.cote": "Camp",
+  "combat.cote.allie": "Allié",
+  "combat.cote.ennemi": "Ennemi",
+  "combat.cote.allie.aide": "Allié des héros — il s'aligne dans leur colonne à l'écran de table et garde ses PV servis aux joueurs.",
+  "combat.cote.ennemi.aide": "Adversaire — colonne de droite ; sa vie reste masquée (état apparent).",
+  "ajmonstre.nom.affiche": "Nom affiché",
+  "ajmonstre.un.de.moins": "Un de moins",
+  "ajmonstre.un.de.plus": "Un de plus",
+  "ajpnj.ajouter.un.pnj": "Ajouter un PNJ",
+  "ajpnj.nom": "Nom",
+  "ajpnj.nom.exemple": "Ex : Frêne, Grand-mère Massote",
+  "ajpnj.ca": "CA",
+  "ajpnj.pv": "PV max",
+  "ajpnj.groupe.de.participants_one": "{{count}} participant",
+  "ajpnj.groupe.de.participants_other": "{{count}} participants"
 }

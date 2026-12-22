@@ -1,5 +1,19 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-22",
+    "title": "participants et camps",
+    "items": [
+      "Des participants sans bloc de statistiques rejoignent le combat avec un nom, une CA et des PV.",
+      "Chaque monstre ou PNJ choisit son camp (allié ou ennemi) ; l'écran de table l'aligne chez les héros.",
+      "Un allié montre ses PV réels aux joueurs pendant que les ennemis restent masqués.",
+      "Un monstre peut être ajouté au combat sous le nom de ton choix.",
+      "La pastille de camp sur la scène bascule un combattant ou son groupe entier.",
+      "Un combattant solitaire ne porte plus de numéro dans l'ordre d'initiative."
+    ]
+  },
+  {
     "version": "2026.12.22",
     "sha": "f9ff8678",
     "date": "2026-12-22",

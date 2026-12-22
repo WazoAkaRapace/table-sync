@@ -202,6 +202,16 @@ export const MANIFEST: Manifest = {
 
     // — Combat (traqueur MD, fiche joueur, écran de table) —
     'combat.spec.ts': { web: ['pages/CombatPage.tsx'], api: [COMBAT_API] },
+    'combat-npc.spec.ts': {
+      web: [
+        'pages/CombatPage.tsx',
+        'components/AddNpcModal.tsx',
+        'components/AddMonsterModal.tsx',
+        'components/SidePick.tsx',
+        'components/MaskNameToggle.tsx',
+      ],
+      api: [COMBAT_API],
+    },
     'combat-deeplink.spec.ts': { sheet: ['pages/character/CoinPurse.tsx'], api: [COMBAT_API] },
     'combat-group-numbering.spec.ts': { web: ['pages/CombatPage.tsx'], api: [COMBAT_API] },
     'combat-outcome.spec.ts': { web: ['pages/CombatPage.tsx'], api: [COMBAT_API] },

@@ -2459,5 +2459,21 @@
   "table.hors.ligne": "Offline — the fight on screen may be out of date",
   "table.creature.inconnue": "Unknown creature",
   "table.impossible.de.charger": "The table screen could not load the party.",
-  "table.groupe.de": "group of {{n}}"
+  "table.groupe.de": "group of {{n}}",
+  "combat.pnj": "+ NPC",
+  "combat.cote": "Camp",
+  "combat.cote.allie": "Ally",
+  "combat.cote.ennemi": "Enemy",
+  "combat.cote.allie.aide": "An ally of the heroes — they line up in the heroes column on the table screen, with real HP shown to players.",
+  "combat.cote.ennemi.aide": "An adversary — right column; their health stays hidden (apparent state).",
+  "ajmonstre.nom.affiche": "Display name",
+  "ajmonstre.un.de.moins": "One less",
+  "ajmonstre.un.de.plus": "One more",
+  "ajpnj.ajouter.un.pnj": "Add an NPC",
+  "ajpnj.nom": "Name",
+  "ajpnj.nom.exemple": "e.g. Thorn, Granny Massote",
+  "ajpnj.ca": "AC",
+  "ajpnj.pv": "Max HP",
+  "ajpnj.groupe.de.participants_one": "{{count}} participant",
+  "ajpnj.groupe.de.participants_other": "{{count}} participants"
 }

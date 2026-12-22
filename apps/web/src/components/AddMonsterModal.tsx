@@ -1,23 +1,33 @@
 /**
  * Modal for searching the bestiary and adding a monster (group) to an encounter.
  * Debounced search calls /api/monsters (DB-filtered). Shows a mini stat preview
- * on selection. Lets the GM set a count for grouped monsters.
+ * on selection. Lets the GM set a count for grouped monsters, a display name
+ * (« Frêne » sur un bloc de stats de Soldat — le payload accepte `name` depuis
+ * l'origine) and the camp (SidePick — allié par le même geste).
  */
 
-import type { MonsterSummary } from '@table-sync/shared';
+import type { CombatantSide, MonsterSummary } from '@table-sync/shared';
 import { formatCR } from '@table-sync/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import { monsterSizeLabel } from '../i18n/labels';
 import { Glyph } from './Glyph';
+import MaskNameToggle from './MaskNameToggle';
+import SidePick from './SidePick';
 import { TableBadge } from './TableBadge';
-import { Modal, NumberField } from './ui';
+import { Modal, NumberField, StepButton } from './ui';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onAdd: (slug: string, count: number, name: string, nameHidden: boolean) => void;
+  onAdd: (
+    slug: string,
+    count: number,
+    name: string,
+    nameHidden: boolean,
+    side: CombatantSide,
+  ) => void;
   /** Scope groupe : mêle le bestiaire SRD et les monstres de la table. */
   partyId?: string;
 }
@@ -29,7 +39,9 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<MonsterSummary | null>(null);
   const [count, setCount] = useState(1);
+  const [displayName, setDisplayName] = useState('');
   const [nameHidden, setNameHidden] = useState(false);
+  const [side, setSide] = useState<CombatantSide>('enemy');
 
   // Debounced search
   useEffect(() => {
@@ -53,21 +65,33 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
     return () => clearTimeout(t);
   }, [search, partyId]);
 
+  const pick = useCallback((m: MonsterSummary) => {
+    setSelected(m);
+    // Le nom affiché PART du nom du bestiaire : renommer est un geste, pas
+    // une étape — le champ reste éditable (le payload `name` existe déjà).
+    setDisplayName(m.name);
+    setSide('enemy');
+  }, []);
+
   const handleAdd = useCallback(() => {
     if (!selected) return;
-    onAdd(selected.slug, count, selected.name, nameHidden);
+    onAdd(selected.slug, count, displayName.trim() || selected.name, nameHidden, side);
     setSelected(null);
     setSearch('');
     setCount(1);
+    setDisplayName('');
     setNameHidden(false);
+    setSide('enemy');
     onClose();
-  }, [selected, count, nameHidden, onAdd, onClose]);
+  }, [selected, count, displayName, nameHidden, side, onAdd, onClose]);
 
   const handleClose = () => {
     setSelected(null);
     setSearch('');
     setCount(1);
+    setDisplayName('');
     setNameHidden(false);
+    setSide('enemy');
     onClose();
   };
 
@@ -80,6 +104,14 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              // Entrée = le premier résultat : le MD tape, tape, c'est posé —
+              // la sélection au clavier suit la frappe, sans voltiger à la souris.
+              if (e.key === 'Enter' && results.length > 0) {
+                e.preventDefault();
+                pick(results[0]);
+              }
+            }}
             placeholder={t('ajmonstre.rechercher.un.monstre.gobelin.dragon')}
             className="input w-full"
           />
@@ -92,7 +124,7 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
               <button
                 type="button"
                 key={m.slug}
-                onClick={() => setSelected(m)}
+                onClick={() => pick(m)}
                 className="w-full text-left p-3 rounded-lg border border-parchment-200 hover:border-blood-300 hover:bg-blood-50 transition-colors"
               >
                 <div className="flex items-center justify-between">
@@ -118,7 +150,14 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
           </div>
         </>
       ) : (
-        <>
+        // Entrée = Ajouter : le chemin clavier traverse tout le modal (nom,
+        // quantité, camp) sans retourner à la souris — le modal PNJ fait pareil.
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAdd();
+          }}
+        >
           <div className="card p-4 bg-parchment-50">
             <div className="flex items-start justify-between">
               <div className="min-w-0">
@@ -150,18 +189,34 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
               </span>
             </div>
           </div>
+          {/* Nom affiché : « Frêne » combat sur un bloc de stats de Soldat —
+              le bloc garde son nom, les écrans portent le sien. */}
+          <div className="mt-4">
+            <label className="label" htmlFor="monster-display-name">
+              {t('ajmonstre.nom.affiche')}
+            </label>
+            <input
+              autoFocus
+              type="text"
+              id="monster-display-name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder={selected.name}
+              className="input mt-1.5 w-full"
+            />
+          </div>
           <div className="mt-4">
             <label className="label" htmlFor="monster-count">
               {t('ajmonstre.quantite.groupe')}
             </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
+            <div className="mt-1.5 flex items-center gap-2">
+              <StepButton
                 onClick={() => setCount(Math.max(1, count - 1))}
-                className="btn-secondary w-10 h-10 p-0 text-lg"
+                disabled={count <= 1}
+                label={t('ajmonstre.un.de.moins')}
               >
                 −
-              </button>
+              </StepButton>
               <NumberField
                 id="monster-count"
                 min={1}
@@ -170,53 +225,35 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
                 onChange={setCount}
                 className="input w-20 text-center"
               />
-              <button
-                type="button"
+              <StepButton
                 onClick={() => setCount(Math.min(50, count + 1))}
-                className="btn-secondary w-10 h-10 p-0 text-lg"
+                disabled={count >= 50}
+                label={t('ajmonstre.un.de.plus')}
               >
                 +
-              </button>
+              </StepButton>
               <span className="text-sm text-ink-400 ml-2">
                 {t('ajmonstre.groupe.de.monstres', { count })}
               </span>
             </div>
           </div>
+          <div className="mt-4">
+            <SidePick value={side} onChange={setSide} />
+          </div>
           {/* GM mask — ink idiom (the register's « Caché » mark), not blood:
               a printed state, not an action */}
           <div className="mt-4">
-            <label
-              className={`flex cursor-pointer select-none items-start gap-3 rounded-lg border p-3 transition-colors ${
-                nameHidden
-                  ? 'border-ink-400 bg-ink-100/70'
-                  : 'border-parchment-200 hover:border-ink-300 hover:bg-parchment-100'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={nameHidden}
-                onChange={(e) => setNameHidden(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-ink-600"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink-800">
-                  {t('ajmonstre.masquer.le.nom')}
-                </span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-ink-400">
-                  {t('ajmonstre.masquer.le.nom.aide')}
-                </span>
-              </span>
-            </label>
+            <MaskNameToggle checked={nameHidden} onChange={setNameHidden} />
           </div>
           <div className="flex gap-2 mt-4">
             <button type="button" onClick={handleClose} className="btn-secondary flex-1">
               {t('ajmonstre.annuler')}
             </button>
-            <button type="button" onClick={handleAdd} className="btn-primary flex-1">
+            <button type="submit" className="btn-primary flex-1">
               {t('ajmonstre.ajouter')}
             </button>
           </div>
-        </>
+        </form>
       )}
     </Modal>
   );

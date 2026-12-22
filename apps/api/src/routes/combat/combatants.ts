@@ -11,7 +11,12 @@
  * préexistant au découpage, extraction routes/lib prévue en phase 4b.
  */
 
-import type { AddMonsterPayload, AddPlayerPayload, SetInitiativePayload } from '@table-sync/shared';
+import type {
+  AddMonsterPayload,
+  AddNpcPayload,
+  AddPlayerPayload,
+  SetInitiativePayload,
+} from '@table-sync/shared';
 import { abilityModifier, rollHitPoints } from '@table-sync/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -24,7 +29,13 @@ import {
   monsters,
 } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
-import { AddMonsterBody, AddPlayerBody, NoBody, SetInitiativeBody } from '../../validation.ts';
+import {
+  AddMonsterBody,
+  AddNpcBody,
+  AddPlayerBody,
+  NoBody,
+  SetInitiativeBody,
+} from '../../validation.ts';
 import { trackerAcOf } from '../character-spell-effects.ts';
 import { isPartyGM } from '../lib/membership.ts';
 import { settleTurn } from '../lib/turn.ts';
@@ -37,6 +48,38 @@ import {
   mapCombatant,
   pushSafe,
 } from './shared.ts';
+
+/**
+ * Pied commun des TROIS ajouts (monstre, PNJ, PJ) — R5 anti-clone : la
+ * relecture des rangs créés, la pose du tour et l'événement vivaient en trois
+ * exemplaires. Le tour se ressource AVANT l'événement : un renfort se glisse
+ * dans les rangs sans déplacer le tour en cours, puis l'annonce part.
+ */
+function settleAndRows(
+  drizzle: ReturnType<typeof getDrizzle>,
+  enc: { id: number; party_id: number },
+  userId: number,
+  createdIds: number[],
+) {
+  settleTurn(drizzle, enc.id);
+  const rows = drizzle
+    .select(cols(combatantsTable))
+    .from(combatantsTable)
+    .where(inArray(combatantsTable.id, createdIds))
+    .orderBy(combatantsTable.id)
+    .all();
+  bus.emitChange({
+    type: 'combat:change',
+    partyId: enc.party_id,
+    encounterId: enc.id,
+    action: 'add',
+    actorUserId: userId,
+  });
+  return rows;
+}
+
+const replyAdded = (reply: FastifyReply, rows: any[]) =>
+  reply.code(201).send({ combatants: rows.map(mapCombatant) });
 
 export async function combatantRoutes(app: FastifyInstance) {
   // ===== Add monster combatant (GM only) =====
@@ -90,6 +133,7 @@ export async function combatantRoutes(app: FastifyInstance) {
           initiative: combatantsTable.initiative,
           sort_order: combatantsTable.sortOrder,
           name_hidden: combatantsTable.nameHidden,
+          side: combatantsTable.side,
         })
         .from(combatantsTable)
         .where(
@@ -102,22 +146,38 @@ export async function combatantRoutes(app: FastifyInstance) {
         .limit(1)
         .get() as any;
 
+      // Camp: un renfort sans intention hérite du camp de sa bande ; une
+      // intention EXPLICITE qui contredit le groupe ne rejoint PAS ce groupe
+      // — « Frêne » allié sur le même bloc de stats que les gobelins ennemis
+      // ouvre SA propre bande au lieu de retourner la leur (un groupe ne se
+      // coupe jamais entre les deux camps, et un ajout ne retourne jamais
+      // des ennemis par surprise).
+      const groupSide = (existingGroup?.side as AddMonsterPayload['side'] | null) ?? 'enemy';
+      const side = body.side ?? groupSide;
+      const joinsGroup =
+        existingGroup !== undefined && existingGroup !== null && side === groupSide;
+
       // GM mask: explicit intent covers every member of the group; a late
-      // joiner without intent (flag absent) inherits the group's mask.
+      // joiner without intent (flag absent) inherits the group's mask —
+      // mais un combattant qui n'entre PAS dans la bande (camp contradictoire)
+      // ne lui doit rien : il arrive sans masque.
       const nameHidden =
         body.nameHidden !== undefined
           ? body.nameHidden
             ? 1
             : 0
-          : (existingGroup?.name_hidden ?? 0);
+          : joinsGroup
+            ? (existingGroup?.name_hidden ?? 0)
+            : 0;
 
       // Unique group id — Date.now() alone can collide when two different
       // monster types are added within the same millisecond, which would
       // wrongly merge them into one group.
       const groupId =
-        existingGroup?.group_id ?? Date.now() * 1000 + Math.floor(Math.random() * 1000);
-      const sortOrder = existingGroup?.sort_order ?? groupId;
-      const sharedInitiative = existingGroup?.initiative ?? null;
+        (joinsGroup ? existingGroup?.group_id : undefined) ??
+        Date.now() * 1000 + Math.floor(Math.random() * 1000);
+      const sortOrder = (joinsGroup ? existingGroup?.sort_order : undefined) ?? groupId;
+      const sharedInitiative = joinsGroup ? (existingGroup?.initiative ?? null) : null;
 
       // Create N independent combatants sharing a group_id.
       // Each rolls its own HP from the hit dice formula for variety.
@@ -134,6 +194,7 @@ export async function combatantRoutes(app: FastifyInstance) {
               monsterSlug: monster.slug,
               name,
               nameHidden,
+              side,
               count,
               groupId,
               initiative: sharedInitiative,
@@ -149,10 +210,14 @@ export async function combatantRoutes(app: FastifyInstance) {
         }
       })();
 
-      // An explicit mask flag realigns the whole group — the members share one
-      // name on screen, and a mixed group would show players a half-masked name.
+      // Le fan-out du masque ne vise QUE la bande qu'on rejoint — un masque
+      // explicite réaligne le groupe entier (les membres partagent un nom à
+      // l'écran, un groupe à moitié masqué montrerait le vrai nom aux
+      // joueurs) ; un ajout indépendant (camp contraire) ne doit JAMAIS
+      // retoucher la visibilité des ennemis existants.
       if (
         body.nameHidden !== undefined &&
+        joinsGroup &&
         existingGroup &&
         existingGroup.name_hidden !== nameHidden
       ) {
@@ -170,22 +235,72 @@ export async function combatantRoutes(app: FastifyInstance) {
 
       // Un renfort qui rejoint sa bande hérite de son initiative et se glisse
       // dans les rangs : le tour en cours reste à son combattant.
-      settleTurn(drizzle, enc.id);
+      return replyAdded(reply, settleAndRows(drizzle, enc, userId, createdIds));
+    },
+  );
 
-      const rows = drizzle
-        .select(cols(combatantsTable))
-        .from(combatantsTable)
-        .where(inArray(combatantsTable.id, createdIds))
-        .orderBy(combatantsTable.id)
-        .all();
-      bus.emitChange({
-        type: 'combat:change',
-        partyId: enc.party_id,
-        encounterId: enc.id,
-        action: 'add',
-        actorUserId: userId,
-      });
-      return reply.code(201).send({ combatants: rows.map(mapCombatant) });
+  // ===== Add a stat-block-less NPC combatant (GM only) =====
+  // Un participant sans bloc de statistiques : un nom, une CA et des PV posés
+  // à la main — « Frêne » le garde du corps comme « Grand-mère Massote ».
+  // Type 'monster' (le CHECK ne connaît que player/monster) avec monsterSlug
+  // NULL : tout l'affichage tolère déjà l'absence de bloc (pas de bouton
+  // stats, pas de fiche liée). Le camp se pose à l'ajout — un PNJ allié se
+  // range chez les héros à l'écran de table et garde ses PV servis aux joueurs.
+  app.post(
+    '/encounters/:id/combatants/npc',
+    { schema: { body: AddNpcBody } },
+    async (
+      req: FastifyRequest<{ Params: { id: string }; Body: AddNpcPayload }>,
+      reply: FastifyReply,
+    ) => {
+      const ctx = getEncounterForGM(req, reply);
+      if (ctx === null) return;
+      const { userId, enc } = ctx;
+      const drizzle = getDrizzle();
+
+      const body = req.body || ({} as AddNpcPayload);
+      const name = (body.name || '').trim();
+      if (!name) return reply.code(400).send({ error: apiMsg(req, 'Nom du participant requis') });
+      const maxHp = Math.max(1, Math.round(body.maxHitPoints || 1));
+      const armorClass = Math.max(0, Math.round(body.armorClass ?? 10));
+      const count = Math.max(1, Math.min(body.count ?? 1, 50));
+      const nameHidden = body.nameHidden ? 1 : 0;
+      const side = body.side ?? 'enemy';
+
+      // count > 1 forme un groupe — initiative partagée, suppression d'un
+      // bloc, masque qui se propage : les mêmes règles qu'une bande de monstres.
+      const groupId = count > 1 ? Date.now() * 1000 + Math.floor(Math.random() * 1000) : null;
+      const createdIds: number[] = [];
+      getDb().transaction(() => {
+        for (let i = 0; i < count; i++) {
+          const { id } = drizzle
+            .insert(combatantsTable)
+            .values({
+              encounterId: enc.id,
+              type: 'monster',
+              monsterSlug: null,
+              name,
+              nameHidden,
+              side,
+              count,
+              groupId,
+              // Pas de caractéristiques connues : initiative à lancer à la main.
+              initiative: null,
+              initiativeBonus: 0,
+              armorClass,
+              hitPoints: maxHp,
+              maxHitPoints: maxHp,
+              sortOrder: groupId ?? Date.now(),
+            })
+            .returning({ id: combatantsTable.id })
+            .get();
+          createdIds.push(id);
+        }
+      })();
+
+      // Un renfort en pleine partie se glisse dans les rangs : le tour en
+      // cours reste à son combattant.
+      return replyAdded(reply, settleAndRows(drizzle, enc, userId, createdIds));
     },
   );
 
@@ -283,21 +398,7 @@ export async function combatantRoutes(app: FastifyInstance) {
           createdIds.push(id);
         }
       })();
-      settleTurn(drizzle, enc.id);
-
-      const rows = drizzle
-        .select(cols(combatantsTable))
-        .from(combatantsTable)
-        .where(inArray(combatantsTable.id, createdIds))
-        .orderBy(combatantsTable.id)
-        .all();
-      bus.emitChange({
-        type: 'combat:change',
-        partyId: enc.party_id,
-        encounterId: enc.id,
-        action: 'add',
-        actorUserId: userId,
-      });
+      const rows = settleAndRows(drizzle, enc, userId, createdIds);
       // --- Push « lance ton initiative » : c'est ici que le combat démarre
       // pour les joueurs (le MD ne peut pas lancer tant que tout le monde
       // n'a pas répondu) — un envoi par propriétaire, vers sa fiche, le lien
@@ -324,7 +425,7 @@ export async function combatantRoutes(app: FastifyInstance) {
           { ttl: 600, urgency: 'high' },
         );
       }
-      return reply.code(201).send({ combatants: rows.map(mapCombatant) });
+      return replyAdded(reply, rows);
     },
   );
 

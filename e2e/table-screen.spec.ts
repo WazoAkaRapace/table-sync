@@ -736,6 +736,59 @@ gmTest(
   },
 );
 
+gmTest(
+  'écran de table : un PNJ allié se range chez les héros, PV réels servis',
+  async ({ page }) => {
+    await stubWakeLock(page);
+    const s = tableSeed();
+    let encounterId: number | null = null;
+    try {
+      await openKiosk(page);
+      const { encounter } = await gm<{ encounter: { id: number } }>(
+        'POST',
+        `/api/parties/${s.partyId}/encounters`,
+        { name: 'La caravane (alliés)' },
+      );
+      encounterId = encounter.id;
+      // « Frêne » combat sur un bloc de stats de gobelin, ALLIÉ ; un milicien
+      // sans bloc de stats reste du côté des adversaires ; une héroïne tient le camp.
+      await gm('POST', `/api/encounters/${encounter.id}/combatants/monster`, {
+        monsterSlug: 'gobelin',
+        count: 1,
+        name: 'Frêne',
+        side: 'ally',
+      });
+      await gm('POST', `/api/encounters/${encounter.id}/combatants/npc`, {
+        name: 'Milicien',
+        maxHitPoints: 11,
+        side: 'enemy',
+      });
+      await gm('POST', `/api/encounters/${encounter.id}/combatants/player`, {
+        characterIds: [s.clerc.id],
+      });
+      await gm('POST', `/api/encounters/${encounter.id}/next-turn`); // setup → actif
+      await openFightOnKiosk(page, 'La caravane (alliés)');
+
+      const heroes = page.getByRole('region', { name: 'Les héros' });
+      const foes = page.getByRole('region', { name: 'Les adversaires' });
+      // L'allié lit dans la colonne des héros, ses PV en CHIFFRES — la table
+      // le lit comme un PJ (le serveur ne rédige pas un allié).
+      await expect(heroes).toContainText('Frêne');
+      await expect(
+        heroes.locator('.table-card', { hasText: 'Frêne' }).locator('.table-hp'),
+      ).toBeVisible();
+      // L'ennemi sans bloc reste chez les adversaires, sa vie rédigée
+      // (état apparent, jamais de jauge).
+      await expect(foes).toContainText('Milicien');
+      await expect(
+        foes.locator('.table-card', { hasText: 'Milicien' }).locator('.table-hp'),
+      ).toHaveCount(0);
+    } finally {
+      if (encounterId !== null) await gm('DELETE', `/api/encounters/${encounterId}`);
+    }
+  },
+);
+
 /** Ce que l'écran peint du bloc « à qui le tour » et du combat, tel quel. */
 type Laid = {
   name: string;

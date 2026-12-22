@@ -791,7 +791,11 @@ export const combatants = sqliteTable(
       .references(() => encounters.id, { onDelete: 'cascade' }),
     type: text('type').notNull(),
     characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }),
-    monsterSlug: text('monster_slug'),
+    monsterSlug: text('monster_slug'), // NULL = participant sans bloc de stats (nom/CA/PV à la main)
+    // Camp explicite ('ally'|'enemy') — NULL = dérivé du type (PJ allié,
+    // monstre ennemi). Pas de CHECK : drizzle-kit n'en émet pas sur ADD
+    // COLUMN (voir 0041), la valeur se valide dans les routes.
+    side: text('side'),
     name: text('name').notNull(),
     count: integer('count').notNull().default(1),
     groupId: integer('group_id'), // shared by grouped monsters (same initiative)

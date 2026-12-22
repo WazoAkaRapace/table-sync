@@ -47,13 +47,17 @@ export function parseConditions(raw: any): CombatantCondition[] {
 // camelCase from `select().from(table)` rows — one mapping truth for the two
 // select shapes that coexist in this file.
 export function mapCombatant(row: any): Combatant {
+  const type = row.type as CombatantType;
   return {
     id: row.id,
     encounterId: row.encounter_id ?? row.encounterId,
-    type: row.type as CombatantType,
+    type,
     characterId: row.character_id ?? row.characterId ?? null,
     monsterSlug: row.monster_slug ?? row.monsterSlug ?? null,
     name: row.name,
+    // NULL en base = dérivé du type : un PJ est toujours allié, un monstre
+    // sans camp posé reste un adversaire.
+    side: (row.side as Combatant['side']) ?? (type === 'player' ? 'ally' : 'enemy'),
     nameHidden: !!(row.name_hidden ?? row.nameHidden),
     count: row.count ?? 1,
     groupId: row.group_id ?? row.groupId ?? null,
@@ -131,6 +135,29 @@ export function redactMonster(c: Combatant): Combatant {
   };
 }
 
+/** Un combattant NON PJ posé du côté des héros (PNJ allié, monture, invoc). */
+export function isAllyCombatant(c: Pick<Combatant, 'type' | 'side'>): boolean {
+  return c.type === 'monster' && c.side === 'ally';
+}
+
+/**
+ * Rédaction d'un combattant pour un lecteur qui n'est pas son MD : un ALLIÉ
+ * garde ses chiffres (décision produit — la table lit ses PV comme ceux d'un
+ * PJ), seul le masque de nom s'applique ; un ENNEMI passe par la rédaction
+ * complète (redactMonster). Sert aux deux régimes de lecture (vue joueur et
+ * écran de table) : un nom masqué ne quitte jamais le serveur, quel que soit
+ * le camp.
+ */
+export function redactCombatantForView(c: Combatant): Combatant {
+  if (isAllyCombatant(c)) {
+    return {
+      ...c,
+      ...(c.nameHidden ? { name: HIDDEN_COMBATANT_NAME, monsterSlug: null } : {}),
+    };
+  }
+  return redactMonster(c);
+}
+
 /**
  * Palier d'état apparent d'un monstre (0 = agonie … 3 = pleine forme).
  * Gigue stable par combattant (± 8 % sur les frontières) : le même monstre
@@ -146,11 +173,11 @@ function apparentFeeling(c: Combatant): number | undefined {
 
 /**
  * Aggregate combatants of several encounters into roster previews: characters
- * first (alphabetical), then monster groups by descending size. Grouped and
- * ungrouped monsters sharing a name are merged — the register only needs
- * "Gobelin ×6", not six rows. For non-GM viewers, masked monster names become
- * the shared placeholder — distinct hidden groups merge into one line, which
- * keeps even their count-by-type secret.
+ * and ally NPCs first (alphabetical), then enemy groups by descending size.
+ * Grouped and ungrouped monsters sharing a name are merged — the register only
+ * needs "Gobelin ×6", not six rows. For non-GM viewers, masked monster names
+ * become the shared placeholder — distinct hidden groups merge into one line,
+ * which keeps even their count-by-type secret.
  */
 export function buildRosters(
   encounterIds: number[],
@@ -163,6 +190,7 @@ export function buildRosters(
         encounter_id: combatantsTable.encounterId,
         name: combatantsTable.name,
         type: combatantsTable.type,
+        side: combatantsTable.side,
         name_hidden: combatantsTable.nameHidden,
       })
       .from(combatantsTable)
@@ -171,13 +199,16 @@ export function buildRosters(
     for (const row of rows) {
       const masked = !gm && row.type === 'monster' && row.name_hidden;
       const displayName = masked ? HIDDEN_COMBATANT_NAME : row.name;
+      // Un allié se lit avec les personnages : le registre raconte les camps,
+      // pas les types de lignes.
+      const player = row.type === 'player' || (!masked && row.side === 'ally');
       const perEncounter =
         byEncounter.get(row.encounter_id) ?? new Map<string, EncounterRosterEntry>();
       const key = `${row.type}:${displayName}`;
       const entry = perEncounter.get(key) ?? {
         name: displayName,
         count: 0,
-        player: row.type === 'player',
+        player,
       };
       entry.count += 1;
       perEncounter.set(key, entry);

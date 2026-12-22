@@ -37,7 +37,7 @@ import {
   mapCombatant,
   mapEncounter,
   mapEncounterSummary,
-  redactMonster,
+  redactCombatantForView,
 } from './shared.ts';
 
 export async function encounterRoutes(app: FastifyInstance) {
@@ -214,11 +214,12 @@ export async function encounterRoutes(app: FastifyInstance) {
       const turn = settleTurn(drizzle, enc.id, combatants, userId ?? undefined);
 
       // Privacy: non-GM players can only see HP/AC for their own combatants.
-      // For everyone else (monsters + other players), redact those fields —
-      // monsters keep a vague "how it looks" tier instead of numbers. The
-      // table view keeps the same monster redaction and leaves characters whole.
+      // For everyone else, redact those fields — enemy monsters keep a vague
+      // "how it looks" tier instead of numbers, ALLY monsters keep theirs (the
+      // table reads an ally like a PC — the camp is the choice, not a secret).
+      // The table view keeps the same split and leaves characters whole.
       if (tableView) {
-        combatants = combatants.map((c) => (c.type === 'monster' ? redactMonster(c) : c));
+        combatants = combatants.map((c) => (c.type === 'monster' ? redactCombatantForView(c) : c));
       } else if (!gm) {
         // Find this user's character IDs in the party
         const myCharIds = new Set(
@@ -237,7 +238,7 @@ export async function encounterRoutes(app: FastifyInstance) {
         );
         combatants = combatants.map((c) => {
           if (c.characterId !== null && myCharIds.has(c.characterId)) return c; // own combatant
-          if (c.type === 'monster') return redactMonster(c);
+          if (c.type === 'monster') return redactCombatantForView(c);
           // Joueurs vus par un autre joueur : la vie est rédigée, mais l'état
           // APPARENT « à terre » reste une info de table (le SRD le montre à
           // tous) — indicateur dérivé côté serveur, même philosophie que le

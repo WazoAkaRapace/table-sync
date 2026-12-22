@@ -358,6 +358,13 @@
       "when": 1797924807480,
       "tag": "0050_serious_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1797938794207,
+      "tag": "0051_hot_tinkerer",
+      "breakpoints": true
     }
   ]
 }
