@@ -42,11 +42,10 @@ export function findNext(combatants: Combatant[], turnIndex: number): Combatant 
   return null;
 }
 
-/** Roster preview label: characters plain, monster groups as "Nom ×N". */
+/** Roster preview label: unitary entries plain, groups as "Nom ×N" — les PNJ
+ *  alliés groupés gardent leur effectif, les personnages (count 1) leur nom nu. */
 export function rosterLine(roster: EncounterRosterEntry[]): string {
-  return roster
-    .map((r) => (r.player || r.count <= 1 ? r.name : `${r.name} ×${r.count}`))
-    .join(' · ');
+  return roster.map((r) => (r.count > 1 ? `${r.name} ×${r.count}` : r.name)).join(' · ');
 }
 
 export const CARD_COLORS = [

@@ -170,7 +170,7 @@ export function HeroCard({ hero, frozen = false }: { hero: HeroCampEntry; frozen
       {hero.isNext && <RowMark kind="next" out={frozen} />}
       <div className="table-card-top">
         <h3 className="table-name">
-          <OneLine text={c.name} className={c.defeated ? 'text-ink-400 line-through' : ''} />
+          <OneLine text={hero.label} className={c.defeated ? 'text-ink-400 line-through' : ''} />
         </h3>
         <span className="table-init">{c.initiative ?? '—'}</span>
       </div>

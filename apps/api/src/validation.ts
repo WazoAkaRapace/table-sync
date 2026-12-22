@@ -58,6 +58,9 @@ export const NoBody = Type.Unknown();
 const NullableString = (): TUnsafe<string | null> =>
   Type.Unsafe<string | null>({ type: ['string', 'null'] });
 
+/** Le camp d'un combattant ('ally' | 'enemy') — énumération fermée, rejetée par l'ajv si hors valeurs. */
+const CombatantSideSchema = Type.Union([Type.Literal('ally'), Type.Literal('enemy')]);
+
 /** POST /api/auth/login — AuthBody (username + password requis). */
 export const LoginBody = Type.Object({
   username: Type.String(),
@@ -338,6 +341,22 @@ export const AddMonsterBody = Type.Object({
   count: Type.Optional(Type.Number()),
   name: Type.Optional(Type.String()),
   nameHidden: Type.Optional(Type.Boolean()),
+  side: Type.Optional(CombatantSideSchema),
+});
+
+/**
+ * POST /api/encounters/:id/combatants/npc — un participant SANS bloc de
+ * statistiques : nom, CA optionnelle (défaut 10 en route), PV max requis.
+ * La route borne count/CA/PV et tranche « Nom requis ».
+ */
+export const AddNpcBody = Type.Object({
+  name: Type.String(),
+  armorClass: Type.Optional(Type.Number()),
+  maxHitPoints: Type.Number(),
+  // Entier strict : un count fractionnaire créerait deux rangs `count: 1.5`.
+  count: Type.Optional(Type.Integer()),
+  nameHidden: Type.Optional(Type.Boolean()),
+  side: Type.Optional(CombatantSideSchema),
 });
 
 /**
@@ -369,6 +388,7 @@ export const UpdateCombatantBody = Type.Object({
   defeated: Type.Optional(Type.Boolean()),
   cardColor: Type.Optional(NullableString()),
   nameHidden: Type.Optional(Type.Boolean()),
+  side: Type.Optional(CombatantSideSchema),
 });
 
 // ---------- Schémas : traits ----------

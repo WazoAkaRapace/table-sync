@@ -9,12 +9,16 @@
  * de 'fastify' produirait des déclarations conflictuelles (TS2717).
  * Avec cette augmentation, `request.user` est typé `{ sub, username? }`
  * partout (verifyAccess positionne le payload décodé, header ou cookie).
+ *
+ * L'import nu en tête fait du fichier un MODULE (sans lui, `declare module`
+ * serait une déclaration ambiante qui ne fusionne pas) — oxlint refuse le
+ * vieil idiome `export {};` (brace vide), l'import nu passe les deux.
  */
+import '@fastify/jwt';
+
 declare module '@fastify/jwt' {
   interface FastifyJWT {
     payload: { sub: number; username?: string };
     user: { sub: number; username?: string };
   }
 }
-
-export {};

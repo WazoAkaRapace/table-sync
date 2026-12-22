@@ -123,6 +123,8 @@ export async function combatantUpdateRoutes(app: FastifyInstance) {
       if (body.defeated !== undefined) values.defeated = body.defeated ? 1 : 0;
       if (body.cardColor !== undefined) values.cardColor = body.cardColor;
       if (body.nameHidden !== undefined) values.nameHidden = body.nameHidden ? 1 : 0;
+      // Le camp d'un NON PJ : un PJ est toujours allié (champ ignoré).
+      if (body.side !== undefined && combatant.type === 'monster') values.side = body.side;
 
       if (Object.keys(values).length === 0) {
         return reply.code(400).send({ error: apiMsg(req, 'no fields to update') });
@@ -134,6 +136,21 @@ export async function combatantUpdateRoutes(app: FastifyInstance) {
         drizzle
           .update(combatantsTable)
           .set({ nameHidden: body.nameHidden ? 1 : 0 })
+          .where(
+            and(
+              eq(combatantsTable.encounterId, combatant.encounter_id),
+              eq(combatantsTable.groupId, combatant.group_id),
+            ),
+          )
+          .run();
+      }
+
+      // Le camp d'un groupe change EN BLOC : un groupe ne se coupe jamais
+      // entre les deux camps (même règle que le masque de nom).
+      if (body.side !== undefined && combatant.type === 'monster' && combatant.group_id) {
+        drizzle
+          .update(combatantsTable)
+          .set({ side: body.side })
           .where(
             and(
               eq(combatantsTable.encounterId, combatant.encounter_id),

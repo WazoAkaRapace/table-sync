@@ -914,6 +914,223 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   );
   await api(base, 'DELETE', `/api/encounters/${encMask.id}`, { token: fx.gm.token });
 
+  // ---------- PNJ sans bloc de stats & camps ----------
+  // Un participant posé à la main (nom, CA, PV) et le camp : un ALLIÉ se
+  // range chez les héros à l'écran de table et garde ses PV servis aux
+  // joueurs — un ennemi reste rédigé comme n'importe quel monstre.
+  const encNpc = (
+    await api(base, 'POST', `/api/parties/${P}/encounters`, {
+      token: fx.gm.token,
+      body: { name: 'La caravane' },
+    })
+  ).data.encounter;
+
+  // validation: name required, max HP required
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/npc`, {
+    token: fx.gm.token,
+    body: { name: '   ', maxHitPoints: 12 },
+  });
+  eq(r.status, 400, 'npc add: blank name → 400');
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/npc`, {
+    token: fx.gm.token,
+    body: { name: 'Grand-mère Massote' },
+  });
+  eq(r.status, 400, 'npc add: missing max HP → 400');
+
+  // a lone ally with hand-set numbers
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/npc`, {
+    token: fx.gm.token,
+    body: { name: 'Frêne', armorClass: 14, maxHitPoints: 22, side: 'ally' },
+  });
+  eq(r.status, 201, 'npc add: lone ally');
+  const frene = r.data.combatants[0];
+  eq(frene.type, 'monster', 'npc combatant is stored as a monster row');
+  eq(frene.monsterSlug, null, 'npc combatant has no stat block');
+  eq(frene.side, 'ally', 'npc combatant carries its camp');
+  eq(frene.armorClass, 14, 'npc combatant keeps the hand-set AC');
+  eq(frene.hitPoints, 22, 'npc combatant starts at full HP');
+  eq(frene.maxHitPoints, 22, 'npc combatant max HP as posted');
+  eq(frene.initiative, null, 'npc combatant initiative not rolled');
+
+  // count > 1 forms a group, enemy by default
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/npc`, {
+    token: fx.gm.token,
+    body: { name: 'Milicien', maxHitPoints: 11, count: 2 },
+  });
+  eq(r.status, 201, 'npc add: enemy group');
+  const miliciens = r.data.combatants;
+  ok(miliciens.length === 2, 'count creates one combatant each');
+  ok(
+    miliciens.every((c: any) => c.groupId !== null && c.groupId === miliciens[0].groupId),
+    'npc group shares a group id',
+  );
+  eq(miliciens[0].side, 'enemy', 'npc group defaults to enemy');
+  const milicien1 = miliciens[0];
+
+  // a named ally on a real stat block — the payload name, not the catalog
+  const soldier =
+    srv.query("SELECT slug FROM monsters WHERE name_fr LIKE '%oldat%' LIMIT 1") ??
+    srv.query('SELECT slug FROM monsters WHERE hit_dice IS NOT NULL LIMIT 1');
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: soldier.slug, count: 1, name: 'Joren', side: 'ally' },
+  });
+  eq(r.status, 201, 'stat-block add with custom name + camp');
+  const joren = r.data.combatants[0];
+  eq(joren.name, 'Joren', 'display name replaces the catalog name');
+  ok(joren.monsterSlug !== null, 'stat block ref travels');
+  eq(joren.side, 'ally', 'stat-block ally carries its camp');
+
+  // a player so the player view exists
+  await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/player`, {
+    token: fx.gm.token,
+    body: { characterId: fx.charBran.id },
+  });
+
+  // player view: the ally keeps real numbers (product decision), the enemy
+  // group stays redacted, names never leak
+  r = await api(base, 'GET', `/api/encounters/${encNpc.id}`, { token: fx.player.token });
+  const pFrene = r.data.encounter.combatants.find((c: any) => c.id === frene.id);
+  eq(pFrene.hitPoints, 22, 'player reads an ally real HP');
+  eq(pFrene.maxHitPoints, 22, 'player reads an ally real max HP');
+  eq(pFrene.armorClass, 14, 'player reads an ally AC');
+  eq(pFrene.feeling, undefined, 'ally gets no feeling tier');
+  const pMil = r.data.encounter.combatants.find((c: any) => c.id === milicien1.id);
+  eq(pMil.hitPoints, null, 'enemy npc group HP stays redacted');
+  ok(pMil.feeling !== undefined, 'enemy npc group keeps a feeling tier');
+  const pJoren = r.data.encounter.combatants.find((c: any) => c.id === joren.id);
+  eq(pJoren.name, 'Joren', 'player reads the custom display name');
+  eq(pJoren.hitPoints, joren.hitPoints, 'stat-block ally keeps its rolled HP');
+
+  // a masked ALLY keeps its numbers — the mask hides the NAME, never the camp
+  await api(base, 'PATCH', `/api/combatants/${joren.id}`, {
+    token: fx.gm.token,
+    body: { nameHidden: true },
+  });
+  r = await api(base, 'GET', `/api/encounters/${encNpc.id}`, { token: fx.player.token });
+  const pJorenMasked = r.data.encounter.combatants.find((c: any) => c.id === joren.id);
+  eq(pJorenMasked.name, 'Créature inconnue', 'masked ally reads the placeholder name');
+  eq(pJorenMasked.monsterSlug, null, 'masked ally slug redacted with the name');
+  ok(pJorenMasked.hitPoints !== null, 'masked ally still shows its HP');
+  ok(pJorenMasked.feeling === undefined, 'masked ally gets no feeling tier');
+  await api(base, 'PATCH', `/api/combatants/${joren.id}`, {
+    token: fx.gm.token,
+    body: { nameHidden: false },
+  });
+
+  // roster: the ally reads with the characters
+  r = await api(base, 'GET', `/api/parties/${P}/encounters`, { token: fx.player.token });
+  const npcSummary = r.data.encounters.find((e: any) => e.id === encNpc.id);
+  const npcEntry = npcSummary.roster.find((x: any) => x.name === 'Frêne');
+  ok(npcEntry && npcEntry.player === true, 'roster ranks the ally with the characters');
+  const milEntry = npcSummary.roster.find((x: any) => x.name === 'Milicien');
+  ok(milEntry && milEntry.player === false, 'roster keeps enemy npcs with the monsters');
+
+  // table view: ally whole, enemy redacted
+  r = await api(base, 'GET', `/api/encounters/${encNpc.id}?view=table`, { token: fx.gm.token });
+  const tFrene = r.data.encounter.combatants.find((c: any) => c.id === frene.id);
+  ok(tFrene.hitPoints !== null, 'table view: ally keeps its HP');
+  ok(tFrene.feeling === undefined, 'table view: ally gets no feeling tier');
+  const tMil = r.data.encounter.combatants.find((c: any) => c.id === milicien1.id);
+  eq(tMil.hitPoints, null, 'table view: enemy npc redacted');
+  ok(tMil.feeling !== undefined, 'table view: enemy npc gets a feeling tier');
+
+  // camp patch: GM-only, flips one side — a group flips whole
+  r = await api(base, 'PATCH', `/api/combatants/${frene.id}`, {
+    token: fx.player.token,
+    body: { side: 'enemy' },
+  });
+  eq(r.status, 403, 'camp patch non-GM → 403');
+  r = await api(base, 'PATCH', `/api/combatants/${milicien1.id}`, {
+    token: fx.gm.token,
+    body: { side: 'ally' },
+  });
+  eq(r.data.combatant.side, 'ally', 'camp patch returns the state');
+  const milRows = srv.queryAll('SELECT side FROM combatants WHERE group_id = ?', milicien1.groupId);
+  ok(
+    milRows.every((x: any) => x.side === 'ally'),
+    'whole npc group flips with one member',
+  );
+  r = await api(base, 'GET', `/api/parties/${P}/encounters`, { token: fx.player.token });
+  const flipped = r.data.encounters
+    .find((e: any) => e.id === encNpc.id)
+    .roster.find((x: any) => x.name === 'Milicien');
+  ok(flipped && flipped.player === true, 'flipped group reads with the characters');
+
+  // a PLAYER row never carries a camp: the field is ignored — alone, it is
+  // « no fields to update », and the mapper keeps resolving players to ally
+  const branC = (
+    await api(base, 'GET', `/api/encounters/${encNpc.id}`, { token: fx.gm.token })
+  ).data.encounter.combatants.find((c: any) => c.characterId === fx.charBran.id);
+  r = await api(base, 'PATCH', `/api/combatants/${branC.id}`, {
+    token: fx.gm.token,
+    body: { side: 'enemy' },
+  });
+  eq(r.status, 400, 'camp patch on a player is a no-op (nothing to update)');
+  r = await api(base, 'GET', `/api/encounters/${encNpc.id}`, { token: fx.gm.token });
+  eq(
+    r.data.encounter.combatants.find((c: any) => c.characterId === fx.charBran.id).side,
+    'ally',
+    'a player combatant reads ally whatever the request said',
+  );
+
+  // side validation: an unknown camp is rejected by the schema
+  r = await api(base, 'PATCH', `/api/combatants/${frene.id}`, {
+    token: fx.gm.token,
+    body: { side: 'chaos' },
+  });
+  eq(r.status, 400, 'unknown camp → 400');
+
+  // late reinforcement on the same stat block: an explicit camp that
+  // CONTRADICTS the group opens its own band instead of flipping theirs —
+  // « Frêne » allié sur le bloc gobelin ne retourne pas les gobelins ennemis
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: goblin.slug, count: 2, name: 'Gobelin', side: 'enemy', nameHidden: true },
+  });
+  eq(r.status, 201, 'enemy group for reinforcement test');
+  const gobGroup = r.data.combatants[0];
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: goblin.slug, count: 1, name: 'Frêne', side: 'ally' },
+  });
+  eq(r.data.combatants[0].side, 'ally', 'explicit ally camp wins at add');
+  eq(r.data.combatants[0].nameHidden, false, 'a combatant outside the band inherits no mask');
+  ok(
+    r.data.combatants[0].groupId !== gobGroup.groupId,
+    'an ally on a shared stat block opens its own group',
+  );
+  const gobRows = srv.queryAll('SELECT side FROM combatants WHERE group_id = ?', gobGroup.groupId);
+  ok(
+    gobRows.every((x: any) => x.side === 'enemy'),
+    'the enemy group keeps its camp',
+  );
+  // a reinforcement WITHOUT intent still joins the band and inherits its camp
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: goblin.slug, count: 1, name: 'Gobelin' },
+  });
+  eq(r.data.combatants[0].groupId, gobGroup.groupId, 'intent-less reinforcement joins the band');
+  eq(r.data.combatants[0].side, 'enemy', 'intent-less reinforcement inherits the camp');
+  eq(r.data.combatants[0].nameHidden, true, 'intent-less reinforcement inherits the mask');
+  // le fan-out du masque ne vise que la bande REJOINTE : un ajout indépendant
+  // (camp contraire) avec un masque explicite ne démasque pas les ennemis
+  r = await api(base, 'POST', `/api/encounters/${encNpc.id}/combatants/monster`, {
+    token: fx.gm.token,
+    body: { monsterSlug: goblin.slug, count: 1, name: 'Frêne', side: 'ally', nameHidden: false },
+  });
+  eq(r.status, 201, 'independent ally add with explicit unmask');
+  const maskedRows = srv.queryAll(
+    'SELECT name_hidden AS n FROM combatants WHERE group_id = ?',
+    gobGroup.groupId,
+  );
+  ok(
+    maskedRows.every((x: any) => x.n === 1),
+    'an independent ally add leaves the enemy mask alone',
+  );
+
+  await api(base, 'DELETE', `/api/encounters/${encNpc.id}`, { token: fx.gm.token });
+
   // ---------- delete combatant ----------
   r = await api(base, 'DELETE', `/api/combatants/${gob1.id}`, { token: fx.player.token });
   eq(r.status, 403, 'delete combatant non-GM → 403');

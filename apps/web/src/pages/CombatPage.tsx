@@ -21,6 +21,7 @@
 
 import type {
   Combatant,
+  CombatantSide,
   EncounterDetail,
   EncounterStatus,
   EncounterSummary,
@@ -42,6 +43,7 @@ import {
   numberedCombatantLabels,
 } from '../combatDisplay';
 import AddMonsterModal from '../components/AddMonsterModal';
+import AddNpcModal, { type AddNpcValues } from '../components/AddNpcModal';
 import AddPlayerModal from '../components/AddPlayerModal';
 import ConditionsEditor from '../components/ConditionsEditor';
 import MonsterStatBlock from '../components/MonsterStatBlock';
@@ -52,32 +54,18 @@ import {
   ErrorMsg,
   HpBar,
   Modal,
-  RegisterHead,
   SkeletonRegister,
   type Toast,
   ToastStack,
 } from '../components/ui';
 import { useHeaderOverride } from '../headerContext';
 import { useResyncOnReconnect, useSyncEvent } from '../sync';
-import { toRoman } from '../utils';
 import { Glyph } from '../components/Glyph';
-import TableScreenLink from './table/TableScreenLink';
+import EncounterRegister from './combat/EncounterRegister';
 import NewEncounterForm from './combat/NewEncounterForm';
-import {
-  CombatOutcomeModal,
-  endedMeta,
-  OutcomePill,
-  useOutcomeSheet,
-} from './combat/EncounterOutcome';
+import { CombatOutcomeModal, OutcomePill, useOutcomeSheet } from './combat/EncounterOutcome';
 
-import {
-  CARD_COLORS,
-  CARD_COLOR_NAMES,
-  findNext,
-  rollD20,
-  rosterLine,
-  signedBonus,
-} from './CombatPage-lib';
+import { CARD_COLORS, CARD_COLOR_NAMES, findNext, rollD20, signedBonus } from './CombatPage-lib';
 export default function CombatPage() {
   const { t } = useTranslation();
   const { partyId } = useParams();
@@ -89,6 +77,7 @@ export default function CombatPage() {
   const [error, setError] = useState('');
   const [showAddMonster, setShowAddMonster] = useState(false);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
+  const [showAddNpc, setShowAddNpc] = useState(false);
   const [showNewEncounter, setShowNewEncounter] = useState(false);
   // La feuille d'issue du MD : clôture (⏹ Fin) ou correction depuis la pastille.
   const outcome = useOutcomeSheet();
@@ -411,7 +400,13 @@ export default function CombatPage() {
     }
   };
 
-  const addMonster = async (slug: string, count: number, name: string, nameHidden: boolean) => {
+  const addMonster = async (
+    slug: string,
+    count: number,
+    name: string,
+    nameHidden: boolean,
+    side: CombatantSide,
+  ) => {
     if (!activeEncounter) return;
     try {
       await api.post(`/api/encounters/${activeEncounter.id}/combatants/monster`, {
@@ -419,10 +414,27 @@ export default function CombatPage() {
         count,
         name,
         nameHidden,
+        side,
       });
       await loadEncounter(activeEncounter.id);
     } catch (err: any) {
       setError(err.response?.data?.error || t('combat.erreur'));
+    }
+  };
+
+  // Participant sans bloc de statistiques : nom, CA et PV posés à la main.
+  // Renvoie le succès : le modal ne se referme (et n'efface la saisie) qu'à
+  // la réussite, et l'échec se voit en toast — `setError` ne rend rien dans
+  // une rencontre ouverte.
+  const addNpc = async (values: AddNpcValues): Promise<boolean> => {
+    if (!activeEncounter) return false;
+    try {
+      await api.post(`/api/encounters/${activeEncounter.id}/combatants/npc`, values);
+      await loadEncounter(activeEncounter.id);
+      return true;
+    } catch (err: any) {
+      pushToast(err.response?.data?.error || t('combat.erreur'), 'error');
+      return false;
     }
   };
 
@@ -588,6 +600,7 @@ export default function CombatPage() {
           onEnd={() => outcome.open('end')}
           onEditOutcome={() => outcome.open('edit')}
           onAddMonster={() => setShowAddMonster(true)}
+          onAddNpc={() => setShowAddNpc(true)}
           onAddPlayer={() => setShowAddPlayer(true)}
           canAddPlayer={availableChars.length > 0}
           statDock={
@@ -660,6 +673,9 @@ export default function CombatPage() {
         onAdd={addPlayers}
       />
 
+      {/* Add NPC modal — participant sans bloc de stats */}
+      <AddNpcModal open={showAddNpc} onClose={() => setShowAddNpc(false)} onAdd={addNpc} />
+
       <ToastStack
         toasts={toasts}
         onDismiss={(id) => setToasts((ts) => ts.filter((t) => t.id !== id))}
@@ -669,216 +685,9 @@ export default function CombatPage() {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-// LE REGISTRE DES RENCONTRES — the list state, ruled like Mes groupes
+// LE REGISTRE DES RENCONTRES vit dans pages/combat/EncounterRegister.tsx
+// (ratchet R1 : extrait à l'identique, la page ne regrandit jamais).
 // ══════════════════════════════════════════════════════════════════════════
-
-function EncounterRegister({
-  encounters,
-  isGM,
-  partyId,
-  onOpen,
-  onDelete,
-  onCreate,
-  onOpenModal,
-}: {
-  encounters: EncounterSummary[];
-  isGM: boolean;
-  partyId: number;
-  onOpen: (id: number) => void;
-  onDelete: (id: number) => void;
-  onCreate: (name: string) => void;
-  onOpenModal: () => void;
-}) {
-  const { t } = useTranslation();
-  // Lifecycle hierarchy: the live fight(s) first as expanded entries, then
-  // prepared encounters, finished ones compacted at the foot of the page.
-  const live = encounters.filter((e) => e.status === 'active');
-  const prepared = encounters.filter((e) => e.status === 'setup');
-  const done = encounters.filter((e) => e.status === 'ended');
-  const ordered = [...live, ...prepared, ...done];
-
-  // Numérotation CHRONOLOGIQUE (issue #190) : la liste API est triée par
-  // création DÉCROISSANTE — la n-ème rencontre créée porte le n, quel que
-  // soit son état ou sa rangée à l'écran. Le dernier combat reste en haut
-  // de page, simplement numéroté du plus GRAND chiffre.
-  const chronoNumber = new Map<number, number>(
-    encounters.map((e, j) => [e.id, encounters.length - j]),
-  );
-
-  // ---------- Virgin register ----------
-  if (encounters.length === 0) {
-    return (
-      <div className="register-rise">
-        <RegisterHead
-          rise={false}
-          title={t('combat.rencontres')}
-          meta={t('combat.le.registre.des.combats.du.groupe')}
-          metaClassName="mt-1.5 text-ink-500"
-        />
-
-        {isGM ? (
-          <section className="mx-auto max-w-md py-8">
-            <h2 className="section-title">{t('combat.ouvrir.la.premiere.rencontre')}</h2>
-            <p className="mt-1 text-sm text-ink-400">{t('combat.chaque.combat.a.sa.page.nomme')}</p>
-            <NewEncounterForm onCreate={onCreate} autoFocus />
-            <div className="mt-3 text-center">
-              <TableScreenLink partyId={partyId} />
-            </div>
-          </section>
-        ) : (
-          <EmptyState
-            icon={<Glyph name="combat" />}
-            title={t('combat.aucune.rencontre')}
-            hint={t('combat.le.md.n.a.pas.encore.ouvert')}
-          />
-        )}
-
-        <div aria-hidden="true" className="border-b border-parchment-200" />
-      </div>
-    );
-  }
-
-  // ---------- The register with entries ----------
-  return (
-    <div>
-      <RegisterHead
-        title={t('combat.rencontres')}
-        meta={
-          <>
-            {t('combat.au.registre', { count: encounters.length })}
-            {` — ${t('combat.registre.en.cours', { count: live.length })}`}
-          </>
-        }
-      >
-        {/* Creation lives in the head — a long register must never bury its
-            only door under 30 filets; the live entry stays the first row. */}
-        {isGM && (
-          <div className="mt-3 flex items-center justify-center">
-            <button type="button" className="btn-ghost min-h-11 text-ink-500" onClick={onOpenModal}>
-              {t('combat.nouvelle.rencontre')}
-            </button>
-            <TableScreenLink partyId={partyId} />
-          </div>
-        )}
-      </RegisterHead>
-
-      <ol className="list-none">
-        {ordered.map((enc, i) => {
-          const isLive = enc.status === 'active';
-          const isDone = enc.status === 'ended';
-          const delay = `${Math.min(i + 1, 5) * 60}ms`;
-          return (
-            <li
-              key={enc.id}
-              className="register-rise border-b border-parchment-200"
-              style={{ animationDelay: delay }}
-            >
-              <button
-                type="button"
-                onClick={() => onOpen(enc.id)}
-                className={`-mx-3 block w-full rounded-lg px-3 text-left transition-colors hover:bg-parchment-100/70 ${
-                  isLive ? 'py-6' : isDone ? 'py-3' : 'py-4'
-                }`}
-                aria-label={
-                  isLive
-                    ? t('combat.reprendre.la.rencontre.enc.name', { enc_name: enc.name })
-                    : t('combat.ouvrir.la.rencontre.enc.name', { enc_name: enc.name })
-                }
-              >
-                <span className="flex items-start gap-4">
-                  <span
-                    aria-hidden="true"
-                    className={`w-10 shrink-0 text-right font-display ${
-                      isLive
-                        ? 'pt-1 text-2xl text-blood-500'
-                        : isDone
-                          ? 'pt-0.5 text-base text-ink-300'
-                          : 'pt-0.5 text-lg text-ink-400'
-                    }`}
-                  >
-                    {toRoman(chronoNumber.get(enc.id) ?? i + 1)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-3">
-                      <span
-                        className={`truncate font-display leading-tight ${
-                          isLive
-                            ? 'text-2xl font-bold'
-                            : isDone
-                              ? 'text-base font-semibold'
-                              : 'text-lg font-semibold'
-                        }`}
-                      >
-                        {enc.name}
-                      </span>
-                      {isLive && (
-                        <span className="shrink-0 rounded-full bg-blood-600 px-2.5 py-1 font-mono text-xs font-semibold text-white">
-                          {t('combat.tour', { round: enc.round })}
-                        </span>
-                      )}
-                    </span>
-                    {isLive && (
-                      <span className="mt-1.5 block text-sm text-ink-500">
-                        <span
-                          aria-hidden="true"
-                          className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-blood-600"
-                        />
-                        {t('combat.registre.en.cours.ligne', { count: enc.combatantCount })}
-                      </span>
-                    )}
-                    {!isLive && !isDone && (
-                      <span className="mt-0.5 block text-sm text-ink-400">
-                        <span
-                          aria-hidden="true"
-                          className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-parchment-300 ring-1 ring-ink-400"
-                        />
-                        {t('combat.registre.preparation.ligne', { count: enc.combatantCount })}
-                      </span>
-                    )}
-                    {isDone && (
-                      <span className="mt-0.5 block text-sm text-ink-400">
-                        <span
-                          aria-hidden="true"
-                          className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-ink-500"
-                        />
-                        {endedMeta(enc, t)}
-                      </span>
-                    )}
-                    {enc.roster.length > 0 && !isDone && (
-                      <span
-                        className={`block leading-relaxed text-ink-700 ${
-                          isLive
-                            ? 'mt-4 border-t border-parchment-200 pt-4'
-                            : 'mt-1 truncate text-sm text-ink-500'
-                        }`}
-                      >
-                        {rosterLine(enc.roster)}
-                      </span>
-                    )}
-                  </span>
-                </span>
-              </button>
-              {isGM && (
-                <div className={`pl-14 ${isLive ? 'pb-5' : isDone ? 'pb-2' : 'pb-3'}`}>
-                  <ConfirmButton
-                    onConfirm={() => onDelete(enc.id)}
-                    className="text-xs text-ink-400 hover:text-red-700 inline-flex items-center min-h-11 px-1"
-                    armedClassName="font-semibold text-red-700"
-                    title={t('combat.supprimer.la.rencontre')}
-                    ariaLabel={t('combat.supprimer.la.rencontre.enc.name', { enc_name: enc.name })}
-                    confirmChildren={t('combat.confirmer')}
-                  >
-                    {t('combat.supprimer')}
-                  </ConfirmButton>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
 
 // ══════════════════════════════════════════════════════════════════════════
 // LE THÉÂTRE DU TOUR — rail (the whole field) + stage (the current turn)
@@ -904,6 +713,7 @@ function CombatTheatre({
   onEditOutcome,
   onAddMonster,
   onAddPlayer,
+  onAddNpc,
   canAddPlayer,
   damageChip,
   applyMode,
@@ -934,6 +744,8 @@ function CombatTheatre({
   onEditOutcome: () => void;
   onAddMonster: () => void;
   onAddPlayer: () => void;
+  /** Participant sans bloc de stats (nom/CA/PV à la main). */
+  onAddNpc: () => void;
   canAddPlayer: boolean;
   damageChip: { value: number; source: string; half: boolean } | null;
   applyMode: boolean;
@@ -1017,6 +829,9 @@ function CombatTheatre({
         </button>
         <button type="button" onClick={onAddMonster} className="btn-secondary min-h-[44px] text-sm">
           {t('combat.monstre')}
+        </button>
+        <button type="button" onClick={onAddNpc} className="btn-secondary min-h-[44px] text-sm">
+          {t('combat.pnj')}
         </button>
         {canAddPlayer && (
           <button
@@ -1124,6 +939,13 @@ function CombatTheatre({
                   className="btn-secondary min-h-[44px] text-sm"
                 >
                   {t('combat.monstre')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onAddNpc}
+                  className="btn-secondary min-h-[44px] text-sm"
+                >
+                  {t('combat.pnj')}
                 </button>
                 {canAddPlayer && (
                   <button
@@ -1587,6 +1409,33 @@ function StagePanel({
                 {combatant.nameHidden
                   ? t('combat.nom.masque.aux.joueurs')
                   : t('combat.nom.masquer.le.nom')}
+              </button>
+            )}
+            {/* Camp d'un combattant NON PJ — l'idiome du masque : allié =
+                pastille encre pleine (l'état imprimé), ennemi = bord discret ;
+                tape = bascule, un groupe bascule EN BLOC (PATCH side). */}
+            {isGM && combatant.type === 'monster' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPatch(combatant.id, { side: combatant.side === 'ally' ? 'enemy' : 'ally' })
+                }
+                aria-pressed={combatant.side === 'ally'}
+                title={
+                  combatant.side === 'ally'
+                    ? t('combat.cote.allie.aide')
+                    : t('combat.cote.ennemi.aide')
+                }
+                aria-label={`${t('combat.cote')} : ${
+                  combatant.side === 'ally' ? t('combat.cote.allie') : t('combat.cote.ennemi')
+                }`}
+                className={
+                  combatant.side === 'ally'
+                    ? 'rounded-full bg-ink-100 px-3 py-1.5 font-sans text-xs font-medium text-ink-600 transition-colors hover:bg-ink-300/50'
+                    : 'rounded-full border border-parchment-300 px-3 py-1.5 font-sans text-xs font-medium text-ink-400 transition-colors hover:border-ink-300 hover:text-ink-600'
+                }
+              >
+                {combatant.side === 'ally' ? t('combat.cote.allie') : t('combat.cote.ennemi')}
               </button>
             )}
           </h2>

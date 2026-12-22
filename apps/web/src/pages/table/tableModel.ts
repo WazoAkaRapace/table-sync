@@ -30,6 +30,9 @@ export type TableSpineItem = TableSpineSlot | TableSpineRound;
 export interface HeroCampEntry {
   key: string;
   combatant: Combatant;
+  /** Le nom que la carte lit — les frères d'un groupe allié portent leur rang
+   *  (« Milicien 1 », « Milicien 2 »), un solitaire son nom nu. */
+  label: string;
   isCurrent: boolean;
   /** Il joue juste après le courant : la table le voit préparer son tour. */
   isNext: boolean;
@@ -231,13 +234,19 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
   const isNextSlot = (key: string): boolean => nextSlot?.key === key;
 
   // ---------- 2. Camp des héros (ordre canonique serveur : init desc, vaincus en bas) ----------
+  // Les ALLIÉS s'alignent chez les héros : le PNJ qui voyage avec le groupe
+  // (bloc de stats renommé ou participant sans bloc) se lit comme un PJ —
+  // le serveur lui sert ses PV réels (redactCombatantForView). Le repère
+  // « Ensuite » lit la CLÉ DU CRÉNEAU (`g-` pour un groupe allié, comme la
+  // colonne du tour) ; les frères d'un groupe portent leur rang d'insertion.
   const heroes: HeroCampEntry[] = combatants
-    .filter((c) => c.type === 'player')
+    .filter((c) => c.type === 'player' || c.side === 'ally')
     .map((c) => ({
       key: `c-${c.id}`,
       combatant: c,
+      label: labelById.get(c.id) ?? c.name,
       isCurrent: isCurrentTurnMember(combatants, turnIndex, active, c),
-      isNext: isNextSlot(`c-${c.id}`),
+      isNext: isNextSlot(c.groupId !== null ? `g-${c.groupId}` : `c-${c.id}`),
       dying: !c.defeated && (c.hitPoints !== null ? c.hitPoints <= 0 : c.dying === true),
     }));
 
@@ -245,7 +254,7 @@ export function buildTableBoard(encounter: EncounterDetail): TableBoardModel {
   const seenAdvGroups = new Set<number>();
   const adversaries: AdversaryCampEntry[] = [];
   for (const c of combatants) {
-    if (c.type !== 'monster') continue;
+    if (c.type !== 'monster' || c.side === 'ally') continue;
     if (c.groupId !== null) {
       if (seenAdvGroups.has(c.groupId)) continue;
       seenAdvGroups.add(c.groupId);

@@ -6586,6 +6586,14 @@ export function monsterSavingThrows(
 export type CombatantType = 'player' | 'monster';
 
 /**
+ * Le camp d'un combattant : « ally » s'aligne chez les héros (écran de table,
+ * PV réels servis aux joueurs), « enemy » reste chez les adversaires (rédigé).
+ * Les PJ sont toujours alliés ; seul un combattant de type monster porte une
+ * valeur explicite — NULL en base se dérive du type (mapper).
+ */
+export type CombatantSide = 'ally' | 'enemy';
+
+/**
  * A condition applied to a combatant, with an optional duration.
  * duration = number of rounds remaining (decremented at the end of the
  * combatant's turn). null = until dispelled (no auto-expiry).
@@ -6607,7 +6615,9 @@ export interface Combatant {
   encounterId: number;
   type: CombatantType;
   characterId: number | null; // set when type === 'player'
-  monsterSlug: string | null; // catalog ref when type === 'monster'
+  /** Catalog ref — null for a stat-block-less NPC (nom, CA et PV posés à la main). */
+  monsterSlug: string | null;
+  side: CombatantSide; // 'ally' = camp des héros (toujours pour un PJ)
   name: string; // display name (player char name / monster name)
   /**
    * GM mask on the name: players (non-GM viewers) receive
@@ -6722,9 +6732,31 @@ export interface PatchEncounterPayload {
 export interface AddMonsterPayload {
   monsterSlug: string;
   count?: number;
+  /** Nom affiché — « Frêne » sur un bloc de stats de Soldat ; vide = nom du bestiaire. */
   name?: string;
   /** Mask the name from players at add time (whole group). */
   nameHidden?: boolean;
+  /**
+   * Camp posé à l'ajout (ennemi par défaut). Un camp explicite CONTRAIRE au
+   * groupe existant du même bloc ouvre SA propre bande (et n'hérite pas de
+   * son masque) ; sans `side`, le renfort rejoint la bande et hérite de son
+   * camp — ally compris.
+   */
+  side?: CombatantSide;
+}
+
+/**
+ * POST /encounters/:id/combatants/npc — un participant SANS bloc de
+ * statistiques : un nom, une CA et des PV posés à la main (count > 1 forme
+ * un groupe, comme les monstres). Type 'monster', monsterSlug NULL.
+ */
+export interface AddNpcPayload {
+  name: string;
+  armorClass?: number;
+  maxHitPoints: number;
+  count?: number;
+  nameHidden?: boolean;
+  side?: CombatantSide;
 }
 
 export interface AddPlayerPayload {
@@ -6745,6 +6777,8 @@ export interface PatchCombatantPayload {
   cardColor?: string | null;
   /** GM mask on the name — grouped monsters fan out to the whole group. */
   nameHidden?: boolean;
+  /** Camp d'un combattant non PJ (ignoré sur un PJ, toujours allié) — groupe entier. */
+  side?: CombatantSide;
 }
 
 export interface SetInitiativePayload {

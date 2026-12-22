@@ -147,6 +147,7 @@ const EN: Record<string, string> = {
   'Le nom est requis': 'Name is required',
   'Message trop long': 'Message too long',
   'Monstre introuvable dans le catalogue': 'Monster not found in the catalog',
+  'Nom du participant requis': 'Participant name is required',
   'NPC not found': 'NPC not found',
   'No fields to update': 'No fields to update',
   'Not a party member': 'Not a party member',
