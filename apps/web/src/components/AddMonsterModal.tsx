@@ -127,15 +127,12 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
                 onClick={() => pick(m)}
                 className="w-full text-left p-3 rounded-lg border border-parchment-200 hover:border-blood-300 hover:bg-blood-50 transition-colors"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-medium truncate">{m.name}</span>
-                    {m.origin === 'custom' && (
-                      <TableBadge label={t('bestiaire.monstre.de.la.table')} />
-                    )}
-                    <span className="text-xs text-ink-400 ml-1 shrink-0">{m.type}</span>
-                  </div>
-                  <div className="text-xs text-ink-500 flex gap-3">
+                {/* Le nom tient SA ligne : pilule or et type vivent dessous.
+                    Sur une ligne unique, la pilule shrink-0 écrasait le nom
+                    (seul élément rétrécissable) jusqu'à le faire disparaître. */}
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
+                  <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs text-ink-500">
                     <span>
                       <Glyph name="shield" /> {m.armorClass}
                     </span>
@@ -143,7 +140,13 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
                       <Glyph name="heart" /> {m.hitPoints}
                     </span>
                     <span>FP {formatCR(m.challengeRating)}</span>
-                  </div>
+                  </span>
+                </div>
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-ink-400">
+                  {m.origin === 'custom' && (
+                    <TableBadge label={t('bestiaire.monstre.de.la.table')} />
+                  )}
+                  <span className="min-w-0 truncate">{m.type}</span>
                 </div>
               </button>
             ))}
@@ -159,23 +162,25 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
           }}
         >
           <div className="card p-4 bg-parchment-50">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h3 className="section-title truncate">{selected.name}</h3>
+                <h3 className="section-title truncate">{selected.name}</h3>
+                {/* Pilule or sur la ligne de méta — à côté du titre elle
+                    l'écrasait de la même façon que dans les résultats. */}
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-500">
                   {selected.origin === 'custom' && (
                     <TableBadge label={t('bestiaire.monstre.de.la.table')} />
                   )}
-                </div>
-                <p className="text-sm text-ink-500">
-                  {selected.type} · {monsterSizeLabel(selected.size)} · CR{' '}
-                  {formatCR(selected.challengeRating)}
+                  <span className="min-w-0">
+                    {selected.type} · {monsterSizeLabel(selected.size)} · CR{' '}
+                    {formatCR(selected.challengeRating)}
+                  </span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="text-ink-400 hover:text-ink-700 text-sm"
+                className="shrink-0 whitespace-nowrap text-ink-400 hover:text-ink-700 text-sm"
               >
                 {t('ajmonstre.retour')}
               </button>

@@ -25,6 +25,7 @@ import {
   monsterTypeLabel,
 } from '../i18n/labels';
 import { Glyph } from './Glyph';
+import { matchSpellsInText, type SpellLight } from './monsterStatSpells';
 import SpellDetailSheet from './SpellDetailSheet';
 import { TableBadge } from './TableBadge';
 
@@ -49,55 +50,6 @@ interface Props {
    * que le traqueur ouvrira, recalculée à la frappe.
    */
   monsterOverride?: Monster | null;
-}
-
-/** Light spell row from GET /api/spells/light */
-interface SpellLight {
-  id: number;
-  name: string;
-  level: number;
-}
-
-/** Normalize a name for matching: lowercase, no accents, no spaces.
- *  Space-insensitive so OCR splits like "déguise ment" still match "déguisement". */
-function normalizeSpellName(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, '');
-}
-
-/**
- * Extract spell names mentioned in a spellcasting description and match them
- * against the catalog. Returns the catalog entries (deduped, in text order).
- */
-function matchSpellsInText(desc: string, catalog: SpellLight[]): SpellLight[] {
-  // Remove level/slot markers so spell lists split cleanly
-  const cleaned = desc
-    .replace(/\d+e?r?\s*niveau\s*\([^)]*\)/gi, ';')
-    .replace(/tours?\s+de\s+magie\s*\([^)]*\)/gi, ';')
-    .replace(/\d+\s*emplacements?/gi, ';');
-
-  const byName = new Map<string, SpellLight>();
-  for (const s of catalog) byName.set(normalizeSpellName(s.name), s);
-
-  const found: SpellLight[] = [];
-  const seen = new Set<number>();
-  // Join line breaks into spaces first: OCR splits names like "déguise\nment",
-  // and matching is space-insensitive so they still match "déguisement".
-  const flat = cleaned.replace(/\n/g, ' ');
-  // Split on list separators: commas, semicolons, colons, periods, parens
-  for (const raw of flat.split(/[,;:.()]/)) {
-    const name = raw.replace(/\*/g, '').trim();
-    if (!name || name.length < 3) continue;
-    const hit = byName.get(normalizeSpellName(name));
-    if (hit && !seen.has(hit.id)) {
-      seen.add(hit.id);
-      found.push(hit);
-    }
-  }
-  return found;
 }
 
 // Clé de caractéristique du bestiaire (FR) → clé partagée : le libellé court
@@ -173,13 +125,19 @@ export default function MonsterStatBlock({
   if (!open) return null;
 
   const header = (
-    <div className="flex items-center justify-between p-4 border-b border-parchment-200 shrink-0">
-      <h2 className="section-title truncate flex items-center gap-2">
-        <span className="truncate">
+    <div className="flex items-start justify-between gap-2 p-4 border-b border-parchment-200 shrink-0">
+      <div className="min-w-0">
+        {/* Le nom tient SA ligne : la pilule or vit dessous — à côté du
+            titre (flex + shrink-0), un nom long était écrasé à zéro. */}
+        <h2 className="section-title truncate">
           {monster?.name ?? (loading ? t('app.chargement') : t('monster.one'))}
-        </span>
-        {monster?.origin === 'custom' && <TableBadge label={t('bestiaire.monstre.de.la.table')} />}
-      </h2>
+        </h2>
+        {monster?.origin === 'custom' && (
+          <div className="mt-1">
+            <TableBadge label={t('bestiaire.monstre.de.la.table')} />
+          </div>
+        )}
+      </div>
       <button
         type="button"
         onClick={onClose}
