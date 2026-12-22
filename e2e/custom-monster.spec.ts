@@ -8,9 +8,10 @@
  * la rencontre vivante (modal listant les rencontres), permise après `ended`.
  *
  * La création remplit aussi les champs arrivés en 2026-12 (vulnérabilités,
- * jets de sauvegarde, compétences expert, actions légendaires, sous-type,
- * télépathie) : asserted dans l'aperçu embarqué, sur l'état servi, et sur
- * l'édition hydratée (un PATCH partiel — les PV seuls — garde le reste).
+ * jets de sauvegarde, compétences expert, actions légendaires + nombre par
+ * tour, actions d'antre, sous-type, télépathie) : asserted dans l'aperçu
+ * embarqué, sur l'état servi, et sur l'édition hydratée (un PATCH partiel —
+ * les PV seuls — garde le reste).
  *
  * La spec crée SA PROPRE rencontre par API (elle ne touche jamais la
  * rencontre seedée des autres specs) et la termine/relâche elle-même.
@@ -114,6 +115,12 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     await modal.getByRole('button', { name: '＋ Action légendaire', exact: true }).click();
     await modal.getByLabel('Nom de l’action légendaire 1').fill('Frappe');
     await modal.getByLabel('Texte de Frappe').fill('Le prêtre fait une attaque au cimeterre.');
+    await modal.getByLabel('Actions légendaires par tour').fill('3');
+    await modal.getByRole('button', { name: '＋ Action d’antre', exact: true }).click();
+    await modal.getByLabel('Nom de l’action d’antre 1').fill('Brouillard nauséabond');
+    await modal
+      .getByLabel('Texte de Brouillard nauséabond')
+      .fill('Un brouillard emplit l’antre jusqu’à la fin du tour.');
     // Aperçu embarqué : le VRAI bloc de stats, recalculé à la frappe.
     await expect(modal.getByRole('heading', { name: MONSTER_NAME })).toBeVisible();
     await expect(modal).toContainText('Humanoïde (métamorphe) de taille Moyen');
@@ -126,7 +133,9 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     const previewText = (label: string) =>
       modal.getByText(label, { exact: true }).last().locator('..');
     await expect(previewText('Vulnérabilités aux dégâts')).toContainText('froid');
-    await expect(previewText('Actions légendaires')).toContainText('Frappe');
+    // Le « 3 par tour » du bloc SRD en suffixe du titre des actions légendaires.
+    await expect(previewText('Actions légendaires (3 par tour)')).toContainText('Frappe');
+    await expect(previewText('Actions d’antre')).toContainText('Brouillard nauséabond');
 
     await modal.getByRole('button', { name: '+ Ajouter au bestiaire' }).click();
     await expect(modal).toBeHidden();
@@ -144,6 +153,10 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     expect(created.skills).toEqual([{ name: 'perspicacité', isExpert: true }]);
     expect(created.damageVulnerabilities).toEqual(['froid']);
     expect(created.legendaryActions.map((a: { name: string }) => a.name)).toEqual(['Frappe']);
+    expect(created.legendaryActionsPerTurn).toBe(3);
+    expect(created.lairActions.map((a: { name: string }) => a.name)).toEqual([
+      'Brouillard nauséabond',
+    ]);
 
     // ---------- 2. Recherche du bestiaire du traqueur + ajout ×3 masqué ----------
     const encId = await createEncounter('Sanctuaire du serpent', seed().gm.token);
@@ -233,6 +246,8 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
       'aria-pressed',
       'true',
     );
+    await expect(edit.getByLabel('Actions légendaires par tour')).toHaveValue('3');
+    await expect(edit.getByLabel('Nom de l’action d’antre 1')).toHaveValue('Brouillard nauséabond');
     await edit.getByLabel('PV').fill('78');
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -245,6 +260,10 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     expect(edited.telepathy).toBe(18);
     expect(edited.damageVulnerabilities).toEqual(['froid']);
     expect(edited.legendaryActions.map((a: { name: string }) => a.name)).toEqual(['Frappe']);
+    expect(edited.legendaryActionsPerTurn).toBe(3);
+    expect(edited.lairActions.map((a: { name: string }) => a.name)).toEqual([
+      'Brouillard nauséabond',
+    ]);
 
     // ---------- 5. Garde-fou de suppression ----------
     // La méta « Dans 1 rencontre » est visible en continu sur la carte.

@@ -253,6 +253,16 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   r = await api(base, 'GET', `/api/monsters/${goblin.slug}`, { token: fx.gm.token });
   eq(r.status, 200, 'monster detail');
   ok(r.data.monster.abilities?.dex, 'abilities parsed');
+  // Bestiaire seedé : les actions d'antre du MM 2014 (backfill par slug) et le
+  // compte d'actions légendaires arrivent jusqu'à l'état servi.
+  r = await api(base, 'GET', '/api/monsters/dragon-rouge-adulte', { token: fx.gm.token });
+  eq(r.status, 200, 'dragon detail (lair backfill)');
+  eq(r.data.monster.legendaryActionsPerTurn, 3, 'compte légendaire du seed servi');
+  eq(r.data.monster.lairActions.length, 4, "actions d'antre du seed servies (initiative + 3)");
+  eq(r.data.monster.lairActions[0].name, 'Initiative 20', 'consigne de timing en premier entry');
+  r = await api(base, 'GET', '/api/monsters/dragon-rouge-adulte?lang=en', { token: fx.gm.token });
+  eq(r.data.monster.lairActions[0].name, 'Initiative count 20', 'overlay EN lairActions servi');
+  eq(r.data.monster.lairActions[1].name, 'Magma Eruption', 'overlay EN option nommée');
   r = await api(base, 'GET', '/api/monsters/pas-un-monstre', { token: fx.gm.token });
   eq(r.status, 404, 'monster 404');
 
@@ -305,6 +315,13 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
       },
     ],
     legendaryActions: [{ name: 'Attaque', text: 'Le prêtre fait une attaque au cimeterre.' }],
+    legendaryActionsPerTurn: 3,
+    lairActions: [
+      {
+        name: 'Marécage nauséabond',
+        text: 'Un brouillard nauséabond emplit l’antre jusqu’à la fin du tour.',
+      },
+    ],
     damageVulnerabilities: ['froid'],
     damageResistances: ['poison'],
     conditionImmunities: ['Empoisonné'],
@@ -356,6 +373,8 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(zalkir.damageVulnerabilities.join(','), 'froid', 'vulnérabilités servies');
   eq(zalkir.origin, 'custom', 'origin badge served');
   eq(zalkir.legendaryActions[0].name, 'Attaque', 'actions légendaires servies');
+  eq(zalkir.legendaryActionsPerTurn, 3, 'nombre d’actions légendaires par tour servi');
+  eq(zalkir.lairActions[0].name, 'Marécage nauséabond', 'actions d’antre servies');
   eq(zalkir.xp, 700, 'XP dérivés du FP 3 (SRD)');
   eq(zalkir.languages.join(','), 'commun,aberrant', 'langues servies en liste');
   eq(zalkir.actions[0].attackBonus, 4, 'bonus d’attaque parsé au mieux');
@@ -385,6 +404,11 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
     body: { ...ZALKIR, challengeRating: 3.5 },
   });
   eq(r.status, 400, 'CR hors table SRD → 400');
+  r = await api(base, 'POST', `/api/parties/${P}/monsters`, {
+    token: fx.gm.token,
+    body: { ...ZALKIR, legendaryActionsPerTurn: 11 },
+  });
+  eq(r.status, 400, 'actions légendaires par tour hors bornes → 400');
   r = await api(base, 'POST', `/api/parties/${P}/monsters`, {
     token: fx.gm.token,
     body: { ...ZALKIR, type: 'Pokémon' },
@@ -458,6 +482,14 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.data.monster.hitPoints, 70, 'hit points updated');
   eq(r.data.monster.hitDice, '10d8+20', 'champ absent conservé (contexte fusionné)');
   eq(r.data.monster.actions[0].name, 'Cimeterre', 'traits/actions conservés au PATCH');
+  eq(r.data.monster.legendaryActionsPerTurn, 3, 'nombre d’actions légendaires conservé au PATCH');
+  eq(r.data.monster.lairActions.length, 1, 'actions d’antre conservées au PATCH');
+  r = await api(base, 'PATCH', `/api/monsters/${zalkir.slug}`, {
+    token: fx.gm.token,
+    body: { legendaryActionsPerTurn: null },
+  });
+  eq(r.status, 200, 'per-turn count cleared via PATCH null');
+  eq(r.data.monster.legendaryActionsPerTurn, null, 'PATCH null efface le champ');
   r = await api(base, 'GET', `/api/monsters?partyId=${P}&search=hierophante`, {
     token: fx.gm.token,
   });

@@ -434,11 +434,26 @@ function StatBlockBody({
         />
       )}
 
-      {/* Legendary actions */}
+      {/* Legendary actions — le « N par tour » du bloc SRD en suffixe du titre */}
       {monster.legendaryActions.length > 0 && (
         <ActionSection
-          title={t('bestiaire.actions.legendaires')}
+          title={
+            monster.legendaryActionsPerTurn
+              ? `${t('bestiaire.actions.legendaires')} (${monster.legendaryActionsPerTurn} ${t('bestiaire.par.tour')})`
+              : t('bestiaire.actions.legendaires')
+          }
           actions={monster.legendaryActions}
+          spellCatalog={spellCatalog}
+          onOpenSpell={onOpenSpell}
+          onDamageRolled={onDamageRolled}
+        />
+      )}
+
+      {/* Lair actions */}
+      {monster.lairActions.length > 0 && (
+        <ActionSection
+          title={t('bestiaire.actions.antre')}
+          actions={monster.lairActions}
           spellCatalog={spellCatalog}
           onOpenSpell={onOpenSpell}
           onDamageRolled={onDamageRolled}

@@ -80,6 +80,7 @@ type MonsterOverlay = {
   bonusActions?: { name: string; desc: string }[];
   reactions?: { name: string; desc: string }[];
   legendaryActions?: { name: string; desc: string }[];
+  lairActions?: { name: string; desc: string }[];
   senses?: string;
   languages?: string;
   speed?: string;
@@ -131,6 +132,8 @@ function mapMonster(row: any, lang: AppLang = 'fr'): Monster {
     traits: parseJson(row.traits_json, []),
     actions: parseJson(row.actions_json, []),
     legendaryActions: parseJson(row.legendary_actions_json, []),
+    legendaryActionsPerTurn: row.legendary_actions_per_turn ?? null,
+    lairActions: parseJson(row.lair_actions_json, []),
     origin: row.origin === 'custom' ? 'custom' : 'srd',
   };
   const overlay = lang === 'en' ? parseOverlay(row) : null;
@@ -140,6 +143,9 @@ function mapMonster(row: any, lang: AppLang = 'fr'): Monster {
   if (overlay.actions) base.actions = mergeLocalizedActions(base.actions, overlay.actions);
   if (overlay.legendaryActions) {
     base.legendaryActions = mergeLocalizedActions(base.legendaryActions, overlay.legendaryActions);
+  }
+  if (overlay.lairActions) {
+    base.lairActions = mergeLocalizedActions(base.lairActions, overlay.lairActions);
   }
   if (overlay.senses) base.senses = overlay.senses;
   if (typeof overlay.languages === 'string') {

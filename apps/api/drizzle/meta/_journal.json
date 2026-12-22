@@ -351,6 +351,13 @@
       "when": 1797883233811,
       "tag": "0049_nifty_mad_thinker",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797924807480,
+      "tag": "0050_serious_iron_patriot",
+      "breakpoints": true
     }
   ]
 }

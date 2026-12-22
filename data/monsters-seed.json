@@ -171,7 +171,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 21
+    "sourcePage": 21,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "En combattant dans son antre, l'aboleth peut invoquer la magie ambiante pour utiliser des actions d'antre. Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), l'aboleth utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Force fantasmale",
+        "desc": "L'aboleth lance force fantasmale (aucune composante requise) sur un nombre quelconque de créatures qu'il peut voir dans un rayon de 18 mètres de lui. Tandis qu'il maintient sa concentration sur cet effet, l'aboleth ne peut pas utiliser d'autres actions d'antre. Si une cible réussit son jet de sauvegarde ou si l'effet prend fin pour elle, elle devient immunisée à l'action d'antre force fantasmale de l'aboleth pendant les 24 heures suivantes, même si une telle créature peut choisir d'être affectée."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les bassins d'eau situés dans un rayon de 27 mètres de l'aboleth déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'un tel bassin doit réussir un jet de sauvegarde de Force DD 14, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée. L'aboleth ne peut pas réutiliser cette action d'antre avant d'en avoir utilisé une autre."
+      },
+      {
+        "name": "Colère de l'eau",
+        "desc": "L'eau de l'antre de l'aboleth devient magiquement le conduit de sa rage. L'aboleth peut cibler un nombre quelconque de créatures qu'il peut voir dans une telle eau, dans un rayon de 27 mètres de lui. Une cible doit réussir un jet de sauvegarde de Sagesse DD 14, sans quoi elle subit 7 (2d6) dégâts psychiques. L'aboleth ne peut pas réutiliser cette action d'antre avant d'en avoir utilisé une autre."
+      }
+    ]
   },
   {
     "slug": "abothid",
@@ -428,7 +447,8 @@
       }
     ],
     "source": "Tombe de l'Annihilation",
-    "sourcePage": 210
+    "sourcePage": 210,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "acolyte",
@@ -736,7 +756,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 84
+    "sourcePage": 84,
+    "legendaryActionsPerTurn": 2
   },
   {
     "slug": "ala",
@@ -1246,7 +1267,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 86
+    "sourcePage": 86,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "alseide",
@@ -2126,7 +2148,30 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le sphinx peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; il ne peut plus utiliser un effet avant d'avoir terminé un repos court ou un repos long."
+      },
+      {
+        "name": "Réinitialisation de l'initiative",
+        "desc": "Le flux du temps est altéré de sorte que chaque créature de l'antre doit relancer son initiative. Le sphinx peut choisir de ne pas la relancer."
+      },
+      {
+        "name": "Distorsion d'âge",
+        "desc": "Les effets du temps sont altérés de sorte que chaque créature de l'antre doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle vieillit ou rajeunit de 1d20 années (au choix du sphinx), sans jamais être plus jeune que 1 an. Un sort de restauration supérieure peut restaurer l'âge normal d'une créature."
+      },
+      {
+        "name": "Décalage temporel",
+        "desc": "Le flux du temps dans l'antre est altéré de sorte que tout ce qui s'y trouve avance ou recule jusqu'à 10 années dans le temps (au choix du sphinx). Seul le sphinx est immédiatement conscient de ce changement. Un sort de souhait peut rendre au lanceur et jusqu'à sept autres créatures désignées par lui leur époque normale."
+      },
+      {
+        "name": "Déplacement planaire",
+        "desc": "Le sphinx se téléporte, lui-même et jusqu'à sept autres créatures qu'il peut voir dans son antre, vers un autre plan d'existence. Une fois hors de son antre, le sphinx ne peut plus utiliser d'actions d'antre, mais il peut retourner dans son antre par une action bonus à son tour, en emmenant jusqu'à sept créatures avec lui."
+      }
+    ]
   },
   {
     "slug": "angatra",
@@ -3766,7 +3811,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 98
+    "sourcePage": 98,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "arbre-eveille",
@@ -5416,7 +5462,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 45
+    "sourcePage": 45,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "avatar-de-la-mort",
@@ -9263,7 +9310,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 87
+    "sourcePage": 87,
+    "legendaryActionsPerTurn": 2
   },
   {
     "slug": "cambion",
@@ -15916,7 +15964,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "demi-ogre",
@@ -19373,7 +19422,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-blanc-adulte",
@@ -19491,7 +19541,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 81
+    "sourcePage": 81,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Brouillard givrant",
+        "desc": "Un brouillard givrant remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le brouillard s'étend dans les angles et sa zone est fortement obscurcie. Chaque créature qui se trouve dans le brouillard au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 10 ; en cas d'échec, elle subit 10 (3d6) dégâts de froid, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le brouillard subit 10 (3d6) dégâts de froid. Un vent d'au moins 32 kilomètres par heure disperse le brouillard. Sinon, le brouillard dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Éclats de glace",
+        "desc": "Des éclats de glace dentelés tombent du plafond et frappent jusqu'à trois créatures situées en dessous, que le dragon peut voir dans un rayon de 36 mètres de lui. Le dragon effectue un jet d'attaque à distance (+7 pour toucher) contre chaque cible. En cas de touche, la cible subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Mur de glace",
+        "desc": "Le dragon crée un mur de glace opaque sur une surface solide qu'il peut voir dans un rayon de 36 mètres de lui. Le mur peut mesurer jusqu'à 9 mètres de long, 9 mètres de haut et 30 centimètres d'épaisseur. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Chaque section de 3 mètres du mur a une CA de 5, 30 points de vie, une vulnérabilité aux dégâts de feu et une immunité aux dégâts d'acide, de froid, nécrotiques, de poison et psychiques. Le mur disparaît lorsque le dragon utilise à nouveau cette action d'antre ou lorsque le dragon meurt."
+      }
+    ]
   },
   {
     "slug": "dragon-blanc-ancien",
@@ -19612,7 +19681,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-blanc-dragonnet",
@@ -19889,7 +19959,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 80
+    "sourcePage": 80,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Brouillard givrant",
+        "desc": "Un brouillard givrant remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le brouillard s'étend dans les angles et sa zone est fortement obscurcie. Chaque créature qui se trouve dans le brouillard au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 10 ; en cas d'échec, elle subit 10 (3d6) dégâts de froid, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le brouillard subit 10 (3d6) dégâts de froid. Un vent d'au moins 32 kilomètres par heure disperse le brouillard. Sinon, le brouillard dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Éclats de glace",
+        "desc": "Des éclats de glace dentelés tombent du plafond et frappent jusqu'à trois créatures situées en dessous, que le dragon peut voir dans un rayon de 36 mètres de lui. Le dragon effectue un jet d'attaque à distance (+7 pour toucher) contre chaque cible. En cas de touche, la cible subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Mur de glace",
+        "desc": "Le dragon crée un mur de glace opaque sur une surface solide qu'il peut voir dans un rayon de 36 mètres de lui. Le mur peut mesurer jusqu'à 9 mètres de long, 9 mètres de haut et 30 centimètres d'épaisseur. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Chaque section de 3 mètres du mur a une CA de 5, 30 points de vie, une vulnérabilité aux dégâts de feu et une immunité aux dégâts d'acide, de froid, nécrotiques, de poison et psychiques. Le mur disparaît lorsque le dragon utilise à nouveau cette action d'antre ou lorsque le dragon meurt."
+      }
+    ]
   },
   {
     "slug": "dragon-bleu-adulte",
@@ -20002,7 +20091,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 86
+    "sourcePage": 86,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Effondrement du plafond",
+        "desc": "Une partie du plafond s'effondre au-dessus d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts contondants, est renversée et se retrouve ensevelie. La cible ensevelie est entravée et incapable de respirer ou de se relever. Une créature peut utiliser une action pour effectuer un test de Force DD 10 ; en cas de réussite, l'état d'ensevelissement de la cible prend fin."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      },
+      {
+        "name": "Arc de foudre",
+        "desc": "Un éclair forme une ligne large de 1,50 mètre entre deux surfaces solides de l'antre que le dragon peut voir. Elles doivent se trouver à 36 mètres ou moins du dragon et à 36 mètres ou moins l'une de l'autre. Chaque créature se trouvant sur cette ligne doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts de foudre."
+      }
+    ]
   },
   {
     "slug": "dragon-bleu-ancien",
@@ -20118,7 +20226,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-bleu-dragonnet",
@@ -20383,7 +20492,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 84
+    "sourcePage": 84,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Effondrement du plafond",
+        "desc": "Une partie du plafond s'effondre au-dessus d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts contondants, est renversée et se retrouve ensevelie. La cible ensevelie est entravée et incapable de respirer ou de se relever. Une créature peut utiliser une action pour effectuer un test de Force DD 10 ; en cas de réussite, l'état d'ensevelissement de la cible prend fin."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      },
+      {
+        "name": "Arc de foudre",
+        "desc": "Un éclair forme une ligne large de 1,50 mètre entre deux surfaces solides de l'antre que le dragon peut voir. Elles doivent se trouver à 36 mètres ou moins du dragon et à 36 mètres ou moins l'une de l'autre. Chaque créature se trouvant sur cette ligne doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts de foudre."
+      }
+    ]
   },
   {
     "slug": "dragon-d-airain-adulte",
@@ -20504,7 +20632,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 103
+    "sourcePage": 103,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Vent puissant",
+        "desc": "Un vent violent souffle autour du dragon. Chaque créature se trouvant dans un rayon de 18 mètres du dragon doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est repoussée de 4,50 mètres à l'écart du dragon et renversée. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      }
+    ]
   },
   {
     "slug": "dragon-d-airain-ancien",
@@ -20640,7 +20783,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-airain-dragonnet",
@@ -20921,7 +21065,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 102
+    "sourcePage": 102,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Vent puissant",
+        "desc": "Un vent violent souffle autour du dragon. Chaque créature se trouvant dans un rayon de 18 mètres du dragon doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est repoussée de 4,50 mètres à l'écart du dragon et renversée. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      }
+    ]
   },
   {
     "slug": "dragon-d-argent-adulte",
@@ -21045,7 +21204,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 107
+    "sourcePage": 107,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Vent glacial",
+        "desc": "Un vent d'un froid mordant souffle à travers l'antre, à proximité du dragon. Chaque créature se trouvant dans un rayon de 36 mètres du dragon doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle subit 5 (1d10) dégâts de froid. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      }
+    ]
   },
   {
     "slug": "dragon-d-argent-ancien",
@@ -21180,7 +21354,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-argent-dragonnet",
@@ -21462,7 +21637,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 106
+    "sourcePage": 106,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Vent glacial",
+        "desc": "Un vent d'un froid mordant souffle à travers l'antre, à proximité du dragon. Chaque créature se trouvant dans un rayon de 36 mètres du dragon doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle subit 5 (1d10) dégâts de froid. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      }
+    ]
   },
   {
     "slug": "dragon-d-ombre-rouge-jeune",
@@ -21689,7 +21879,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 123
+    "sourcePage": 123,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Vision du futur",
+        "desc": "Le dragon entrevoit le futur : il a l'avantage aux jets d'attaque, aux tests de caractéristique et aux jets de sauvegarde jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Bannissement onirique",
+        "desc": "Une créature que le dragon peut voir dans un rayon de 36 mètres de lui doit réussir un jet de sauvegarde de Charisme DD 15, sans quoi elle est bannie vers le plan des rêves, un autre plan d'existence que le dragon a imaginé. Pour s'en échapper, la créature doit utiliser son action pour effectuer un test de Charisme en opposition à celui du dragon. Si elle l'emporte, elle s'échappe du plan des rêves. Sinon, l'effet prend fin au compte d'initiative 20 du round suivant. Lorsque l'effet prend fin, la créature réapparaît dans l'espace qu'elle occupait, ou dans l'espace inoccupé le plus proche si celui-ci est occupé."
+      }
+    ]
   },
   {
     "slug": "dragon-d-or-ancien",
@@ -21829,7 +22034,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-d-or-dragonnet",
@@ -22128,7 +22334,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 120
+    "sourcePage": 120,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Vision du futur",
+        "desc": "Le dragon entrevoit le futur : il a l'avantage aux jets d'attaque, aux tests de caractéristique et aux jets de sauvegarde jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Bannissement onirique",
+        "desc": "Une créature que le dragon peut voir dans un rayon de 36 mètres de lui doit réussir un jet de sauvegarde de Charisme DD 15, sans quoi elle est bannie vers le plan des rêves, un autre plan d'existence que le dragon a imaginé. Pour s'en échapper, la créature doit utiliser son action pour effectuer un test de Charisme en opposition à celui du dragon. Si elle l'emporte, elle s'échappe du plan des rêves. Sinon, l'effet prend fin au compte d'initiative 20 du round suivant. Lorsque l'effet prend fin, la créature réapparaît dans l'espace qu'elle occupait, ou dans l'espace inoccupé le plus proche si celui-ci est occupé."
+      }
+    ]
   },
   {
     "slug": "dragon-de-bronze-adulte",
@@ -22253,7 +22474,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 113
+    "sourcePage": 113,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Claquement de tonnerre",
+        "desc": "Un claquement de tonnerre retentit en un point que le dragon peut voir dans un rayon de 36 mètres de lui. Chaque créature se trouvant dans un rayon de 6 mètres de ce point doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 5 (1d10) dégâts de tonnerre et est assourdie jusqu'à la fin de son tour suivant."
+      }
+    ]
   },
   {
     "slug": "dragon-de-bronze-ancien",
@@ -22389,7 +22625,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-bronze-dragonnet",
@@ -22680,7 +22917,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 111
+    "sourcePage": 111,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Claquement de tonnerre",
+        "desc": "Un claquement de tonnerre retentit en un point que le dragon peut voir dans un rayon de 36 mètres de lui. Chaque créature se trouvant dans un rayon de 6 mètres de ce point doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 5 (1d10) dégâts de tonnerre et est assourdie jusqu'à la fin de son tour suivant."
+      }
+    ]
   },
   {
     "slug": "dragon-de-cuivre-adulte",
@@ -22797,7 +23049,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 117
+    "sourcePage": 117,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Croissance épineuse",
+        "desc": "Le dragon choisit un point du sol qu'il peut voir dans un rayon de 36 mètres de lui. Des pointes de pierre jaillissent du sol dans un rayon de 6 mètres centré sur ce point. L'effet est sinon identique au sort croissance épineuse et dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Bourbier",
+        "desc": "Le dragon choisit une zone carrée de 3 mètres de côté au sol, qu'il peut voir dans un rayon de 36 mètres de lui. Le sol de cette zone se change en vase profonde de 90 centimètres. Chaque créature au sol dans la zone au moment de l'apparition de la vase doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle s'enfonce dans la vase et devient entravée. Une créature peut utiliser une action pour tenter un test de Force DD 15 ; en cas de réussite, elle se libère elle-même ou libère une autre créature à sa portée, mettant fin à l'état d'entrave. Se déplacer de 1,50 mètre dans la vase coûte 3 mètres de mouvement. Au compte d'initiative 20 du round suivant, la vase durcit et le DD de Force nécessaire pour s'en libérer passe à 20."
+      }
+    ]
   },
   {
     "slug": "dragon-de-cuivre-ancien",
@@ -22928,7 +23195,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-cuivre-dragonnet",
@@ -23205,7 +23473,22 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 116
+    "sourcePage": 116,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Croissance épineuse",
+        "desc": "Le dragon choisit un point du sol qu'il peut voir dans un rayon de 36 mètres de lui. Des pointes de pierre jaillissent du sol dans un rayon de 6 mètres centré sur ce point. L'effet est sinon identique au sort croissance épineuse et dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Bourbier",
+        "desc": "Le dragon choisit une zone carrée de 3 mètres de côté au sol, qu'il peut voir dans un rayon de 36 mètres de lui. Le sol de cette zone se change en vase profonde de 90 centimètres. Chaque créature au sol dans la zone au moment de l'apparition de la vase doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle s'enfonce dans la vase et devient entravée. Une créature peut utiliser une action pour tenter un test de Force DD 15 ; en cas de réussite, elle se libère elle-même ou libère une autre créature à sa portée, mettant fin à l'état d'entrave. Se déplacer de 1,50 mètre dans la vase coûte 3 mètres de mouvement. Au compte d'initiative 20 du round suivant, la vase durcit et le DD de Force nécessaire pour s'en libérer passe à 20."
+      }
+    ]
   },
   {
     "slug": "dragon-de-flammes-adulte",
@@ -23342,7 +23625,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 126
+    "sourcePage": 126,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-flammes-dragonnet",
@@ -23666,7 +23950,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 128
+    "sourcePage": 128,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-mithral-adulte",
@@ -23803,7 +24088,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 130
+    "sourcePage": 130,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-de-mithral-jeune",
@@ -24043,7 +24329,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 131
+    "sourcePage": 131,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-des-cavernes-adulte",
@@ -24175,7 +24462,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 133
+    "sourcePage": 133,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-des-cavernes-dragonnet",
@@ -24492,7 +24780,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 136
+    "sourcePage": 136,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vent-dragonnet",
@@ -24802,7 +25091,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 138
+    "sourcePage": 138,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vide-adulte",
@@ -24948,7 +25238,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 140
+    "sourcePage": 140,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-du-vide-dragonnet",
@@ -25296,7 +25587,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 142
+    "sourcePage": 142,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-feerique",
@@ -25503,7 +25795,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 144
+    "sourcePage": 144,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-marin-dragonnet",
@@ -25783,7 +26076,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 145
+    "sourcePage": 145,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-murene",
@@ -26006,7 +26300,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 90
+    "sourcePage": 90,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les masses d'eau visibles par le dragon dans un rayon de 36 mètres de lui déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'une telle masse d'eau doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée."
+      },
+      {
+        "name": "Nuage d'insectes",
+        "desc": "Un nuage d'insectes en essaim remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon choisit dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles et reste en place jusqu'à ce que le dragon le repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Le nuage est légèrement obscurci. Toute créature qui se trouve dans le nuage au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 10 (3d6) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le nuage subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Ténèbres magiques",
+        "desc": "Des ténèbres magiques s'étendent depuis un point que le dragon choisit dans un rayon de 18 mètres de lui, remplissant une sphère de 4,50 mètres de rayon jusqu'à ce que le dragon la repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Les ténèbres s'étendent dans les angles. Une créature dotée de vision dans le noir ne peut pas voir à travers ces ténèbres, et la lumière non magique ne peut pas les illuminer. Si une partie de la zone de l'effet chevauche une zone de lumière créée par un sort de niveau 2 ou inférieur, le sort qui a créé la lumière est dissipé."
+      }
+    ]
   },
   {
     "slug": "dragon-noir-ancien",
@@ -26126,7 +26439,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-noir-dragonnet",
@@ -26405,7 +26719,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 88
+    "sourcePage": 88,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les masses d'eau visibles par le dragon dans un rayon de 36 mètres de lui déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'une telle masse d'eau doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée."
+      },
+      {
+        "name": "Nuage d'insectes",
+        "desc": "Un nuage d'insectes en essaim remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon choisit dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles et reste en place jusqu'à ce que le dragon le repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Le nuage est légèrement obscurci. Toute créature qui se trouve dans le nuage au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 10 (3d6) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le nuage subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Ténèbres magiques",
+        "desc": "Des ténèbres magiques s'étendent depuis un point que le dragon choisit dans un rayon de 18 mètres de lui, remplissant une sphère de 4,50 mètres de rayon jusqu'à ce que le dragon la repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Les ténèbres s'étendent dans les angles. Une créature dotée de vision dans le noir ne peut pas voir à travers ces ténèbres, et la lumière non magique ne peut pas les illuminer. Si une partie de la zone de l'effet chevauche une zone de lumière créée par un sort de niveau 2 ou inférieur, le sort qui a créé la lumière est dissipé."
+      }
+    ]
   },
   {
     "slug": "dragon-rouge-adulte",
@@ -26518,7 +26851,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 94
+    "sourcePage": 94,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Éruption de magma",
+        "desc": "Du magma jaillit d'un point du sol situé dans un rayon de 36 mètres du dragon et visible par lui, créant un geyser haut de 6 mètres et d'un rayon de 1,50 mètre. Chaque créature se trouvant dans la zone du geyser doit effectuer un jet de sauvegarde de Dextérité DD 15 ; en cas d'échec, elle subit 21 (6d6) dégâts de feu, ou la moitié de ces dégâts seulement en cas de réussite."
+      },
+      {
+        "name": "Séisme",
+        "desc": "Un séisme ébranle l'antre dans un rayon de 18 mètres autour du dragon. Chaque créature autre que le dragon présente au sol dans cette zone doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle est renversée."
+      },
+      {
+        "name": "Nuage de gaz volcaniques",
+        "desc": "Des gaz volcaniques forment un nuage dans une sphère de 6 mètres de rayon, centrée sur un point situé dans un rayon de 36 mètres du dragon et visible par lui. La sphère s'étend dans les angles et sa zone est légèrement obscurcie. Elle dure jusqu'au compte d'initiative 20 du round suivant. Chaque créature qui commence son tour dans le nuage doit réussir un jet de sauvegarde de Constitution DD 13, sans quoi elle est empoisonnée jusqu'à la fin de son tour. Tandis qu'elle est empoisonnée de cette manière, une créature est incapable."
+      }
+    ]
   },
   {
     "slug": "dragon-rouge-ancien",
@@ -26633,7 +26985,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-rouge-dragonnet",
@@ -26898,7 +27251,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 92
+    "sourcePage": 92,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Éruption de magma",
+        "desc": "Du magma jaillit d'un point du sol situé dans un rayon de 36 mètres du dragon et visible par lui, créant un geyser haut de 6 mètres et d'un rayon de 1,50 mètre. Chaque créature se trouvant dans la zone du geyser doit effectuer un jet de sauvegarde de Dextérité DD 15 ; en cas d'échec, elle subit 21 (6d6) dégâts de feu, ou la moitié de ces dégâts seulement en cas de réussite."
+      },
+      {
+        "name": "Séisme",
+        "desc": "Un séisme ébranle l'antre dans un rayon de 18 mètres autour du dragon. Chaque créature autre que le dragon présente au sol dans cette zone doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle est renversée."
+      },
+      {
+        "name": "Nuage de gaz volcaniques",
+        "desc": "Des gaz volcaniques forment un nuage dans une sphère de 6 mètres de rayon, centrée sur un point situé dans un rayon de 36 mètres du dragon et visible par lui. La sphère s'étend dans les angles et sa zone est légèrement obscurcie. Elle dure jusqu'au compte d'initiative 20 du round suivant. Chaque créature qui commence son tour dans le nuage doit réussir un jet de sauvegarde de Constitution DD 13, sans quoi elle est empoisonnée jusqu'à la fin de son tour. Tandis qu'elle est empoisonnée de cette manière, une créature est incapable."
+      }
+    ]
   },
   {
     "slug": "dragon-vert-adulte",
@@ -27027,7 +27399,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 99
+    "sourcePage": 99,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Racines agrippantes",
+        "desc": "Des racines et des lianes agrippantes jaillissent dans un rayon de 6 mètres, centrées sur un point du sol que le dragon peut voir dans un rayon de 36 mètres de lui. Cette zone devient un terrain difficile, et chaque créature qui s'y trouve doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est entravée par les racines et les lianes. Une créature peut être libérée si elle ou une autre créature utilise une action pour effectuer un test de Force DD 15 avec succès. Les racines et les lianes se flétrissent lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Muraille d'épines",
+        "desc": "Un mur de fourrés enchevêtrés hérissés d'épines apparaît sur une surface solide située dans un rayon de 36 mètres du dragon. Le mur mesure jusqu'à 18 mètres de long, 3 mètres de haut et 1,50 mètre d'épaisseur, et il bloque la ligne de vue. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone doit effectuer un jet de sauvegarde de Dextérité DD 15. En cas d'échec, elle subit 18 (4d8) dégâts perforants et est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Une créature peut traverser le mur, quoique lentement et douloureusement : pour chaque 1,50 mètre parcouru à travers le mur, elle doit dépenser 6 mètres de mouvement. De plus, une créature qui se trouve dans l'espace du mur doit effectuer un jet de sauvegarde de Dextérité DD 15 une fois par round tant qu'elle est en contact avec le mur ; en cas d'échec, elle subit 18 (4d8) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Chaque section de 3 mètres du mur a une CA de 5, 15 points de vie, une vulnérabilité aux dégâts de feu, des résistances aux dégâts contondants et perforants et une immunité aux dégâts psychiques. Le mur se referme sur le sol lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Brouillard envoûtant",
+        "desc": "Un brouillard magique bouillonne autour d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Sagesse DD 15, sans quoi elle est charmée par le dragon jusqu'au compte d'initiative 20 du round suivant."
+      }
+    ]
   },
   {
     "slug": "dragon-vert-ancien",
@@ -27161,7 +27552,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "dragon-vert-dragonnet",
@@ -27456,7 +27848,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 96
+    "sourcePage": 96,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Racines agrippantes",
+        "desc": "Des racines et des lianes agrippantes jaillissent dans un rayon de 6 mètres, centrées sur un point du sol que le dragon peut voir dans un rayon de 36 mètres de lui. Cette zone devient un terrain difficile, et chaque créature qui s'y trouve doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est entravée par les racines et les lianes. Une créature peut être libérée si elle ou une autre créature utilise une action pour effectuer un test de Force DD 15 avec succès. Les racines et les lianes se flétrissent lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Muraille d'épines",
+        "desc": "Un mur de fourrés enchevêtrés hérissés d'épines apparaît sur une surface solide située dans un rayon de 36 mètres du dragon. Le mur mesure jusqu'à 18 mètres de long, 3 mètres de haut et 1,50 mètre d'épaisseur, et il bloque la ligne de vue. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone doit effectuer un jet de sauvegarde de Dextérité DD 15. En cas d'échec, elle subit 18 (4d8) dégâts perforants et est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Une créature peut traverser le mur, quoique lentement et douloureusement : pour chaque 1,50 mètre parcouru à travers le mur, elle doit dépenser 6 mètres de mouvement. De plus, une créature qui se trouve dans l'espace du mur doit effectuer un jet de sauvegarde de Dextérité DD 15 une fois par round tant qu'elle est en contact avec le mur ; en cas d'échec, elle subit 18 (4d8) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Chaque section de 3 mètres du mur a une CA de 5, 15 points de vie, une vulnérabilité aux dégâts de feu, des résistances aux dégâts contondants et perforants et une immunité aux dégâts psychiques. Le mur se referme sur le sol lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Brouillard envoûtant",
+        "desc": "Un brouillard magique bouillonne autour d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Sagesse DD 15, sans quoi elle est charmée par le dragon jusqu'au compte d'initiative 20 du round suivant."
+      }
+    ]
   },
   {
     "slug": "dragon-tortue",
@@ -28471,7 +28882,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 157
+    "sourcePage": 157,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "drakon",
@@ -31064,7 +31476,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "enfant-des-bruyeres",
@@ -36281,7 +36694,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 206
+    "sourcePage": 206,
+    "legendaryActionsPerTurn": 1
   },
   {
     "slug": "geant-obese",
@@ -40024,7 +40438,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 219
+    "sourcePage": 219,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "grand-singe",
@@ -40206,7 +40621,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 186
+    "sourcePage": 186,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "grell",
@@ -42127,7 +42543,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 232
+    "sourcePage": 232,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "gynosphinx",
@@ -42234,7 +42651,30 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le sphinx peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; il ne peut plus utiliser un effet avant d'avoir terminé un repos court ou un repos long."
+      },
+      {
+        "name": "Réinitialisation de l'initiative",
+        "desc": "Le flux du temps est altéré de sorte que chaque créature de l'antre doit relancer son initiative. Le sphinx peut choisir de ne pas la relancer."
+      },
+      {
+        "name": "Distorsion d'âge",
+        "desc": "Les effets du temps sont altérés de sorte que chaque créature de l'antre doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle vieillit ou rajeunit de 1d20 années (au choix du sphinx), sans jamais être plus jeune que 1 an. Un sort de restauration supérieure peut restaurer l'âge normal d'une créature."
+      },
+      {
+        "name": "Décalage temporel",
+        "desc": "Le flux du temps dans l'antre est altéré de sorte que tout ce qui s'y trouve avance ou recule jusqu'à 10 années dans le temps (au choix du sphinx). Seul le sphinx est immédiatement conscient de ce changement. Un sort de souhait peut rendre au lanceur et jusqu'à sept autres créatures désignées par lui leur époque normale."
+      },
+      {
+        "name": "Déplacement planaire",
+        "desc": "Le sphinx se téléporte, lui-même et jusqu'à sept autres créatures qu'il peut voir dans son antre, vers un autre plan d'existence. Une fois hors de son antre, le sphinx ne peut plus utiliser d'actions d'antre, mais il peut retourner dans son antre par une action bonus à son tour, en emmenant jusqu'à sept créatures avec lui."
+      }
+    ]
   },
   {
     "slug": "habitant-de-leng",
@@ -42983,7 +43423,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 237
+    "sourcePage": 237,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "hezrou",
@@ -45383,7 +45824,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 204
+    "sourcePage": 204,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "hundun",
@@ -48108,7 +48550,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 259
+    "sourcePage": 259,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "kot-bayun",
@@ -48292,7 +48735,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 196
+    "sourcePage": 196,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le kraken utilise une action d'antre pour produire l'un des effets magiques suivants."
+      },
+      {
+        "name": "Courant puissant",
+        "desc": "Un courant puissant traverse l'antre du kraken. Chaque créature se trouvant dans un rayon de 18 mètres du kraken doit réussir un jet de sauvegarde de Force DD 23, sans quoi elle est repoussée jusqu'à 18 mètres à l'écart du kraken. En cas de réussite, la créature est repoussée de 3 mètres à l'écart du kraken."
+      },
+      {
+        "name": "Vulnérabilité à la foudre",
+        "desc": "Les créatures présentes dans l'eau dans un rayon de 18 mètres du kraken ont une vulnérabilité aux dégâts de foudre jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Eau électrifiée",
+        "desc": "L'eau de l'antre du kraken devient électriquement chargée. Toutes les créatures se trouvant dans un rayon de 36 mètres du kraken doivent effectuer un jet de sauvegarde de Constitution DD 23 ; en cas d'échec, elles subissent 10 (3d6) dégâts de foudre, ou la moitié de ces dégâts seulement en cas de réussite."
+      }
+    ]
   },
   {
     "slug": "kuo-toa",
@@ -49586,7 +50048,26 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 202
+    "sourcePage": 202,
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), la liche peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; elle ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Récupération d'emplacement",
+        "desc": "La liche lance un d8 et régagne un emplacement de sort de ce niveau ou inférieur. Si elle n'a aucun emplacement de sort dépensé de ce niveau ou inférieur, rien ne se produit."
+      },
+      {
+        "name": "Cordon d'énergie négative",
+        "desc": "La liche cible une créature qu'elle peut voir dans un rayon de 9 mètres d'elle. Un cordon crépitant d'énergie négative relie la liche à la cible. Chaque fois que la liche subit des dégâts, la cible doit effectuer un jet de sauvegarde de Constitution DD 18. En cas d'échec, la liche subit la moitié des dégâts (arrondie vers le bas) et la cible subit les dégâts restants. Ce lien dure jusqu'au compte d'initiative 20 du round suivant ou jusqu'à ce que la liche ou la cible ne soit plus dans l'antre de la liche."
+      },
+      {
+        "name": "Esprits de l'antre",
+        "desc": "La liche appelle les esprits des créatures mortes dans son antre. Ces apparitions se matérialisent et attaquent une créature que la liche peut voir dans un rayon de 18 mètres d'elle. La cible doit réussir un jet de sauvegarde de Constitution DD 18 ; en cas d'échec, elle subit 52 (15d6) dégâts nécrotiques, ou la moitié de ces dégâts seulement en cas de réussite. Les apparitions disparaissent ensuite."
+      }
+    ]
   },
   {
     "slug": "liche-canine",
@@ -49764,7 +50245,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 204
+    "sourcePage": 204,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "lief-lipsiege",
@@ -52144,7 +52626,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 102
+    "sourcePage": 102,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "mammouth",
@@ -54553,7 +55036,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 90
+    "sourcePage": 90,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "medazur-a-defenses",
@@ -57120,7 +57604,8 @@
     "sourcePage": 226,
     "damageVulnerabilities": [
       "feu"
-    ]
+    ],
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "momie-venimeuse",
@@ -59558,7 +60043,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 8
+    "sourcePage": 8,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "nikolai-wachter",
@@ -66258,7 +66744,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 92
+    "sourcePage": 92,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "quadrone",
@@ -67646,7 +68133,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 180
+    "sourcePage": 180,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "reine-des-neiges",
@@ -67764,7 +68252,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 182
+    "sourcePage": 182,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "reine-des-sorcieres",
@@ -67890,7 +68379,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 184
+    "sourcePage": 184,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "rejeton-d-akyishigal",
@@ -69016,7 +69506,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 188
+    "sourcePage": 188,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-des-ours",
@@ -69140,7 +69631,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 190
+    "sourcePage": 190,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-des-rats",
@@ -69343,7 +69835,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 192
+    "sourcePage": 192,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "roi-reine-lezard",
@@ -71557,6 +72050,25 @@
     "sourcePage": null,
     "damageVulnerabilities": [
       "feu"
+    ],
+    "legendaryActionsPerTurn": 3,
+    "lairActions": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le seigneur momie utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Localisation des vivants",
+        "desc": "Chaque mort-vivant de l'antre peut localiser avec précision chaque créature vivante se trouvant à 36 mètres ou moins de lui, jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Résistance à la répulsion",
+        "desc": "Chaque mort-vivant de l'antre a l'avantage aux jets de sauvegarde contre les effets de répulsion des morts-vivants, jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Douleur incantatoire",
+        "desc": "Jusqu'au compte d'initiative 20 du round suivant, toute créature autre qu'un mort-vivant qui tente de lancer un sort de niveau 4 ou inférieur dans l'antre du seigneur momie est secouée par la douleur. La créature peut choisir une autre action, mais si elle tente de lancer le sort, elle doit effectuer un jet de sauvegarde de Constitution DD 16. En cas d'échec, elle subit 1d6 dégâts nécrotiques par niveau du sort, et le sort n'a aucun effet et est gaspillé."
+      }
     ]
   },
   {
@@ -73489,7 +74001,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 28
+    "sourcePage": 28,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sorcelueur",
@@ -73913,7 +74426,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 261
+    "sourcePage": 261,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sphinx-gynosphinx",
@@ -74011,7 +74525,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 263
+    "sourcePage": 263,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "sphinx-gypsosphinx",
@@ -74128,7 +74643,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 369
+    "sourcePage": 369,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "spinosaure",
@@ -74226,7 +74742,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 119
+    "sourcePage": 119,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "spinosaure-jeune",
@@ -75090,7 +75607,8 @@
       }
     ],
     "source": "Malédiction de Strahd",
-    "sourcePage": 240
+    "sourcePage": 240,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "strahd-zombie",
@@ -76359,7 +76877,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 271
+    "sourcePage": 271,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "templier-mecaforge",
@@ -78083,7 +78602,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 386
+    "sourcePage": 386,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "totivillus",
@@ -78217,7 +78737,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 104
+    "sourcePage": 104,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "traqueur-invisible",
@@ -78990,7 +79511,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "tyrannoeil",
@@ -79107,7 +79629,8 @@
       }
     ],
     "source": "AideDD",
-    "sourcePage": null
+    "sourcePage": null,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "tyrannosaure",
@@ -79544,7 +80067,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 391
+    "sourcePage": 391,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "urwin-martikov",
@@ -80063,7 +80587,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 395
+    "sourcePage": 395,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampire",
@@ -80181,7 +80706,8 @@
       }
     ],
     "source": "Créatures & Oppositions",
-    "sourcePage": 279
+    "sourcePage": 279,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampire-umbral",
@@ -80402,7 +80928,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 426
+    "sourcePage": 426,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "vampirien",
@@ -84882,7 +85409,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 414
+    "sourcePage": 414,
+    "legendaryActionsPerTurn": 3
   },
   {
     "slug": "zimwi",
@@ -85173,7 +85701,8 @@
       }
     ],
     "source": "Livre des monstres",
-    "sourcePage": 416
+    "sourcePage": 416,
+    "legendaryActionsPerTurn": 1
   },
   {
     "slug": "zmey-bebecephale",

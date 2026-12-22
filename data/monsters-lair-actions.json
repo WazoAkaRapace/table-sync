@@ -1,0 +1,926 @@
+{
+  "dragon-rouge-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Éruption de magma",
+        "desc": "Du magma jaillit d'un point du sol situé dans un rayon de 36 mètres du dragon et visible par lui, créant un geyser haut de 6 mètres et d'un rayon de 1,50 mètre. Chaque créature se trouvant dans la zone du geyser doit effectuer un jet de sauvegarde de Dextérité DD 15 ; en cas d'échec, elle subit 21 (6d6) dégâts de feu, ou la moitié de ces dégâts seulement en cas de réussite."
+      },
+      {
+        "name": "Séisme",
+        "desc": "Un séisme ébranle l'antre dans un rayon de 18 mètres autour du dragon. Chaque créature autre que le dragon présente au sol dans cette zone doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle est renversée."
+      },
+      {
+        "name": "Nuage de gaz volcaniques",
+        "desc": "Des gaz volcaniques forment un nuage dans une sphère de 6 mètres de rayon, centrée sur un point situé dans un rayon de 36 mètres du dragon et visible par lui. La sphère s'étend dans les angles et sa zone est légèrement obscurcie. Elle dure jusqu'au compte d'initiative 20 du round suivant. Chaque créature qui commence son tour dans le nuage doit réussir un jet de sauvegarde de Constitution DD 13, sans quoi elle est empoisonnée jusqu'à la fin de son tour. Tandis qu'elle est empoisonnée de cette manière, une créature est incapable."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Magma Eruption",
+        "desc": "Magma erupts from a point on the ground the dragon can see within 120 feet of it, creating a 20-foot-high, 5-foot-radius geyser. Each creature in the geyser's area must make a DC 15 Dexterity saving throw, taking 21 (6d6) fire damage on a failed save, or half as much damage on a successful one."
+      },
+      {
+        "name": "Tremor",
+        "desc": "A tremor shakes the lair in a 60-foot radius around the dragon. Each creature other than the dragon on the ground in that area must succeed on a DC 15 Dexterity saving throw or be knocked prone."
+      },
+      {
+        "name": "Volcanic Gas Cloud",
+        "desc": "Volcanic gases form a cloud in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The sphere spreads around corners, and its area is lightly obscured. It lasts until initiative count 20 on the next round. Each creature that starts its turn in the cloud must succeed on a DC 13 Constitution saving throw or be poisoned until the end of its turn. While poisoned in this way, a creature is incapacitated."
+      }
+    ]
+  },
+  "dragon-rouge-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Éruption de magma",
+        "desc": "Du magma jaillit d'un point du sol situé dans un rayon de 36 mètres du dragon et visible par lui, créant un geyser haut de 6 mètres et d'un rayon de 1,50 mètre. Chaque créature se trouvant dans la zone du geyser doit effectuer un jet de sauvegarde de Dextérité DD 15 ; en cas d'échec, elle subit 21 (6d6) dégâts de feu, ou la moitié de ces dégâts seulement en cas de réussite."
+      },
+      {
+        "name": "Séisme",
+        "desc": "Un séisme ébranle l'antre dans un rayon de 18 mètres autour du dragon. Chaque créature autre que le dragon présente au sol dans cette zone doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle est renversée."
+      },
+      {
+        "name": "Nuage de gaz volcaniques",
+        "desc": "Des gaz volcaniques forment un nuage dans une sphère de 6 mètres de rayon, centrée sur un point situé dans un rayon de 36 mètres du dragon et visible par lui. La sphère s'étend dans les angles et sa zone est légèrement obscurcie. Elle dure jusqu'au compte d'initiative 20 du round suivant. Chaque créature qui commence son tour dans le nuage doit réussir un jet de sauvegarde de Constitution DD 13, sans quoi elle est empoisonnée jusqu'à la fin de son tour. Tandis qu'elle est empoisonnée de cette manière, une créature est incapable."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Magma Eruption",
+        "desc": "Magma erupts from a point on the ground the dragon can see within 120 feet of it, creating a 20-foot-high, 5-foot-radius geyser. Each creature in the geyser's area must make a DC 15 Dexterity saving throw, taking 21 (6d6) fire damage on a failed save, or half as much damage on a successful one."
+      },
+      {
+        "name": "Tremor",
+        "desc": "A tremor shakes the lair in a 60-foot radius around the dragon. Each creature other than the dragon on the ground in that area must succeed on a DC 15 Dexterity saving throw or be knocked prone."
+      },
+      {
+        "name": "Volcanic Gas Cloud",
+        "desc": "Volcanic gases form a cloud in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The sphere spreads around corners, and its area is lightly obscured. It lasts until initiative count 20 on the next round. Each creature that starts its turn in the cloud must succeed on a DC 13 Constitution saving throw or be poisoned until the end of its turn. While poisoned in this way, a creature is incapacitated."
+      }
+    ]
+  },
+  "dragon-noir-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les masses d'eau visibles par le dragon dans un rayon de 36 mètres de lui déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'une telle masse d'eau doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée."
+      },
+      {
+        "name": "Nuage d'insectes",
+        "desc": "Un nuage d'insectes en essaim remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon choisit dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles et reste en place jusqu'à ce que le dragon le repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Le nuage est légèrement obscurci. Toute créature qui se trouve dans le nuage au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 10 (3d6) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le nuage subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Ténèbres magiques",
+        "desc": "Des ténèbres magiques s'étendent depuis un point que le dragon choisit dans un rayon de 18 mètres de lui, remplissant une sphère de 4,50 mètres de rayon jusqu'à ce que le dragon la repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Les ténèbres s'étendent dans les angles. Une créature dotée de vision dans le noir ne peut pas voir à travers ces ténèbres, et la lumière non magique ne peut pas les illuminer. Si une partie de la zone de l'effet chevauche une zone de lumière créée par un sort de niveau 2 ou inférieur, le sort qui a créé la lumière est dissipé."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Grasping Tide",
+        "desc": "Pools of water that the dragon can see within 120 feet of it surge outward in a grasping tide. Any creature on the ground within 20 feet of such a pool must succeed on a DC 15 Strength saving throw or be pulled up to 20 feet into the water and knocked prone."
+      },
+      {
+        "name": "Insect Swarm Cloud",
+        "desc": "A cloud of swarming insects fills a 20-foot-radius sphere centered on a point the dragon chooses within 120 feet of it. The cloud spreads around corners and remains until the dragon dismisses it as an action, uses this lair action again, or dies. The cloud is lightly obscured. Any creature in the cloud when it appears must make on a DC 15 Constitution saving throw, taking 10 (3d6) piercing damage on a failed save, or half as much damage on a successful one. A creature that ends its turn in the cloud takes 10 (3d6) piercing damage."
+      },
+      {
+        "name": "Magical Darkness",
+        "desc": "Magical darkness spreads from a point the dragon chooses within 60 feet of it, filling a 15-foot-radius sphere until the dragon dismisses it as an action, uses this lair action again, or dies. The darkness spreads around corners. A creature with darkvision can't see through this darkness, and nonmagical light can't illuminate it. If any of the effect's area overlaps with an area of light created by a spell of 2nd level or lower, the spell that created the light is dispelled."
+      }
+    ]
+  },
+  "dragon-noir-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les masses d'eau visibles par le dragon dans un rayon de 36 mètres de lui déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'une telle masse d'eau doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée."
+      },
+      {
+        "name": "Nuage d'insectes",
+        "desc": "Un nuage d'insectes en essaim remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon choisit dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles et reste en place jusqu'à ce que le dragon le repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Le nuage est légèrement obscurci. Toute créature qui se trouve dans le nuage au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 10 (3d6) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le nuage subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Ténèbres magiques",
+        "desc": "Des ténèbres magiques s'étendent depuis un point que le dragon choisit dans un rayon de 18 mètres de lui, remplissant une sphère de 4,50 mètres de rayon jusqu'à ce que le dragon la repousse par une action, qu'il utilise à nouveau cette action d'antre ou qu'il meure. Les ténèbres s'étendent dans les angles. Une créature dotée de vision dans le noir ne peut pas voir à travers ces ténèbres, et la lumière non magique ne peut pas les illuminer. Si une partie de la zone de l'effet chevauche une zone de lumière créée par un sort de niveau 2 ou inférieur, le sort qui a créé la lumière est dissipé."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Grasping Tide",
+        "desc": "Pools of water that the dragon can see within 120 feet of it surge outward in a grasping tide. Any creature on the ground within 20 feet of such a pool must succeed on a DC 15 Strength saving throw or be pulled up to 20 feet into the water and knocked prone."
+      },
+      {
+        "name": "Insect Swarm Cloud",
+        "desc": "A cloud of swarming insects fills a 20-foot-radius sphere centered on a point the dragon chooses within 120 feet of it. The cloud spreads around corners and remains until the dragon dismisses it as an action, uses this lair action again, or dies. The cloud is lightly obscured. Any creature in the cloud when it appears must make on a DC 15 Constitution saving throw, taking 10 (3d6) piercing damage on a failed save, or half as much damage on a successful one. A creature that ends its turn in the cloud takes 10 (3d6) piercing damage."
+      },
+      {
+        "name": "Magical Darkness",
+        "desc": "Magical darkness spreads from a point the dragon chooses within 60 feet of it, filling a 15-foot-radius sphere until the dragon dismisses it as an action, uses this lair action again, or dies. The darkness spreads around corners. A creature with darkvision can't see through this darkness, and nonmagical light can't illuminate it. If any of the effect's area overlaps with an area of light created by a spell of 2nd level or lower, the spell that created the light is dispelled."
+      }
+    ]
+  },
+  "dragon-bleu-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Effondrement du plafond",
+        "desc": "Une partie du plafond s'effondre au-dessus d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts contondants, est renversée et se retrouve ensevelie. La cible ensevelie est entravée et incapable de respirer ou de se relever. Une créature peut utiliser une action pour effectuer un test de Force DD 10 ; en cas de réussite, l'état d'ensevelissement de la cible prend fin."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      },
+      {
+        "name": "Arc de foudre",
+        "desc": "Un éclair forme une ligne large de 1,50 mètre entre deux surfaces solides de l'antre que le dragon peut voir. Elles doivent se trouver à 36 mètres ou moins du dragon et à 36 mètres ou moins l'une de l'autre. Chaque créature se trouvant sur cette ligne doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts de foudre."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Collapsing Ceiling",
+        "desc": "Part of the ceiling collapses above one creature that the dragon can see within 120 feet of it. The creature must succeed on a DC 15 Dexterity saving throw or take 10 (3d6) bludgeoning damage and be knocked prone and buried. The buried target is restrained and unable to breathe or stand up. A creature can take an action to make a DC 10 Strength check, ending the buried state on a success."
+      },
+      {
+        "name": "Sand Cloud",
+        "desc": "A cloud of sand swirls about in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The cloud spreads around corners. Each creature in the cloud must succeed on a DC 15 Constitution saving throw or be blinded for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+      },
+      {
+        "name": "Arcing Lightning",
+        "desc": "Lightning arcs, forming a 5-foot-wide line between two of the lair's solid surfaces that the dragon can see. They must be within 120 feet of the dragon and 120 feet of each other. Each creature in that line must succeed on a DC 15 Dexterity saving throw or take 10 (3d6) lightning damage."
+      }
+    ]
+  },
+  "dragon-bleu-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Effondrement du plafond",
+        "desc": "Une partie du plafond s'effondre au-dessus d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts contondants, est renversée et se retrouve ensevelie. La cible ensevelie est entravée et incapable de respirer ou de se relever. Une créature peut utiliser une action pour effectuer un test de Force DD 10 ; en cas de réussite, l'état d'ensevelissement de la cible prend fin."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      },
+      {
+        "name": "Arc de foudre",
+        "desc": "Un éclair forme une ligne large de 1,50 mètre entre deux surfaces solides de l'antre que le dragon peut voir. Elles doivent se trouver à 36 mètres ou moins du dragon et à 36 mètres ou moins l'une de l'autre. Chaque créature se trouvant sur cette ligne doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle subit 10 (3d6) dégâts de foudre."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Collapsing Ceiling",
+        "desc": "Part of the ceiling collapses above one creature that the dragon can see within 120 feet of it. The creature must succeed on a DC 15 Dexterity saving throw or take 10 (3d6) bludgeoning damage and be knocked prone and buried. The buried target is restrained and unable to breathe or stand up. A creature can take an action to make a DC 10 Strength check, ending the buried state on a success."
+      },
+      {
+        "name": "Sand Cloud",
+        "desc": "A cloud of sand swirls about in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The cloud spreads around corners. Each creature in the cloud must succeed on a DC 15 Constitution saving throw or be blinded for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+      },
+      {
+        "name": "Arcing Lightning",
+        "desc": "Lightning arcs, forming a 5-foot-wide line between two of the lair's solid surfaces that the dragon can see. They must be within 120 feet of the dragon and 120 feet of each other. Each creature in that line must succeed on a DC 15 Dexterity saving throw or take 10 (3d6) lightning damage."
+      }
+    ]
+  },
+  "dragon-vert-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Racines agrippantes",
+        "desc": "Des racines et des lianes agrippantes jaillissent dans un rayon de 6 mètres, centrées sur un point du sol que le dragon peut voir dans un rayon de 36 mètres de lui. Cette zone devient un terrain difficile, et chaque créature qui s'y trouve doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est entravée par les racines et les lianes. Une créature peut être libérée si elle ou une autre créature utilise une action pour effectuer un test de Force DD 15 avec succès. Les racines et les lianes se flétrissent lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Muraille d'épines",
+        "desc": "Un mur de fourrés enchevêtrés hérissés d'épines apparaît sur une surface solide située dans un rayon de 36 mètres du dragon. Le mur mesure jusqu'à 18 mètres de long, 3 mètres de haut et 1,50 mètre d'épaisseur, et il bloque la ligne de vue. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone doit effectuer un jet de sauvegarde de Dextérité DD 15. En cas d'échec, elle subit 18 (4d8) dégâts perforants et est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Une créature peut traverser le mur, quoique lentement et douloureusement : pour chaque 1,50 mètre parcouru à travers le mur, elle doit dépenser 6 mètres de mouvement. De plus, une créature qui se trouve dans l'espace du mur doit effectuer un jet de sauvegarde de Dextérité DD 15 une fois par round tant qu'elle est en contact avec le mur ; en cas d'échec, elle subit 18 (4d8) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Chaque section de 3 mètres du mur a une CA de 5, 15 points de vie, une vulnérabilité aux dégâts de feu, des résistances aux dégâts contondants et perforants et une immunité aux dégâts psychiques. Le mur se referme sur le sol lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Brouillard envoûtant",
+        "desc": "Un brouillard magique bouillonne autour d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Sagesse DD 15, sans quoi elle est charmée par le dragon jusqu'au compte d'initiative 20 du round suivant."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Grasping Roots and Vines",
+        "desc": "Grasping roots and vines erupt in a 20-foot radius centered on a point on the ground that the dragon can see within 120 feet of it. That area becomes difficult terrain, and each creature there must succeed on a DC 15 Strength saving throw or be restrained by the roots and vines. A creature can be freed if it or another creature takes an action to make a DC 15 Strength check and succeeds. The roots and vines wilt away when the dragon uses this lair action again or when the dragon dies."
+      },
+      {
+        "name": "Bramble Wall",
+        "desc": "A wall of tangled brush bristling with thorns springs into existence on a solid surface within 120 feet of the dragon. The wall is up to 60 feet long, 10 feet high, and 5 feet thick, and it blocks line of sight. When the wall appears, each creature in its area must make a DC 15 Dexterity saving throw. A creature that fails the save takes 18 (4d8) piercing damage and is pushed 5 feet out of the wall's space, appearing on whichever side of the wall it wants. A creature can move through the wall, albeit slowly and painfully. For every 1 foot a creature travels through the wall, it must spend 4 feet of movement. Furthermore, a creature in the wall's space must make a DC 15 Dexterity saving throw once each round it's in contact with the wall, taking 18 (4d8) piercing damage on a failed save, or half as much damage on a successful one. Each 10-foot section of wall has AC 5, 15 hit points, vulnerability to fire damage, resistance to bludgeoning and piercing damage, and immunity to psychic damage. The wall sinks back into the ground when the dragon uses this lair action again or when the dragon dies."
+      },
+      {
+        "name": "Beguiling Fog",
+        "desc": "Magical fog billows around one creature the dragon can see within 120 feet of it. The creature must succeed on a DC 15 Wisdom saving throw or be charmed by the dragon until initiative count 20 on the next round."
+      }
+    ]
+  },
+  "dragon-vert-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Racines agrippantes",
+        "desc": "Des racines et des lianes agrippantes jaillissent dans un rayon de 6 mètres, centrées sur un point du sol que le dragon peut voir dans un rayon de 36 mètres de lui. Cette zone devient un terrain difficile, et chaque créature qui s'y trouve doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est entravée par les racines et les lianes. Une créature peut être libérée si elle ou une autre créature utilise une action pour effectuer un test de Force DD 15 avec succès. Les racines et les lianes se flétrissent lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Muraille d'épines",
+        "desc": "Un mur de fourrés enchevêtrés hérissés d'épines apparaît sur une surface solide située dans un rayon de 36 mètres du dragon. Le mur mesure jusqu'à 18 mètres de long, 3 mètres de haut et 1,50 mètre d'épaisseur, et il bloque la ligne de vue. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone doit effectuer un jet de sauvegarde de Dextérité DD 15. En cas d'échec, elle subit 18 (4d8) dégâts perforants et est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Une créature peut traverser le mur, quoique lentement et douloureusement : pour chaque 1,50 mètre parcouru à travers le mur, elle doit dépenser 6 mètres de mouvement. De plus, une créature qui se trouve dans l'espace du mur doit effectuer un jet de sauvegarde de Dextérité DD 15 une fois par round tant qu'elle est en contact avec le mur ; en cas d'échec, elle subit 18 (4d8) dégâts perforants, ou la moitié de ces dégâts seulement en cas de réussite. Chaque section de 3 mètres du mur a une CA de 5, 15 points de vie, une vulnérabilité aux dégâts de feu, des résistances aux dégâts contondants et perforants et une immunité aux dégâts psychiques. Le mur se referme sur le sol lorsque le dragon utilise à nouveau cette action d'antre ou lorsqu'il meurt."
+      },
+      {
+        "name": "Brouillard envoûtant",
+        "desc": "Un brouillard magique bouillonne autour d'une créature que le dragon peut voir dans un rayon de 36 mètres de lui. La créature doit réussir un jet de sauvegarde de Sagesse DD 15, sans quoi elle est charmée par le dragon jusqu'au compte d'initiative 20 du round suivant."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Grasping Roots and Vines",
+        "desc": "Grasping roots and vines erupt in a 20-foot radius centered on a point on the ground that the dragon can see within 120 feet of it. That area becomes difficult terrain, and each creature there must succeed on a DC 15 Strength saving throw or be restrained by the roots and vines. A creature can be freed if it or another creature takes an action to make a DC 15 Strength check and succeeds. The roots and vines wilt away when the dragon uses this lair action again or when the dragon dies."
+      },
+      {
+        "name": "Bramble Wall",
+        "desc": "A wall of tangled brush bristling with thorns springs into existence on a solid surface within 120 feet of the dragon. The wall is up to 60 feet long, 10 feet high, and 5 feet thick, and it blocks line of sight. When the wall appears, each creature in its area must make a DC 15 Dexterity saving throw. A creature that fails the save takes 18 (4d8) piercing damage and is pushed 5 feet out of the wall's space, appearing on whichever side of the wall it wants. A creature can move through the wall, albeit slowly and painfully. For every 1 foot a creature travels through the wall, it must spend 4 feet of movement. Furthermore, a creature in the wall's space must make a DC 15 Dexterity saving throw once each round it's in contact with the wall, taking 18 (4d8) piercing damage on a failed save, or half as much damage on a successful one. Each 10-foot section of wall has AC 5, 15 hit points, vulnerability to fire damage, resistance to bludgeoning and piercing damage, and immunity to psychic damage. The wall sinks back into the ground when the dragon uses this lair action again or when the dragon dies."
+      },
+      {
+        "name": "Beguiling Fog",
+        "desc": "Magical fog billows around one creature the dragon can see within 120 feet of it. The creature must succeed on a DC 15 Wisdom saving throw or be charmed by the dragon until initiative count 20 on the next round."
+      }
+    ]
+  },
+  "dragon-blanc-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Brouillard givrant",
+        "desc": "Un brouillard givrant remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le brouillard s'étend dans les angles et sa zone est fortement obscurcie. Chaque créature qui se trouve dans le brouillard au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 10 ; en cas d'échec, elle subit 10 (3d6) dégâts de froid, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le brouillard subit 10 (3d6) dégâts de froid. Un vent d'au moins 32 kilomètres par heure disperse le brouillard. Sinon, le brouillard dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Éclats de glace",
+        "desc": "Des éclats de glace dentelés tombent du plafond et frappent jusqu'à trois créatures situées en dessous, que le dragon peut voir dans un rayon de 36 mètres de lui. Le dragon effectue un jet d'attaque à distance (+7 pour toucher) contre chaque cible. En cas de touche, la cible subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Mur de glace",
+        "desc": "Le dragon crée un mur de glace opaque sur une surface solide qu'il peut voir dans un rayon de 36 mètres de lui. Le mur peut mesurer jusqu'à 9 mètres de long, 9 mètres de haut et 30 centimètres d'épaisseur. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Chaque section de 3 mètres du mur a une CA de 5, 30 points de vie, une vulnérabilité aux dégâts de feu et une immunité aux dégâts d'acide, de froid, nécrotiques, de poison et psychiques. Le mur disparaît lorsque le dragon utilise à nouveau cette action d'antre ou lorsque le dragon meurt."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Freezing Fog",
+        "desc": "Freezing fog fills a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The fog spreads around corners, and its area is heavily obscured. Each creature in the fog when it appears must make a DC 10 Constitution saving throw, taking 10 (3d6) cold damage on a failed save, or half as much damage on a successful one. A creature that ends its turn in the fog takes 10 (3d6) cold damage. A wind of at least 20 miles per hour disperses the fog. The fog otherwise lasts until the dragon uses this lair action again or until the dragon dies."
+      },
+      {
+        "name": "Ice Shards",
+        "desc": "Jagged ice shards fall from the ceiling, striking up to three creatures underneath that the dragon can see within 120 feet of it. The dragon makes one ranged attack roll (+7 to hit) against each target. On a hit, the target takes 10 (3d6) piercing damage."
+      },
+      {
+        "name": "Wall of Ice",
+        "desc": "The dragon creates an opaque wall of ice on a solid surface it can see within 120 feet of it. The wall can be up to 30 feet long, 30 feet high, and 1 foot thick. When the wall appears, each creature within its area is pushed 5 feet out of the wall's space; appearing on whichever side of the wall it wants. Each 10-foot section of the wall has AC 5, 30 hit points, vulnerability to fire damage, and immunity to acid, cold, necrotic, poison, and psychic damage. The wall disappears when the dragon uses this lair action again or when the dragon dies."
+      }
+    ]
+  },
+  "dragon-blanc-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Brouillard givrant",
+        "desc": "Un brouillard givrant remplit une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le brouillard s'étend dans les angles et sa zone est fortement obscurcie. Chaque créature qui se trouve dans le brouillard au moment de son apparition doit effectuer un jet de sauvegarde de Constitution DD 10 ; en cas d'échec, elle subit 10 (3d6) dégâts de froid, ou la moitié de ces dégâts seulement en cas de réussite. Une créature qui termine son tour dans le brouillard subit 10 (3d6) dégâts de froid. Un vent d'au moins 32 kilomètres par heure disperse le brouillard. Sinon, le brouillard dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Éclats de glace",
+        "desc": "Des éclats de glace dentelés tombent du plafond et frappent jusqu'à trois créatures situées en dessous, que le dragon peut voir dans un rayon de 36 mètres de lui. Le dragon effectue un jet d'attaque à distance (+7 pour toucher) contre chaque cible. En cas de touche, la cible subit 10 (3d6) dégâts perforants."
+      },
+      {
+        "name": "Mur de glace",
+        "desc": "Le dragon crée un mur de glace opaque sur une surface solide qu'il peut voir dans un rayon de 36 mètres de lui. Le mur peut mesurer jusqu'à 9 mètres de long, 9 mètres de haut et 30 centimètres d'épaisseur. Lorsque le mur apparaît, chaque créature se trouvant dans sa zone est repoussée de 1,50 mètre hors de l'espace du mur, apparaissant du côté du mur de son choix. Chaque section de 3 mètres du mur a une CA de 5, 30 points de vie, une vulnérabilité aux dégâts de feu et une immunité aux dégâts d'acide, de froid, nécrotiques, de poison et psychiques. Le mur disparaît lorsque le dragon utilise à nouveau cette action d'antre ou lorsque le dragon meurt."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Freezing Fog",
+        "desc": "Freezing fog fills a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The fog spreads around corners, and its area is heavily obscured. Each creature in the fog when it appears must make a DC 10 Constitution saving throw, taking 10 (3d6) cold damage on a failed save, or half as much damage on a successful one. A creature that ends its turn in the fog takes 10 (3d6) cold damage. A wind of at least 20 miles per hour disperses the fog. The fog otherwise lasts until the dragon uses this lair action again or until the dragon dies."
+      },
+      {
+        "name": "Ice Shards",
+        "desc": "Jagged ice shards fall from the ceiling, striking up to three creatures underneath that the dragon can see within 120 feet of it. The dragon makes one ranged attack roll (+7 to hit) against each target. On a hit, the target takes 10 (3d6) piercing damage."
+      },
+      {
+        "name": "Wall of Ice",
+        "desc": "The dragon creates an opaque wall of ice on a solid surface it can see within 120 feet of it. The wall can be up to 30 feet long, 30 feet high, and 1 foot thick. When the wall appears, each creature within its area is pushed 5 feet out of the wall's space; appearing on whichever side of the wall it wants. Each 10-foot section of the wall has AC 5, 30 hit points, vulnerability to fire damage, and immunity to acid, cold, necrotic, poison, and psychic damage. The wall disappears when the dragon uses this lair action again or when the dragon dies."
+      }
+    ]
+  },
+  "dragon-d-or-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Vision du futur",
+        "desc": "Le dragon entrevoit le futur : il a l'avantage aux jets d'attaque, aux tests de caractéristique et aux jets de sauvegarde jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Bannissement onirique",
+        "desc": "Une créature que le dragon peut voir dans un rayon de 36 mètres de lui doit réussir un jet de sauvegarde de Charisme DD 15, sans quoi elle est bannie vers le plan des rêves, un autre plan d'existence que le dragon a imaginé. Pour s'en échapper, la créature doit utiliser son action pour effectuer un test de Charisme en opposition à celui du dragon. Si elle l'emporte, elle s'échappe du plan des rêves. Sinon, l'effet prend fin au compte d'initiative 20 du round suivant. Lorsque l'effet prend fin, la créature réapparaît dans l'espace qu'elle occupait, ou dans l'espace inoccupé le plus proche si celui-ci est occupé."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Glimpse the Future",
+        "desc": "The dragon glimpses the future, so it has advantage on attack rolls, ability checks, and saving throws until initiative count 20 on the next round."
+      },
+      {
+        "name": "Dream Banishment",
+        "desc": "One creature the dragon can see within 120 feet of it must succeed on a DC 15 Charisma saving throw or be banished to a dream plane, a different plane of existence the dragon has imagined into being. To escape, the creature must use its action to make a Charisma check contested by the dragon's. If the creature wins, it escapes the dream plane. Otherwise, the effect ends on initiative count 20 on the next round. When the effect ends, the creature reappears in the space it left or in the nearest unoccupied space if that one is occupied."
+      }
+    ]
+  },
+  "dragon-d-or-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Vision du futur",
+        "desc": "Le dragon entrevoit le futur : il a l'avantage aux jets d'attaque, aux tests de caractéristique et aux jets de sauvegarde jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Bannissement onirique",
+        "desc": "Une créature que le dragon peut voir dans un rayon de 36 mètres de lui doit réussir un jet de sauvegarde de Charisme DD 15, sans quoi elle est bannie vers le plan des rêves, un autre plan d'existence que le dragon a imaginé. Pour s'en échapper, la créature doit utiliser son action pour effectuer un test de Charisme en opposition à celui du dragon. Si elle l'emporte, elle s'échappe du plan des rêves. Sinon, l'effet prend fin au compte d'initiative 20 du round suivant. Lorsque l'effet prend fin, la créature réapparaît dans l'espace qu'elle occupait, ou dans l'espace inoccupé le plus proche si celui-ci est occupé."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects; the dragon can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Glimpse the Future",
+        "desc": "The dragon glimpses the future, so it has advantage on attack rolls, ability checks, and saving throws until initiative count 20 on the next round."
+      },
+      {
+        "name": "Dream Banishment",
+        "desc": "One creature the dragon can see within 120 feet of it must succeed on a DC 15 Charisma saving throw or be banished to a dream plane, a different plane of existence the dragon has imagined into being. To escape, the creature must use its action to make a Charisma check contested by the dragon's. If the creature wins, it escapes the dream plane. Otherwise, the effect ends on initiative count 20 on the next round. When the effect ends, the creature reappears in the space it left or in the nearest unoccupied space if that one is occupied."
+      }
+    ]
+  },
+  "dragon-d-airain-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Vent puissant",
+        "desc": "Un vent violent souffle autour du dragon. Chaque créature se trouvant dans un rayon de 18 mètres du dragon doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est repoussée de 4,50 mètres à l'écart du dragon et renversée. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Strong Wind",
+        "desc": "A strong wind blows around the dragon. Each creature within 60 feet of the dragon must succeed on a DC 15 Strength saving throw or be pushed 15 feet away from the dragon and knocked prone. Gases and vapors are dispersed by the wind, and unprotected flames are extinguished. Protected flames; such as lanterns, have a 50 percent chance of being extinguished."
+      },
+      {
+        "name": "Sand Cloud",
+        "desc": "A cloud of sand swirls about in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The cloud spreads around corners. Each creature in it must succeed on a DC 15 Constitution saving throw or be blinded for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+      }
+    ]
+  },
+  "dragon-d-airain-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Vent puissant",
+        "desc": "Un vent violent souffle autour du dragon. Chaque créature se trouvant dans un rayon de 18 mètres du dragon doit réussir un jet de sauvegarde de Force DD 15, sans quoi elle est repoussée de 4,50 mètres à l'écart du dragon et renversée. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      },
+      {
+        "name": "Nuage de sable",
+        "desc": "Un nuage de sable tourbillonne dans une sphère de 6 mètres de rayon, centrée sur un point que le dragon peut voir dans un rayon de 36 mètres de lui. Le nuage s'étend dans les angles. Chaque créature se trouvant dans le nuage doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle est aveuglée pendant 1 minute. Une créature peut retenter le jet de sauvegarde à la fin de chacun de ses tours ; en cas de réussite, l'effet qui la touche prend fin."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Strong Wind",
+        "desc": "A strong wind blows around the dragon. Each creature within 60 feet of the dragon must succeed on a DC 15 Strength saving throw or be pushed 15 feet away from the dragon and knocked prone. Gases and vapors are dispersed by the wind, and unprotected flames are extinguished. Protected flames; such as lanterns, have a 50 percent chance of being extinguished."
+      },
+      {
+        "name": "Sand Cloud",
+        "desc": "A cloud of sand swirls about in a 20-foot-radius sphere centered on a point the dragon can see within 120 feet of it. The cloud spreads around corners. Each creature in it must succeed on a DC 15 Constitution saving throw or be blinded for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+      }
+    ]
+  },
+  "dragon-de-bronze-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Claquement de tonnerre",
+        "desc": "Un claquement de tonnerre retentit en un point que le dragon peut voir dans un rayon de 36 mètres de lui. Chaque créature se trouvant dans un rayon de 6 mètres de ce point doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 5 (1d10) dégâts de tonnerre et est assourdie jusqu'à la fin de son tour suivant."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Create Fog",
+        "desc": "The dragon creates fog as though it had cast the fog cloud spell. The fog lasts until initiative count 20 on the next round."
+      },
+      {
+        "name": "Thunderclap",
+        "desc": "A thunderclap originates at a point the dragon can see within 120 feet of it. Each creature within a 20-foot radius centered on that point must make a DC 15 Constitution saving throw or take 5 (1d10) thunder damage and be deafened until the end of its next turn."
+      }
+    ]
+  },
+  "dragon-de-bronze-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Claquement de tonnerre",
+        "desc": "Un claquement de tonnerre retentit en un point que le dragon peut voir dans un rayon de 36 mètres de lui. Chaque créature se trouvant dans un rayon de 6 mètres de ce point doit effectuer un jet de sauvegarde de Constitution DD 15 ; en cas d'échec, elle subit 5 (1d10) dégâts de tonnerre et est assourdie jusqu'à la fin de son tour suivant."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Create Fog",
+        "desc": "The dragon creates fog as though it had cast the fog cloud spell. The fog lasts until initiative count 20 on the next round."
+      },
+      {
+        "name": "Thunderclap",
+        "desc": "A thunderclap originates at a point the dragon can see within 120 feet of it. Each creature within a 20-foot radius centered on that point must make a DC 15 Constitution saving throw or take 5 (1d10) thunder damage and be deafened until the end of its next turn."
+      }
+    ]
+  },
+  "dragon-de-cuivre-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Croissance épineuse",
+        "desc": "Le dragon choisit un point du sol qu'il peut voir dans un rayon de 36 mètres de lui. Des pointes de pierre jaillissent du sol dans un rayon de 6 mètres centré sur ce point. L'effet est sinon identique au sort croissance épineuse et dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Bourbier",
+        "desc": "Le dragon choisit une zone carrée de 3 mètres de côté au sol, qu'il peut voir dans un rayon de 36 mètres de lui. Le sol de cette zone se change en vase profonde de 90 centimètres. Chaque créature au sol dans la zone au moment de l'apparition de la vase doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle s'enfonce dans la vase et devient entravée. Une créature peut utiliser une action pour tenter un test de Force DD 15 ; en cas de réussite, elle se libère elle-même ou libère une autre créature à sa portée, mettant fin à l'état d'entrave. Se déplacer de 1,50 mètre dans la vase coûte 3 mètres de mouvement. Au compte d'initiative 20 du round suivant, la vase durcit et le DD de Force nécessaire pour s'en libérer passe à 20."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Spike Growth",
+        "desc": "The dragon chooses a point on the ground that it can see within 120 feet of it. Stone spikes sprout from the ground in a 20-foot radius centered on that point. The effect is otherwise identical to the spike growth spell and lasts until the dragon uses this lair action again or until the dragon dies."
+      },
+      {
+        "name": "Deep Mud",
+        "desc": "The dragon chooses a 10-foot-square area on the ground that it can see within 120 feet of it. The ground in that area turns into 3-foot-deep mud. Each creature on the ground in that area when the mud appears must succeed on a DC 15 Dexterity saving throw or sink into the mud and become restrained. A creature can take an action to attempt a DC 15 Strength check, freeing itself or another creature within its reach and ending the restrained condition on a success. Moving 1 foot in the mud costs 2 feet of movement. On initiative count 20 on the next round, the mud hardens, and the Strength DC to work free increases to 20."
+      }
+    ]
+  },
+  "dragon-de-cuivre-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Croissance épineuse",
+        "desc": "Le dragon choisit un point du sol qu'il peut voir dans un rayon de 36 mètres de lui. Des pointes de pierre jaillissent du sol dans un rayon de 6 mètres centré sur ce point. L'effet est sinon identique au sort croissance épineuse et dure jusqu'à ce que le dragon utilise à nouveau cette action d'antre ou jusqu'à sa mort."
+      },
+      {
+        "name": "Bourbier",
+        "desc": "Le dragon choisit une zone carrée de 3 mètres de côté au sol, qu'il peut voir dans un rayon de 36 mètres de lui. Le sol de cette zone se change en vase profonde de 90 centimètres. Chaque créature au sol dans la zone au moment de l'apparition de la vase doit réussir un jet de sauvegarde de Dextérité DD 15, sans quoi elle s'enfonce dans la vase et devient entravée. Une créature peut utiliser une action pour tenter un test de Force DD 15 ; en cas de réussite, elle se libère elle-même ou libère une autre créature à sa portée, mettant fin à l'état d'entrave. Se déplacer de 1,50 mètre dans la vase coûte 3 mètres de mouvement. Au compte d'initiative 20 du round suivant, la vase durcit et le DD de Force nécessaire pour s'en libérer passe à 20."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Spike Growth",
+        "desc": "The dragon chooses a point on the ground that it can see within 120 feet of it. Stone spikes sprout from the ground in a 20-foot radius centered on that point. The effect is otherwise identical to the spike growth spell and lasts until the dragon uses this lair action again or until the dragon dies."
+      },
+      {
+        "name": "Deep Mud",
+        "desc": "The dragon chooses a 10-foot-square area on the ground that it can see within 120 feet of it. The ground in that area turns into 3-foot-deep mud. Each creature on the ground in that area when the mud appears must succeed on a DC 15 Dexterity saving throw or sink into the mud and become restrained. A creature can take an action to attempt a DC 15 Strength check, freeing itself or another creature within its reach and ending the restrained condition on a success. Moving 1 foot in the mud costs 2 feet of movement. On initiative count 20 on the next round, the mud hardens, and the Strength DC to work free increases to 20."
+      }
+    ]
+  },
+  "dragon-d-argent-adulte": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Vent glacial",
+        "desc": "Un vent d'un froid mordant souffle à travers l'antre, à proximité du dragon. Chaque créature se trouvant dans un rayon de 36 mètres du dragon doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle subit 5 (1d10) dégâts de froid. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Create Fog",
+        "desc": "The dragon creates fog as if it had cast the fog cloud spell. The fog lasts until initiative count 20 on the next round."
+      },
+      {
+        "name": "Frigid Wind",
+        "desc": "A blisteringly cold wind blows through the lair near the dragon. Each creature within 120 feet of the dragon must succeed on a DC 15 Constitution saving throw or take 5 (1d10) cold damage. Gases and vapors are dispersed by the wind, and unprotected flames are extinguished. Protected flames, such as lanterns, have a 50 percent chance of being extinguished."
+      }
+    ]
+  },
+  "dragon-d-argent-venerable": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le dragon utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Création de brume",
+        "desc": "Le dragon crée de la brume comme s'il avait lancé le sort nuage de brume. La brume dure jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Vent glacial",
+        "desc": "Un vent d'un froid mordant souffle à travers l'antre, à proximité du dragon. Chaque créature se trouvant dans un rayon de 36 mètres du dragon doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle subit 5 (1d10) dégâts de froid. Le vent disperse les gaz et les vapeurs, et éteint les flammes non protégées. Les flammes protégées, telles que les lanternes, ont 50 % de chances de s'éteindre."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the dragon takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Create Fog",
+        "desc": "The dragon creates fog as if it had cast the fog cloud spell. The fog lasts until initiative count 20 on the next round."
+      },
+      {
+        "name": "Frigid Wind",
+        "desc": "A blisteringly cold wind blows through the lair near the dragon. Each creature within 120 feet of the dragon must succeed on a DC 15 Constitution saving throw or take 5 (1d10) cold damage. Gases and vapors are dispersed by the wind, and unprotected flames are extinguished. Protected flames, such as lanterns, have a 50 percent chance of being extinguished."
+      }
+    ]
+  },
+  "aboleth": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "En combattant dans son antre, l'aboleth peut invoquer la magie ambiante pour utiliser des actions d'antre. Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), l'aboleth utilise une action d'antre pour produire l'un des effets suivants."
+      },
+      {
+        "name": "Force fantasmale",
+        "desc": "L'aboleth lance force fantasmale (aucune composante requise) sur un nombre quelconque de créatures qu'il peut voir dans un rayon de 18 mètres de lui. Tandis qu'il maintient sa concentration sur cet effet, l'aboleth ne peut pas utiliser d'autres actions d'antre. Si une cible réussit son jet de sauvegarde ou si l'effet prend fin pour elle, elle devient immunisée à l'action d'antre force fantasmale de l'aboleth pendant les 24 heures suivantes, même si une telle créature peut choisir d'être affectée."
+      },
+      {
+        "name": "Marée saisissante",
+        "desc": "Les bassins d'eau situés dans un rayon de 27 mètres de l'aboleth déferlent en une marée agrippante. Toute créature au sol se trouvant à 6 mètres ou moins d'un tel bassin doit réussir un jet de sauvegarde de Force DD 14, sans quoi elle est tirée jusqu'à 6 mètres dans l'eau et renversée. L'aboleth ne peut pas réutiliser cette action d'antre avant d'en avoir utilisé une autre."
+      },
+      {
+        "name": "Colère de l'eau",
+        "desc": "L'eau de l'antre de l'aboleth devient magiquement le conduit de sa rage. L'aboleth peut cibler un nombre quelconque de créatures qu'il peut voir dans une telle eau, dans un rayon de 27 mètres de lui. Une cible doit réussir un jet de sauvegarde de Sagesse DD 14, sans quoi elle subit 7 (2d6) dégâts psychiques. L'aboleth ne peut pas réutiliser cette action d'antre avant d'en avoir utilisé une autre."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "When fighting inside its lair, an aboleth can invoke the ambient magic to take lair actions. On initiative count 20 (losing initiative ties), the aboleth takes a lair action to cause one of the following effects:"
+      },
+      {
+        "name": "Phantasmal Force",
+        "desc": "The aboleth casts phantasmal force (no components required) on any number of creatures it can see within 60 feet of it. While maintaining concentration on this effect, the aboleth can't take other lair actions. If a target succeeds on the saving throw or if the effect ends for it, the target is immune to the aboleth's phantasmal force lair action for the next 24 hours, although such a creature can choose to be affected."
+      },
+      {
+        "name": "Grasping Tide",
+        "desc": "Pools of water within 90 feet of the aboleth surge outward in a grasping tide. Any creature on the ground within 20 feet of such a pool must succeed on a DC 14 Strength saving throw or be pulled up to 20 feet into the water and knocked prone. The aboleth can't use this lair action again until it has used a different one."
+      },
+      {
+        "name": "Rage of the Water",
+        "desc": "Water in the aboleth's lair magically becomes a conduit for the creature's rage. The aboleth can target any number of creatures it can see in such water within 90 feet of it. A target must succeed on a DC 14 Wisdom saving throw or take 7 (2d6) psychic damage. The aboleth can't use this lair action again until it has used a different one."
+      }
+    ]
+  },
+  "kraken": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le kraken utilise une action d'antre pour produire l'un des effets magiques suivants."
+      },
+      {
+        "name": "Courant puissant",
+        "desc": "Un courant puissant traverse l'antre du kraken. Chaque créature se trouvant dans un rayon de 18 mètres du kraken doit réussir un jet de sauvegarde de Force DD 23, sans quoi elle est repoussée jusqu'à 18 mètres à l'écart du kraken. En cas de réussite, la créature est repoussée de 3 mètres à l'écart du kraken."
+      },
+      {
+        "name": "Vulnérabilité à la foudre",
+        "desc": "Les créatures présentes dans l'eau dans un rayon de 18 mètres du kraken ont une vulnérabilité aux dégâts de foudre jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Eau électrifiée",
+        "desc": "L'eau de l'antre du kraken devient électriquement chargée. Toutes les créatures se trouvant dans un rayon de 36 mètres du kraken doivent effectuer un jet de sauvegarde de Constitution DD 23 ; en cas d'échec, elles subissent 10 (3d6) dégâts de foudre, ou la moitié de ces dégâts seulement en cas de réussite."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the kraken takes a lair action to cause one of the following magical effects:"
+      },
+      {
+        "name": "Strong Current",
+        "desc": "A strong current moves through the kraken's lair. Each creature within 60 feet of the kraken must succeed on a DC 23 Strength saving throw or be pushed up to 60 feet away from the kraken. On a success, the creature is pushed 10 feet away from the kraken."
+      },
+      {
+        "name": "Lightning Vulnerability",
+        "desc": "Creatures in the water within 60 feet of the kraken have vulnerability to lightning damage until initiative count 20 on the next round."
+      },
+      {
+        "name": "Charged Water",
+        "desc": "The water in the kraken's lair becomes electrically charged. All creatures within 120 feet of the kraken must succeed on a DC 23 Constitution saving throw, taking 10 (3d6) lightning damage on a failed save, or half as much damage on a successful one."
+      }
+    ]
+  },
+  "liche": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), la liche peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; elle ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Récupération d'emplacement",
+        "desc": "La liche lance un d8 et régagne un emplacement de sort de ce niveau ou inférieur. Si elle n'a aucun emplacement de sort dépensé de ce niveau ou inférieur, rien ne se produit."
+      },
+      {
+        "name": "Cordon d'énergie négative",
+        "desc": "La liche cible une créature qu'elle peut voir dans un rayon de 9 mètres d'elle. Un cordon crépitant d'énergie négative relie la liche à la cible. Chaque fois que la liche subit des dégâts, la cible doit effectuer un jet de sauvegarde de Constitution DD 18. En cas d'échec, la liche subit la moitié des dégâts (arrondie vers le bas) et la cible subit les dégâts restants. Ce lien dure jusqu'au compte d'initiative 20 du round suivant ou jusqu'à ce que la liche ou la cible ne soit plus dans l'antre de la liche."
+      },
+      {
+        "name": "Esprits de l'antre",
+        "desc": "La liche appelle les esprits des créatures mortes dans son antre. Ces apparitions se matérialisent et attaquent une créature que la liche peut voir dans un rayon de 18 mètres d'elle. La cible doit réussir un jet de sauvegarde de Constitution DD 18 ; en cas d'échec, elle subit 52 (15d6) dégâts nécrotiques, ou la moitié de ces dégâts seulement en cas de réussite. Les apparitions disparaissent ensuite."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the lich can take a lair action to cause one of the following magical effects; the lich can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Spell Slot Recovery",
+        "desc": "The lich rolls a d8 and regains a spell slot of that level or lower. If it has no spent spell slots of that level or lower, nothing happens."
+      },
+      {
+        "name": "Cord of Negative Energy",
+        "desc": "The lich targets one creature it can see within 30 feet of it. A crackling cord of negative energy tethers the lich to the target. Whenever the lich takes damage, the target must make a DC 18 Constitution saving throw. On a failed save, the lich takes half the damage (rounded down), and the target takes the remaining damage. This tether lasts until initiative count 20 on the next round or until the lich or the target is no longer in the lich's lair."
+      },
+      {
+        "name": "Spirits of the Lair",
+        "desc": "The lich calls forth the spirits of creatures that died in its lair. These apparitions materialize and attack one creature that the lich can see within 60 feet of it. The target must succeed on a DC 18 Constitution saving throw, taking 52 (15d6) necrotic damage on a failed save, or half as much damage on a success. The apparitions then disappear."
+      }
+    ]
+  },
+  "seigneur-momie": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le seigneur momie utilise une action d'antre pour produire l'un des effets suivants ; il ne peut pas utiliser le même effet deux rounds de suite."
+      },
+      {
+        "name": "Localisation des vivants",
+        "desc": "Chaque mort-vivant de l'antre peut localiser avec précision chaque créature vivante se trouvant à 36 mètres ou moins de lui, jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Résistance à la répulsion",
+        "desc": "Chaque mort-vivant de l'antre a l'avantage aux jets de sauvegarde contre les effets de répulsion des morts-vivants, jusqu'au compte d'initiative 20 du round suivant."
+      },
+      {
+        "name": "Douleur incantatoire",
+        "desc": "Jusqu'au compte d'initiative 20 du round suivant, toute créature autre qu'un mort-vivant qui tente de lancer un sort de niveau 4 ou inférieur dans l'antre du seigneur momie est secouée par la douleur. La créature peut choisir une autre action, mais si elle tente de lancer le sort, elle doit effectuer un jet de sauvegarde de Constitution DD 16. En cas d'échec, elle subit 1d6 dégâts nécrotiques par niveau du sort, et le sort n'a aucun effet et est gaspillé."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the mummy lord takes a lair action to cause one of the following effects; the mummy lord can't use the same effect two rounds in a row:"
+      },
+      {
+        "name": "Pinpoint the Living",
+        "desc": "Each undead creature in the lair can pinpoint the location of each living creature within 120 feet of it until initiative count 20 on the next round."
+      },
+      {
+        "name": "Resistance to Turning",
+        "desc": "Each undead in the lair has advantage on saving throws against effects that turn undead until initiative count 20 on the next round."
+      },
+      {
+        "name": "Painful Casting",
+        "desc": "Until initiative count 20 on the next round, any non-undead creature that tries to cast a spell of 4th level or lower in the mummy lord's lair is wracked with pain. The creature can choose another action, but if it tries to cast the spell, it must make a DC 16 Constitution saving throw. On a failed save, it takes 1d6 necrotic damage per level of the spell, and the spell has no effect and is wasted."
+      }
+    ]
+  },
+  "androsphinx": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le sphinx peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; il ne peut plus utiliser un effet avant d'avoir terminé un repos court ou un repos long."
+      },
+      {
+        "name": "Réinitialisation de l'initiative",
+        "desc": "Le flux du temps est altéré de sorte que chaque créature de l'antre doit relancer son initiative. Le sphinx peut choisir de ne pas la relancer."
+      },
+      {
+        "name": "Distorsion d'âge",
+        "desc": "Les effets du temps sont altérés de sorte que chaque créature de l'antre doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle vieillit ou rajeunit de 1d20 années (au choix du sphinx), sans jamais être plus jeune que 1 an. Un sort de restauration supérieure peut restaurer l'âge normal d'une créature."
+      },
+      {
+        "name": "Décalage temporel",
+        "desc": "Le flux du temps dans l'antre est altéré de sorte que tout ce qui s'y trouve avance ou recule jusqu'à 10 années dans le temps (au choix du sphinx). Seul le sphinx est immédiatement conscient de ce changement. Un sort de souhait peut rendre au lanceur et jusqu'à sept autres créatures désignées par lui leur époque normale."
+      },
+      {
+        "name": "Déplacement planaire",
+        "desc": "Le sphinx se téléporte, lui-même et jusqu'à sept autres créatures qu'il peut voir dans son antre, vers un autre plan d'existence. Une fois hors de son antre, le sphinx ne peut plus utiliser d'actions d'antre, mais il peut retourner dans son antre par une action bonus à son tour, en emmenant jusqu'à sept créatures avec lui."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the sphinx can take a lair action to cause one of the following magical effects; the sphinx can't use an effect again until it finishes a short or long rest:"
+      },
+      {
+        "name": "Initiative Reroll",
+        "desc": "The flow of time is altered such that every creature in the lair must reroll initiative. The sphinx can choose not to reroll."
+      },
+      {
+        "name": "Age Shift",
+        "desc": "The effects of time are altered such that every creature in the lair must succeed on a DC 15 Constitution saving throw or become 1d20 years older or younger (the sphinx's choice), but never any younger than 1 year old. A greater restoration spell can restore a creature's age to normal."
+      },
+      {
+        "name": "Time Warp",
+        "desc": "The flow of time within the lair is altered such that everything within moves up to 10 years forward or backward (sphinx's choice). Only the sphinx is immediately aware of the time change. A wish spell can return the caster and up to seven other creatures designated by the caster to their normal time."
+      },
+      {
+        "name": "Planar Shift",
+        "desc": "The sphinx shifts itself and up to seven other creatures it can see within in its lair to another plane of existence. Once outside its lair, the sphinx can't use lair actions, but it can return to its lair as a bonus action on its turn, taking up to seven creatures with it."
+      }
+    ]
+  },
+  "gynosphinx": {
+    "fr": [
+      {
+        "name": "Initiative 20",
+        "desc": "Sur un compte d'initiative de 20 (en perdant les égalités d'initiative), le sphinx peut utiliser une action d'antre pour produire l'un des effets magiques suivants ; il ne peut plus utiliser un effet avant d'avoir terminé un repos court ou un repos long."
+      },
+      {
+        "name": "Réinitialisation de l'initiative",
+        "desc": "Le flux du temps est altéré de sorte que chaque créature de l'antre doit relancer son initiative. Le sphinx peut choisir de ne pas la relancer."
+      },
+      {
+        "name": "Distorsion d'âge",
+        "desc": "Les effets du temps sont altérés de sorte que chaque créature de l'antre doit réussir un jet de sauvegarde de Constitution DD 15, sans quoi elle vieillit ou rajeunit de 1d20 années (au choix du sphinx), sans jamais être plus jeune que 1 an. Un sort de restauration supérieure peut restaurer l'âge normal d'une créature."
+      },
+      {
+        "name": "Décalage temporel",
+        "desc": "Le flux du temps dans l'antre est altéré de sorte que tout ce qui s'y trouve avance ou recule jusqu'à 10 années dans le temps (au choix du sphinx). Seul le sphinx est immédiatement conscient de ce changement. Un sort de souhait peut rendre au lanceur et jusqu'à sept autres créatures désignées par lui leur époque normale."
+      },
+      {
+        "name": "Déplacement planaire",
+        "desc": "Le sphinx se téléporte, lui-même et jusqu'à sept autres créatures qu'il peut voir dans son antre, vers un autre plan d'existence. Une fois hors de son antre, le sphinx ne peut plus utiliser d'actions d'antre, mais il peut retourner dans son antre par une action bonus à son tour, en emmenant jusqu'à sept créatures avec lui."
+      }
+    ],
+    "en": [
+      {
+        "name": "Initiative count 20",
+        "desc": "On initiative count 20 (losing initiative ties), the sphinx can take a lair action to cause one of the following magical effects; the sphinx can't use an effect again until it finishes a short or long rest:"
+      },
+      {
+        "name": "Initiative Reroll",
+        "desc": "The flow of time is altered such that every creature in the lair must reroll initiative. The sphinx can choose not to reroll."
+      },
+      {
+        "name": "Age Shift",
+        "desc": "The effects of time are altered such that every creature in the lair must succeed on a DC 15 Constitution saving throw or become 1d20 years older or younger (the sphinx's choice), but never any younger than 1 year old. A greater restoration spell can restore a creature's age to normal."
+      },
+      {
+        "name": "Time Warp",
+        "desc": "The flow of time within the lair is altered such that everything within moves up to 10 years forward or backward (sphinx's choice). Only the sphinx is immediately aware of the time change. A wish spell can return the caster and up to seven other creatures designated by the caster to their normal time."
+      },
+      {
+        "name": "Planar Shift",
+        "desc": "The sphinx shifts itself and up to seven other creatures it can see within in its lair to another plane of existence. Once outside its lair, the sphinx can't use lair actions, but it can return to its lair as a bonus action on its turn, taking up to seven creatures with it."
+      }
+    ]
+  }
+}

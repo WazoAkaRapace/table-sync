@@ -73,6 +73,10 @@ function draftToMonster(draft: MonsterDraft): Monster {
     legendaryActions: draft.legendaryActions
       .filter((e) => e.name.trim() && e.text.trim())
       .map((e) => ({ name: e.name, desc: e.text, ...parseMonsterActionCombatInfo(e.text) })),
+    legendaryActionsPerTurn: payload.legendaryActionsPerTurn ?? null,
+    lairActions: draft.lairActions
+      .filter((e) => e.name.trim() && e.text.trim())
+      .map((e) => ({ name: e.name, desc: e.text, ...parseMonsterActionCombatInfo(e.text) })),
     origin: 'custom',
   };
 }

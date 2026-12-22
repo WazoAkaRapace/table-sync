@@ -6338,6 +6338,32 @@ export function parseMonsterActionCombatInfo(desc: string): {
   return out;
 }
 
+/**
+ * Extrait le nombre d'actions légendaires par tour de l'intro de la section
+ * « Actions légendaires » d'un bloc FR (« Le dragon peut effectuer 3 actions
+ * légendaires… », « peut faire trois actions légendaires parmi… »). Le
+ * PREMIER énoncé gagne (l'intro précise souvent « une seule action légendaire
+ * peut être choisie à la fois ») ; hors bornes 1-10 → null.
+ */
+export function parseMonsterLegendaryActionsPerTurn(intro: string): number | null {
+  const m = /(\d+|un|une|deux|trois|quatre|cinq|six|sept)\s+actions?\s+l[ée]gendaires?/i.exec(
+    intro,
+  );
+  if (!m) return null;
+  const words: Record<string, number> = {
+    un: 1,
+    une: 1,
+    deux: 2,
+    trois: 3,
+    quatre: 4,
+    cinq: 5,
+    six: 6,
+    sept: 7,
+  };
+  const n = Number(m[1]) || (words[m[1].toLowerCase()] ?? NaN);
+  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
+}
+
 export interface MonsterSkill {
   name: string;
   isExpert: boolean;
@@ -6375,6 +6401,11 @@ export interface Monster {
   traits: MonsterAction[];
   actions: MonsterAction[];
   legendaryActions: MonsterAction[];
+  /** Nombre d'actions légendaires par tour (« 3 par tour » du bloc SRD) —
+   *  null = non renseigné. */
+  legendaryActionsPerTurn: number | null;
+  /** Actions d'antre (lair actions) — section propre du bloc de stats. */
+  lairActions: MonsterAction[];
   /** 'custom' = créé par le MD du groupe (badge « monstre de la table »). */
   origin?: 'srd' | 'custom';
 }

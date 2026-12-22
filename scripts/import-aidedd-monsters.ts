@@ -18,11 +18,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseMonsterLegendaryActionsPerTurn } from '@table-sync/shared';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 
-const AIDEDD_MONSTER = (slug: string) =>
+export const AIDEDD_MONSTER = (slug: string) =>
   `https://www.aidedd.org/dnd/monstres.php?vf=${encodeURIComponent(slug)}`;
 
 const UA = 'DnDInventoryApp/1.0 (monster-importer)';
@@ -66,6 +67,7 @@ interface SeedMonster {
   traits: MonsterAction[];
   actions: MonsterAction[];
   legendaryActions: MonsterAction[];
+  legendaryActionsPerTurn?: number | null;
   source: string;
   sourcePage: number | null;
 }
@@ -649,6 +651,10 @@ export function parseMonsterPage(slug: string, html: string): ParseResult {
   const actions = parseSectionEntries(actionsHtml);
   const legendaryActions = parseSectionEntries(legendaryHtml);
   for (const la of legendaryActions) parseLegendaryCost(la);
+  // Le compte par tour vit dans l'INTRO de la section (texte avant la
+  // première entrée en gras).
+  const legendaryIntro = stripTags(legendaryHtml.split(/<strong>/i)[0] ?? '');
+  const legendaryActionsPerTurn = parseMonsterLegendaryActionsPerTurn(legendaryIntro);
 
   const monster: SeedMonster = {
     slug,
@@ -676,6 +682,7 @@ export function parseMonsterPage(slug: string, html: string): ParseResult {
     traits,
     actions,
     legendaryActions,
+    legendaryActionsPerTurn,
     source: 'AideDD',
     sourcePage: null,
   };
@@ -684,7 +691,7 @@ export function parseMonsterPage(slug: string, html: string): ParseResult {
 
 // ---------- Networking ----------
 
-async function fetchText(url: string): Promise<string> {
+export async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: { 'User-Agent': UA, 'Accept-Language': 'fr-FR,fr;q=0.9' },
     signal: AbortSignal.timeout(TIMEOUT_MS),

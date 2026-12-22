@@ -317,6 +317,12 @@ interface SeedMonster {
   traits: SeedMonsterAction[];
   actions: SeedMonsterAction[];
   legendaryActions: SeedMonsterAction[];
+  /** « 3 par tour » du bloc SRD — absent du seed 2026-12 (sources FR sans
+   *  compte structuré), servi null tant que les sources ne le portent pas. */
+  legendaryActionsPerTurn?: number | null;
+  /** Actions d'antre — même statut : la section arrive au modèle sans données
+   *  seedées, un futur amendement par slug les remplira. */
+  lairActions?: SeedMonsterAction[];
   source: string;
   sourcePage: number | null;
 }
@@ -328,13 +334,13 @@ const MONSTER_INSERT = `
     speed_json, abilities_json, saving_throws_json, skills_json, languages_json,
     challenge_rating, xp, senses, telepathy,
     damage_vulnerabilities_json, damage_resistances_json, damage_immunities_json, condition_immunities_json,
-    traits_json, actions_json, legendary_actions_json, source, overlay_en
+    traits_json, actions_json, legendary_actions_json, legendary_actions_per_turn, lair_actions_json, source, overlay_en
   ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?
   )
   ON CONFLICT(slug) DO UPDATE SET
@@ -368,6 +374,8 @@ const MONSTER_INSERT = `
     traits_json = excluded.traits_json,
     actions_json = excluded.actions_json,
     legendary_actions_json = excluded.legendary_actions_json,
+    legendary_actions_per_turn = excluded.legendary_actions_per_turn,
+    lair_actions_json = excluded.lair_actions_json,
     source = excluded.source,
     overlay_en = excluded.overlay_en
 `;
@@ -421,6 +429,8 @@ export function seedMonsters(): void {
         JSON.stringify(m.traits),
         JSON.stringify(m.actions),
         JSON.stringify(m.legendaryActions),
+        m.legendaryActionsPerTurn ?? null,
+        m.lairActions ? JSON.stringify(m.lairActions) : null,
         m.source,
         enOverlay[m.slug] ? JSON.stringify(enOverlay[m.slug]) : null,
       );
