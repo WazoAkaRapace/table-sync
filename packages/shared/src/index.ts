@@ -6375,6 +6375,11 @@ export interface Monster {
   traits: MonsterAction[];
   actions: MonsterAction[];
   legendaryActions: MonsterAction[];
+  /** Nombre d'actions légendaires par tour (« 3 par tour » du bloc SRD) —
+   *  null = non renseigné. */
+  legendaryActionsPerTurn: number | null;
+  /** Actions d'antre (lair actions) — section propre du bloc de stats. */
+  lairActions: MonsterAction[];
   /** 'custom' = créé par le MD du groupe (badge « monstre de la table »). */
   origin?: 'srd' | 'custom';
 }

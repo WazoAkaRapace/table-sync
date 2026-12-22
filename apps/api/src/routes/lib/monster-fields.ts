@@ -46,6 +46,10 @@ export interface MonsterFieldsChecked {
   traits: { name: string; desc: string }[];
   actions: { name: string; desc: string }[];
   legendaryActions: { name: string; desc: string }[];
+  /** Nombre d'actions légendaires par tour (null = non renseigné). */
+  legendaryActionsPerTurn: number | null;
+  /** Actions d'antre (lair actions) — même format que les autres sections. */
+  lairActions: { name: string; desc: string }[];
   damageVulnerabilities: string[];
   damageResistances: string[];
   damageImmunities: string[];
@@ -173,6 +177,24 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
   if (actions.error) return actions.error;
   const legendaryActions = entries(input.legendaryActions, 'action légendaire');
   if (legendaryActions.error) return legendaryActions.error;
+  const lairActions = entries(input.lairActions, 'action d’antre');
+  if (lairActions.error) return lairActions.error;
+
+  // Nombre d'actions légendaires par tour (« 3 par tour » du bloc SRD) —
+  // entier 1-10, sinon absent.
+  const legendaryPerTurnRaw = input.legendaryActionsPerTurn;
+  const legendaryActionsPerTurn =
+    legendaryPerTurnRaw === null || legendaryPerTurnRaw === undefined || legendaryPerTurnRaw === ''
+      ? null
+      : Number(legendaryPerTurnRaw);
+  if (
+    legendaryActionsPerTurn !== null &&
+    (!Number.isInteger(legendaryActionsPerTurn) ||
+      legendaryActionsPerTurn < 1 ||
+      legendaryActionsPerTurn > 10)
+  ) {
+    return 'nombre d’actions légendaires invalide';
+  }
 
   const stringList = (raw: unknown): string[] => {
     if (!Array.isArray(raw)) return [];
@@ -217,6 +239,8 @@ export function validateMonsterFields(input: Record<string, any>): string | Mons
     traits: traits.list,
     actions: actions.list,
     legendaryActions: legendaryActions.list,
+    legendaryActionsPerTurn,
+    lairActions: lairActions.list,
     damageVulnerabilities: stringList(input.damageVulnerabilities),
     damageResistances: stringList(input.damageResistances),
     damageImmunities: stringList(input.damageImmunities),
@@ -269,6 +293,14 @@ export function mergeMonsterBody(row: any, body: Record<string, any>): Record<st
       body.legendaryActions !== undefined
         ? body.legendaryActions
         : entryList(json(row.legendary_actions_json, [])),
+    legendaryActionsPerTurn:
+      body.legendaryActionsPerTurn !== undefined
+        ? body.legendaryActionsPerTurn
+        : (row.legendary_actions_per_turn ?? null),
+    lairActions:
+      body.lairActions !== undefined
+        ? body.lairActions
+        : entryList(json(row.lair_actions_json, [])),
     damageVulnerabilities:
       body.damageVulnerabilities !== undefined
         ? body.damageVulnerabilities
@@ -350,6 +382,8 @@ export function monsterValues(
     traitsJson: JSON.stringify(f.traits),
     actionsJson: JSON.stringify(withCombatInfo(f.actions)),
     legendaryActionsJson: JSON.stringify(withCombatInfo(f.legendaryActions)),
+    legendaryActionsPerTurn: f.legendaryActionsPerTurn,
+    lairActionsJson: JSON.stringify(withCombatInfo(f.lairActions)),
     origin: 'custom',
     partyId,
     createdBy,

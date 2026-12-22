@@ -713,6 +713,12 @@ export const monsters = sqliteTable(
     traitsJson: text('traits_json'),
     actionsJson: text('actions_json'),
     legendaryActionsJson: text('legendary_actions_json'),
+    /** Nombre d'actions légendaires utilisables par tour (« 3 par tour » du
+     *  bloc SRD) — null = non renseigné. */
+    legendaryActionsPerTurn: integer('legendary_actions_per_turn'),
+    /** Actions d'antre (lair actions) — entrées {name, desc} comme les autres
+     *  sections du bloc de stats. */
+    lairActionsJson: text('lair_actions_json'),
     /** Provenance éditoriale du seed (« Livre des monstres », « AideDD », …)
      *  — NE PAS confondre avec `origin` (srd vs custom de la table). */
     source: text('source'),

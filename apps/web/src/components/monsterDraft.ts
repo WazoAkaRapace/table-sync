@@ -81,6 +81,10 @@ export interface MonsterDraft {
   traits: MonsterEntryDraft[];
   actions: MonsterEntryDraft[];
   legendaryActions: MonsterEntryDraft[];
+  /** Nombre d'actions légendaires par tour ('' = non renseigné). */
+  legendaryActionsPerTurn: string;
+  /** Actions d'antre (lair actions) — section propre du bloc SRD. */
+  lairActions: MonsterEntryDraft[];
   damageVulnerabilities: string[];
   damageResistances: string[];
   damageImmunities: string[];
@@ -109,6 +113,8 @@ export const EMPTY_MONSTER_DRAFT: MonsterDraft = {
   traits: [],
   actions: [],
   legendaryActions: [],
+  legendaryActionsPerTurn: '',
+  lairActions: [],
   damageVulnerabilities: [],
   damageResistances: [],
   damageImmunities: [],
@@ -127,6 +133,11 @@ export function monsterDraftValid(d: MonsterDraft): boolean {
   if (!Number.isInteger(hp) || hp < 1) return false;
   const dice = d.hitDice.trim();
   if (dice !== '' && !HIT_DICE_RE.test(dice)) return false;
+  const perTurn = d.legendaryActionsPerTurn.trim();
+  if (perTurn !== '') {
+    const n = Number(perTurn);
+    if (!Number.isInteger(n) || n < 1 || n > 10) return false;
+  }
   for (const key of ABILITY_KEYS) {
     const v = Number(d.abilities[key]);
     if (!Number.isInteger(v) || v < 1 || v > 30) return false;
@@ -161,6 +172,8 @@ export function monsterDraftFromMonster(m: {
   traits?: { name: string; desc: string }[];
   actions?: { name: string; desc: string }[];
   legendaryActions?: { name: string; desc: string }[];
+  legendaryActionsPerTurn?: number | null;
+  lairActions?: { name: string; desc: string }[];
   damageVulnerabilities?: string[] | null;
   damageResistances?: string[] | null;
   damageImmunities?: string[] | null;
@@ -196,6 +209,11 @@ export function monsterDraftFromMonster(m: {
     traits: (m.traits ?? []).map((e) => ({ name: e.name, text: e.desc })),
     actions: (m.actions ?? []).map((e) => ({ name: e.name, text: e.desc })),
     legendaryActions: (m.legendaryActions ?? []).map((e) => ({ name: e.name, text: e.desc })),
+    legendaryActionsPerTurn:
+      m.legendaryActionsPerTurn === null || m.legendaryActionsPerTurn === undefined
+        ? ''
+        : String(m.legendaryActionsPerTurn),
+    lairActions: (m.lairActions ?? []).map((e) => ({ name: e.name, text: e.desc })),
     damageVulnerabilities: [...(m.damageVulnerabilities ?? [])],
     damageResistances: [...(m.damageResistances ?? [])],
     damageImmunities: [...(m.damageImmunities ?? [])],
@@ -233,6 +251,9 @@ export function monsterDraftPayload(d: MonsterDraft) {
     traits: d.traits.filter((e) => e.name.trim() && e.text.trim()),
     actions: d.actions.filter((e) => e.name.trim() && e.text.trim()),
     legendaryActions: d.legendaryActions.filter((e) => e.name.trim() && e.text.trim()),
+    legendaryActionsPerTurn:
+      d.legendaryActionsPerTurn.trim() === '' ? null : Number(d.legendaryActionsPerTurn),
+    lairActions: d.lairActions.filter((e) => e.name.trim() && e.text.trim()),
     damageVulnerabilities: d.damageVulnerabilities,
     damageResistances: d.damageResistances,
     damageImmunities: d.damageImmunities,

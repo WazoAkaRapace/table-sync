@@ -74,7 +74,7 @@ export function MonsterFields({
 
   /** Pose une liste d'entrées sur le draft, selon le genre d'éditeur. */
   const withEntries = (
-    kind: 'trait' | 'action' | 'legendaire',
+    kind: 'trait' | 'action' | 'legendaire' | 'antre',
     d: MonsterDraft,
     list: MonsterEntryDraft[],
   ): MonsterDraft =>
@@ -82,23 +82,32 @@ export function MonsterFields({
       ? { ...d, traits: list }
       : kind === 'action'
         ? { ...d, actions: list }
-        : { ...d, legendaryActions: list };
+        : kind === 'legendaire'
+          ? { ...d, legendaryActions: list }
+          : { ...d, lairActions: list };
 
   // Clés i18n par genre d'éditeur (littéraux pointés, jamais un gabarit).
-  const entryLabel = (kind: 'trait' | 'action' | 'legendaire') =>
+  const entryLabel = (kind: 'trait' | 'action' | 'legendaire' | 'antre') =>
     kind === 'trait'
       ? t('monstrecustom.trait')
       : kind === 'action'
         ? t('monstrecustom.action')
-        : t('monstrecustom.legendaire');
-  const entryAddLabel = (kind: 'trait' | 'action' | 'legendaire') =>
+        : kind === 'legendaire'
+          ? t('monstrecustom.legendaire')
+          : t('monstrecustom.antre');
+  const entryAddLabel = (kind: 'trait' | 'action' | 'legendaire' | 'antre') =>
     kind === 'trait'
       ? t('monstrecustom.trait.ajouter')
       : kind === 'action'
         ? t('monstrecustom.action.ajouter')
-        : t('monstrecustom.legendaire.ajouter');
+        : kind === 'legendaire'
+          ? t('monstrecustom.legendaire.ajouter')
+          : t('monstrecustom.antre.ajouter');
 
-  const entryEditor = (entries: MonsterEntryDraft[], kind: 'trait' | 'action' | 'legendaire') => (
+  const entryEditor = (
+    entries: MonsterEntryDraft[],
+    kind: 'trait' | 'action' | 'legendaire' | 'antre',
+  ) => (
     <div className="space-y-2">
       {entries.map((entry, i) => (
         <div
@@ -539,7 +548,24 @@ export function MonsterFields({
       </div>
       <div className="space-y-2">
         <span className="section-title">{t('monstrecustom.actions.legendaires')}</span>
+        <label className="block w-32">
+          <span className="label">{t('monstrecustom.legendaire.par.tour')}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            className="input"
+            value={draft.legendaryActionsPerTurn}
+            onChange={(e) => onChange({ ...draft, legendaryActionsPerTurn: e.target.value })}
+            min={1}
+            max={10}
+            placeholder="3"
+          />
+        </label>
         {entryEditor(draft.legendaryActions, 'legendaire')}
+      </div>
+      <div className="space-y-2">
+        <span className="section-title">{t('monstrecustom.actions.antre')}</span>
+        {entryEditor(draft.lairActions, 'antre')}
       </div>
     </div>
   );

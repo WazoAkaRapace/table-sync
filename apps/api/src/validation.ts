@@ -215,6 +215,8 @@ export const CustomMonsterBody = Type.Object({
   traits: Type.Optional(Type.Unknown()),
   actions: Type.Optional(Type.Unknown()),
   legendaryActions: Type.Optional(Type.Unknown()),
+  legendaryActionsPerTurn: Type.Optional(Type.Unknown()),
+  lairActions: Type.Optional(Type.Unknown()),
   damageVulnerabilities: Type.Optional(Type.Unknown()),
   damageResistances: Type.Optional(Type.Unknown()),
   damageImmunities: Type.Optional(Type.Unknown()),

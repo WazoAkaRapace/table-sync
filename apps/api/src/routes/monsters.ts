@@ -131,6 +131,8 @@ function mapMonster(row: any, lang: AppLang = 'fr'): Monster {
     traits: parseJson(row.traits_json, []),
     actions: parseJson(row.actions_json, []),
     legendaryActions: parseJson(row.legendary_actions_json, []),
+    legendaryActionsPerTurn: row.legendary_actions_per_turn ?? null,
+    lairActions: parseJson(row.lair_actions_json, []),
     origin: row.origin === 'custom' ? 'custom' : 'srd',
   };
   const overlay = lang === 'en' ? parseOverlay(row) : null;
