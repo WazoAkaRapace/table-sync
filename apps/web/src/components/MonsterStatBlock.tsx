@@ -173,13 +173,19 @@ export default function MonsterStatBlock({
   if (!open) return null;
 
   const header = (
-    <div className="flex items-center justify-between p-4 border-b border-parchment-200 shrink-0">
-      <h2 className="section-title truncate flex items-center gap-2">
-        <span className="truncate">
+    <div className="flex items-start justify-between gap-2 p-4 border-b border-parchment-200 shrink-0">
+      <div className="min-w-0">
+        {/* Le nom tient SA ligne : la pilule or vit dessous — à côté du
+            titre (flex + shrink-0), un nom long était écrasé à zéro. */}
+        <h2 className="section-title truncate">
           {monster?.name ?? (loading ? t('app.chargement') : t('monster.one'))}
-        </span>
-        {monster?.origin === 'custom' && <TableBadge label={t('bestiaire.monstre.de.la.table')} />}
-      </h2>
+        </h2>
+        {monster?.origin === 'custom' && (
+          <div className="mt-1">
+            <TableBadge label={t('bestiaire.monstre.de.la.table')} />
+          </div>
+        )}
+      </div>
       <button
         type="button"
         onClick={onClose}
