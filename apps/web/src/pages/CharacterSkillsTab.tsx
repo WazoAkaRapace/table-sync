@@ -13,7 +13,7 @@ import {
   type AbilityKey,
   abilityModifier,
   auraOfProtectionBonus,
-  auraRadiusMeters,
+  auraOfProtectionRadius,
   type Character,
   classArmorProficiencies,
   classWeaponProficiencies,
@@ -267,7 +267,7 @@ export default function CharacterSkillsTab({ character, charId, onSaved, onError
                 <Glyph name="shield" />{' '}
                 {t('skills.aura.de.protection', {
                   bonus: auraOfProtection,
-                  radius: auraRadiusMeters(level),
+                  radius: auraOfProtectionRadius(character),
                 })}
               </p>
             )}

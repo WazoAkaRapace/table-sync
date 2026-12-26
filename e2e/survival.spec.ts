@@ -126,8 +126,10 @@ playerTest.describe('Jets — modificateurs et sauvegardes en tête de Survie', 
         // La cellule dit aussi la maîtrise aux lecteurs d'écran.
         await expect(saves.first()).toContainText('maîtrise');
       } finally {
-        // La base est partagée : Kael rend ses sauvegardes au seed.
-        await patchSaves([]);
+        // La base est partagée : Kael rend ses sauvegardes au seed — et un
+        // refus du rendu se voit, au lieu de laisser les parcours suivants
+        // hériter des maîtrises sans que rien le dise.
+        expect((await patchSaves([])).ok).toBe(true);
       }
     },
   );

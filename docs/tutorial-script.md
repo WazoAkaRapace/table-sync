@@ -91,7 +91,7 @@ Carte maison `.card`, titre en `.section-title`, corps `text-sm`, compteur « 2 
 
 ## 5. Script « Bienvenue » (shell — 5 étapes)
 
-Se joue à l'arrivée sur la fiche (drapeau absent ou réinitialisé), quel que soit l'onglet. L'étape 5 enchaîne sur le script Survie.
+Se joue à l'arrivée sur la fiche (drapeau absent ou réinitialisé), quel que soit l'onglet. L'étape 5 enchaîne sur le script Survie, dont la première étape porte le crochet `tab` : la visite de Survie rejoint l'onglet Survie, d'où qu'elle démarre.
 
 | # | id | Cible | Vue | Texte FR | Texte EN |
 |---|---|---|---|---|---|

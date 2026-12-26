@@ -94,6 +94,32 @@ playerTest.describe('visite guidée', () => {
     },
   );
 
+  // La Bienvenue se joue « quel que soit l'onglet » (docs §5) : une fiche
+  // ouverte par un lien profond `?tab=` en première visite démarre ailleurs,
+  // et la Survie enchaînée doit REJOINDRE son onglet. Sans le crochet `tab`
+  // de son étape 1, chaque cible manquait à l'appel et la visite se sautait
+  // étape par étape.
+  playerTest(
+    "la chaîne Bienvenue → Survie rejoint l'onglet Survie quand elle démarre ailleurs",
+    async ({ page }) => {
+      await resetServerTutorial();
+      await page.addInitScript(() => localStorage.removeItem('dnd-inv-tour-seen'));
+      await page.goto(`${sheetUrl(seed().guerrier.id)}?tab=notes`);
+      await expect(page.getByRole('alertdialog').first()).toBeVisible();
+
+      const next = page.getByRole('button', { name: 'Suivant', exact: true });
+      for (let i = 0; i < 4; i++) await next.click();
+      await page.getByRole('button', { name: 'Terminer', exact: true }).click();
+
+      // Bulle 1 de la Survie, ancrée sur une Vitalité désormais montée — et
+      // la bulle 2 est bien celle des Jets.
+      await expect(page.getByText('Tes points de vie et leurs temporaires')).toBeVisible();
+      await expect(page.locator('[data-tuto="survie-vitalite"]')).toBeVisible();
+      await next.click();
+      await expect(page.getByText('Tes six modificateurs et tes jets de sauvegarde')).toBeVisible();
+    },
+  );
+
   playerTest('« Passer » arrête la visite sans enchaîner et pose le drapeau', async ({ page }) => {
     await resetServerTutorial();
     await page.addInitScript(() => localStorage.removeItem('dnd-inv-tour-seen'));

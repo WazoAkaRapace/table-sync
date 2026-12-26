@@ -4520,9 +4520,14 @@ export function auraOfProtectionBonus(
   return Math.max(1, abilityModifier(character.charisma ?? 10));
 }
 
-/** Paladin aura radius in meters (3 m, 9 m from level 18). */
+/** Paladin aura radius in meters, for a Paladin CLASS level (3 m, 9 m from 18). */
 export function auraRadiusMeters(level: number): number {
   return level >= 18 ? 9 : 3;
+}
+
+/** Paladin aura radius of a character: 3 m, 9 m from Paladin CLASS level 18 — never the total level. */
+export function auraOfProtectionRadius(character: CharacterClassSource): number {
+  return auraRadiusMeters(classLevelOf(character, 'Paladin'));
 }
 
 // ---------- Unarmed strikes (SRD) ----------

@@ -13,7 +13,7 @@
  */
 import {
   auraOfProtectionBonus,
-  auraRadiusMeters,
+  auraOfProtectionRadius,
   DND_ABILITIES,
   abilityModifier,
   type Character,
@@ -84,7 +84,10 @@ export function SurvivalChecks({ character }: { character: Character }) {
       {aura > 0 && (
         <p className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-400/10 px-2.5 py-1.5 text-xs text-gold-700">
           <Glyph name="shield" />{' '}
-          {t('skills.aura.de.protection', { bonus: aura, radius: auraRadiusMeters(level) })}
+          {t('skills.aura.de.protection', {
+            bonus: aura,
+            radius: auraOfProtectionRadius(character),
+          })}
         </p>
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
