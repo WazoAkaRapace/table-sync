@@ -4,7 +4,12 @@
 // garde-fou de suppression (Q6a) vit ici — DELETE 409 → modal de
 // conséquences listant les rencontres vivantes.
 import type { Monster, MonsterSummary } from '@table-sync/shared';
-import { formatCR, monsterSavingThrows, parseMonsterActionCombatInfo } from '@table-sync/shared';
+import {
+  formatCR,
+  monsterSavingThrows,
+  monsterXpForCR,
+  parseMonsterActionCombatInfo,
+} from '@table-sync/shared';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,11 +18,12 @@ import {
   type MonsterDraft,
   monsterDraftFromMonster,
   monsterDraftPayload,
-  monsterDraftValid,
 } from '../../components/MonsterFields';
+import { MonsterFormBar, MonsterFormNav } from './MonsterFormChrome';
 import MonsterStatBlock from '../../components/MonsterStatBlock';
 import { ConfirmButton, EmptyState, Fab, Modal } from '../../components/ui';
-import { monsterSizeLabel } from '../../i18n/labels';
+import { monsterSizeLabel, monsterTypeMetaLabel } from '../../i18n/labels';
+import { appLocale } from '../../i18n';
 import { Glyph } from '../../components/Glyph';
 import { PreviewToggle } from '../../components/PreviewToggle';
 import api from '../../api';
@@ -54,7 +60,8 @@ function draftToMonster(draft: MonsterDraft): Monster {
       .map((l) => l.trim())
       .filter(Boolean),
     challengeRating: draft.challengeRating,
-    xp: 0,
+    // Les PX que l'API posera à l'enregistrement : l'aperçu montrait « (0 PX) ».
+    xp: monsterXpForCR(draft.challengeRating),
     senses: draft.senses.trim() || null,
     telepathy: payload.telepathy ?? null,
     damageVulnerabilities: draft.damageVulnerabilities.length ? draft.damageVulnerabilities : null,
@@ -198,9 +205,9 @@ export function CustomMonstersTab({ partyId }: { partyId: string }) {
                     {m.name}
                   </span>
                   <span className="text-xs text-ink-400">
-                    {m.type.toLowerCase()} · {monsterSizeLabel(m.size)} · FP{' '}
-                    {formatCR(m.challengeRating)}
-                    {m.xp ? ` (${m.xp.toLocaleString('fr-FR')} PX)` : ''}
+                    {monsterTypeMetaLabel(m.type)} · {monsterSizeLabel(m.size)} ·{' '}
+                    {t('bestiaire.fp.court')} {formatCR(m.challengeRating)}
+                    {m.xp ? ` (${m.xp.toLocaleString(appLocale())} ${t('bestiaire.px')})` : ''}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap mt-1">
@@ -255,34 +262,34 @@ export function CustomMonstersTab({ partyId }: { partyId: string }) {
         onClose={() => setShowModal(false)}
         title={editingSlug ? t('monstrecustom.modifier') : t('monstrecustom.nouveau')}
       >
-        <div className="space-y-3">
+        {/* Le contenu EST le fourreau du chrome : la barre est PREMIÈRE dans
+            le DOM (Tab atteint Enregistrer avant les dés de l'aperçu) mais
+            `order-last` la pose en DERNIER de la mise en page. Un sticky ne
+            peut pas quitter son parent (mesuré : dans un fourreau barre +
+            aperçu, la barre restait en position naturelle pendant tout le
+            scroll du formulaire) — le parent de la barre doit donc couvrir
+            TOUT le contenu : c'est ce conteneur. La marge négative mange le
+            padding-bas du panneau : au bout du scroll, la barre touche le
+            bord (son propre padding rend la marge de sûreté matérielle). */}
+        <div className="mb-[calc(-1.25rem_-_env(safe-area-inset-bottom))] flex flex-col gap-3">
+          <MonsterFormNav />
           <MonsterFields draft={draft} onChange={setDraft} />
           {editingSlug && (
             <p className="text-xs text-ink-400" role="note">
               {t('md.edition.snapshot.aide')}
             </p>
           )}
-          {error && <div className="text-red-700 text-sm">{error}</div>}
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving || !monsterDraftValid(draft)}
-              className="btn-primary flex-1 disabled:opacity-50"
-            >
-              {saving ? '…' : editingSlug ? t('common.save') : t('md.ajouter.au.bestiaire')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowModal(false)}
-              className="btn-ghost text-ink-700"
-            >
-              {t('md.annuler')}
-            </button>
-          </div>
+          <MonsterFormBar
+            draft={draft}
+            saving={saving}
+            editing={!!editingSlug}
+            error={error}
+            onCancel={() => setShowModal(false)}
+            onSave={save}
+          />
           <div className="pt-2 border-t border-parchment-200">
             <div className="flex items-center justify-between gap-2">
-              <span className="section-title">{t('monstrecustom.apercu')}</span>
+              <h3 className="section-title">{t('monstrecustom.apercu')}</h3>
               <PreviewToggle open={previewOpen} onToggle={() => setPreviewOpen((v) => !v)} />
             </div>
             {previewOpen ? (

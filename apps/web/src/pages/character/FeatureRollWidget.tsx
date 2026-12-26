@@ -54,7 +54,7 @@ export function FeatureRollWidget({
       <button
         type="button"
         onClick={roll}
-        className="inline-flex items-center gap-1.5 text-xs px-3 min-h-11 rounded-lg bg-gold-500 text-white hover:bg-gold-600 font-semibold transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs px-3 min-h-11 rounded-lg bg-gold-500 text-on-gold hover:bg-gold-600 font-semibold transition-colors"
       >
         <Glyph name="dice" />{' '}
         {result

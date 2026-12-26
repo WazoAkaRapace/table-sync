@@ -13,14 +13,16 @@
 // Types, helpers et constantes du draft : composants/monsterDraft.ts (gate R1).
 import {
   ABILITY_KEYS,
-  DAMAGE_TYPES_FR,
-  HIT_DICE_RE,
   MONSTER_SKILL_ABILITY,
   SPEED_MODES,
   averageHp,
+  monsterDraftProblems,
   type MonsterDraft,
   type MonsterEntryDraft,
 } from './monsterDraft';
+// Défenses : divulgation progressive (audit #384) + primitives de puce
+// partagées (ChipGroup, ToggleChip — une seule peau de puce).
+import { ChipGroup, MonsterDefenses, ToggleChip } from './MonsterDefenses';
 // Ré-exports : l'hôte (CustomMonstersTab) importe le draft depuis ici.
 export {
   ABILITY_KEYS,
@@ -36,7 +38,6 @@ export {
   monsterSkillKey,
 } from './monsterDraft';
 import {
-  DND_CONDITIONS_FR,
   DND_SKILLS,
   MONSTER_CR_VALUES,
   MONSTER_SIZE_LABELS_FR,
@@ -49,10 +50,85 @@ import {
   monsterXpForCR,
 } from '@table-sync/shared';
 import type { MonsterAbilityKey } from '@table-sync/shared';
-import { useMemo } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { appLocale } from '../i18n';
+import {
+  monsterAbilityAria,
+  monsterAbilityShort,
+  monsterSave,
+  monsterSizeLabel,
+  monsterTypeLabel,
+  skillInfoLabel,
+} from '../i18n/labels';
 import { Chip } from './ui';
 import { Glyph } from './Glyph';
+
+/** Le mot d'un champ qui ne parse pas (l'idiome des dés de vie) — il se LIT
+ *  sous le champ, qui le cite par `aria-describedby`. */
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} className="block text-xs text-orange-700 mt-1">
+      {children}
+    </span>
+  );
+}
+
+/** Un champ du noyau (libellé, champ, mot d'erreur). La valeur qui grille
+ *  l'enregistrement se dit SUR PLACE — le bouton restait grisé sans mot. Le
+ *  mot vit HORS du <label> : il ne change pas le nom du champ. */
+function CoreField({
+  label,
+  value,
+  onChange,
+  invalid,
+  message,
+  className = 'input',
+  type = 'number',
+  min,
+  max,
+  placeholder,
+  anchorId,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** La valeur ne parse pas — l'enregistrement est grillé dessus. */
+  invalid: boolean;
+  message: string;
+  className?: string;
+  type?: 'number' | 'text';
+  min?: number;
+  max?: number;
+  placeholder?: string;
+  /** Ancre id stable — la barre d'action du modal y porte le champ fautif. */
+  anchorId?: string;
+}) {
+  const autoId = useId();
+  const inputId = anchorId ?? autoId;
+  const errorId = useId();
+  return (
+    <div>
+      <label className="block" htmlFor={inputId}>
+        <span className="label">{label}</span>
+        <input
+          type={type}
+          id={inputId}
+          inputMode="numeric"
+          className={`${className} ${invalid ? 'border-orange-400' : ''}`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          min={min}
+          max={max}
+          placeholder={placeholder}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
+        />
+      </label>
+      {invalid && <FieldError id={errorId}>{message}</FieldError>}
+    </div>
+  );
+}
 export function MonsterFields({
   draft,
   onChange,
@@ -61,7 +137,12 @@ export function MonsterFields({
   onChange: (draft: MonsterDraft) => void;
 }) {
   const { t } = useTranslation();
-  const hitDiceInvalid = draft.hitDice.trim() !== '' && !HIT_DICE_RE.test(draft.hitDice.trim());
+  // Ce qui grille l'enregistrement, champ par champ : chacun le dit sur place.
+  const problems = useMemo(() => monsterDraftProblems(draft), [draft]);
+  const perTurnInvalid = problems.has('legendaryActionsPerTurn');
+  const abilitiesErrorId = useId();
+  const perTurnId = useId();
+  const perTurnErrorId = useId();
   const avgHp = useMemo(
     () => averageHp(draft.hitDice, Number(draft.hitPoints) || 0),
     [draft.hitDice, draft.hitPoints],
@@ -169,50 +250,40 @@ export function MonsterFields({
     </div>
   );
 
+  /** Une liste de puces `aria-pressed`, nommée par son libellé. `id` : ancre
+   *  optionnelle de l'index de sections du modal hôte. */
   const chipSelect = (
     label: string,
     options: readonly string[],
     selected: string[],
     onToggle: (v: string) => void,
     render: (opt: string) => string = (opt) => opt,
+    hint?: string,
+    id?: string,
   ) => (
-    <div>
-      <span className="label">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((opt) => {
-          const checked = selected.includes(opt);
-          return (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => onToggle(opt)}
-              aria-pressed={checked}
-              className={`min-h-11 px-3 rounded-full border text-xs font-medium transition-colors ${
-                checked
-                  ? 'bg-ink-100 border-ink-300 text-ink-700 font-semibold'
-                  : 'bg-parchment-100 border-parchment-300 text-ink-500 hover:bg-parchment-200'
-              }`}
-            >
-              {render(opt)}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <ChipGroup label={label} hint={hint} id={id}>
+      {options.map((opt) => (
+        <ToggleChip key={opt} checked={selected.includes(opt)} onToggle={() => onToggle(opt)}>
+          {render(opt)}
+        </ToggleChip>
+      ))}
+    </ChipGroup>
   );
 
   return (
     <div className="space-y-4">
       {/* --- Identité --- */}
-      <div className="grid grid-cols-2 gap-3">
+      <div id="mcf-identite" className="grid grid-cols-2 gap-3">
         <label className="block col-span-2 sm:col-span-1">
           <span className="label">{t('monstrecustom.nom')}</span>
           <input
+            id="mcf-champ-nom"
             className="input"
             value={draft.nameFr}
             onChange={(e) => onChange({ ...draft, nameFr: e.target.value })}
             placeholder={t('monstrecustom.nom.exemple')}
             autoFocus
+            required
           />
         </label>
         <label className="block">
@@ -222,9 +293,10 @@ export function MonsterFields({
             value={draft.type}
             onChange={(e) => onChange({ ...draft, type: e.target.value })}
           >
+            {/* La VALEUR reste le mot FR stocké ; seul le libellé suit la langue. */}
             {MONSTER_TYPES_FR.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {monsterTypeLabel(type)}
               </option>
             ))}
           </select>
@@ -246,9 +318,11 @@ export function MonsterFields({
             value={draft.size}
             onChange={(e) => onChange({ ...draft, size: e.target.value })}
           >
-            {Object.entries(MONSTER_SIZE_LABELS_FR).map(([code, label]) => (
+            {/* La VALEUR reste le code stocké (le moteur le lit) ; seul le
+              libellé suit la langue (« Moyen » / « Medium »). */}
+            {Object.keys(MONSTER_SIZE_LABELS_FR).map((code) => (
               <option key={code} value={code}>
-                {label}
+                {monsterSizeLabel(code)}
               </option>
             ))}
           </select>
@@ -266,20 +340,20 @@ export function MonsterFields({
 
       {/* --- Noyau combat --- */}
       <div>
-        <span className="section-title">{t('monstrecustom.noyau.combat')}</span>
+        <h3 id="mcf-noyau" className="section-title">
+          {t('monstrecustom.noyau.combat')}
+        </h3>
         <div className="mt-2 grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">{t('monstrecustom.ca')}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              className="input"
-              value={draft.armorClass}
-              onChange={(e) => onChange({ ...draft, armorClass: e.target.value })}
-              min={1}
-              max={30}
-            />
-          </label>
+          <CoreField
+            label={t('monstrecustom.ca')}
+            anchorId="mcf-champ-ca"
+            value={draft.armorClass}
+            onChange={(v) => onChange({ ...draft, armorClass: v })}
+            invalid={problems.has('armorClass')}
+            message={t('monstrecustom.ca.invalide')}
+            min={1}
+            max={30}
+          />
           <label className="block">
             <span className="label">{t('monstrecustom.ca.desc')}</span>
             <input
@@ -289,35 +363,28 @@ export function MonsterFields({
               placeholder={t('monstrecustom.ca.desc.exemple')}
             />
           </label>
-          <label className="block">
-            <span className="label">{t('monstrecustom.pv')}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              className="input"
-              value={draft.hitPoints}
-              onChange={(e) => onChange({ ...draft, hitPoints: e.target.value })}
-              min={1}
-            />
-          </label>
-          <label className="block">
-            <span className="label">{t('monstrecustom.des.de.vie')}</span>
-            <input
-              className={`input font-mono ${hitDiceInvalid ? 'border-orange-400' : ''}`}
-              value={draft.hitDice}
-              onChange={(e) => onChange({ ...draft, hitDice: e.target.value })}
-              placeholder="10d8+20"
-              aria-invalid={hitDiceInvalid || undefined}
-              aria-describedby={hitDiceInvalid ? 'monster-hitdice-error' : undefined}
-            />
-            {hitDiceInvalid && (
-              <span id="monster-hitdice-error" className="block text-xs text-orange-700 mt-1">
-                {t('monstrecustom.des.de.vie.invalide')}
-              </span>
-            )}
-          </label>
+          <CoreField
+            label={t('monstrecustom.pv')}
+            anchorId="mcf-champ-pv"
+            value={draft.hitPoints}
+            onChange={(v) => onChange({ ...draft, hitPoints: v })}
+            invalid={problems.has('hitPoints')}
+            message={t('monstrecustom.pv.invalide')}
+            min={1}
+          />
+          <CoreField
+            label={t('monstrecustom.des.de.vie')}
+            anchorId="mcf-champ-des"
+            type="text"
+            className="input font-mono"
+            value={draft.hitDice}
+            onChange={(v) => onChange({ ...draft, hitDice: v })}
+            invalid={problems.has('hitDice')}
+            message={t('monstrecustom.des.de.vie.invalide')}
+            placeholder="10d8+20"
+          />
         </div>
-        {avgHp !== null && !hitDiceInvalid && (
+        {avgHp !== null && !problems.has('hitDice') && (
           <p className="text-xs text-ink-400 mt-1.5 font-mono">
             {t('monstrecustom.pv.moyens', { hp: avgHp })}
           </p>
@@ -327,35 +394,50 @@ export function MonsterFields({
       {/* 6 caractéristiques : grille 2×3 sur mobile (reco plan §6 Q3),
           modificateurs dérivés en mono sous chaque score. */}
       <div>
-        <span className="section-title">{t('monstrecustom.caracteristiques')}</span>
+        <h3 id="mcf-caracteristiques" className="section-title">
+          {t('monstrecustom.caracteristiques')}
+        </h3>
         <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {ABILITY_KEYS.map((key) => (
-            <label key={key} className="block">
-              <span className="label uppercase">{key}</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                className="input text-center"
-                value={draft.abilities[key]}
-                onChange={(e) =>
-                  onChange({ ...draft, abilities: { ...draft.abilities, [key]: e.target.value } })
-                }
-                min={1}
-                max={30}
-                aria-label={t('monstrecustom.carac.aria', { key })}
-              />
-              <span className="block text-center text-xs text-ink-400 mt-0.5 font-mono">
-                {abilityModifier(Number(draft.abilities[key])) >= 0 ? '+' : ''}
-                {abilityModifier(Number(draft.abilities[key]))}
-              </span>
-            </label>
-          ))}
+          {ABILITY_KEYS.map((key) => {
+            const invalid = problems.has(`ability:${key}`);
+            return (
+              <label key={key} className="block">
+                {/* Abréviation bilingue (« SAG » / « WIS ») — le code stocké reste FR. */}
+                <span className="label uppercase">{monsterAbilityShort(key)}</span>
+                <input
+                  id={`mcf-champ-carac-${key}`}
+                  type="number"
+                  inputMode="numeric"
+                  className={`input text-center ${invalid ? 'border-orange-400' : ''}`}
+                  value={draft.abilities[key]}
+                  onChange={(e) =>
+                    onChange({ ...draft, abilities: { ...draft.abilities, [key]: e.target.value } })
+                  }
+                  min={1}
+                  max={30}
+                  aria-label={t('monstrecustom.carac.aria', { key: monsterAbilityAria(key) })}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? abilitiesErrorId : undefined}
+                />
+                <span className="block text-center text-xs text-ink-400 mt-0.5 font-mono">
+                  {abilityModifier(Number(draft.abilities[key])) >= 0 ? '+' : ''}
+                  {abilityModifier(Number(draft.abilities[key]))}
+                </span>
+              </label>
+            );
+          })}
         </div>
+        {/* Un seul mot pour les six : chaque case fautive le cite. */}
+        {ABILITY_KEYS.some((key) => problems.has(`ability:${key}`)) && (
+          <FieldError id={abilitiesErrorId}>{t('monstrecustom.carac.invalide')}</FieldError>
+        )}
       </div>
 
       {/* FP : PX et bonus de maîtrise DÉRIVÉS (chips mono, jamais saisis). */}
       <div>
-        <span className="section-title">{t('monstrecustom.fp')}</span>
+        <h3 id="mcf-fp" className="section-title">
+          {t('monstrecustom.fp')}
+        </h3>
         <div className="mt-2 flex flex-wrap items-end gap-3">
           <label className="block w-32">
             <span className="label">{t('monstrecustom.fp.court')}</span>
@@ -372,7 +454,9 @@ export function MonsterFields({
             </select>
           </label>
           <Chip tone="orange" soft title={t('monstrecustom.xp.aide')}>
-            {xp.toLocaleString('fr-FR')} PX
+            {/* Même format et même mot que le bloc de stats (PX / XP) : « fr-FR »
+                et « PX » en dur restaient français dans l'interface anglaise. */}
+            {xp.toLocaleString(appLocale())} {t('bestiaire.px')}
           </Chip>
           <Chip tone="orange" soft title={t('monstrecustom.bonus.aide')}>
             {t('monstrecustom.bonus.derive', { n: prof })}
@@ -382,11 +466,15 @@ export function MonsterFields({
 
       {/* --- Vitesse & perception --- */}
       <div>
-        <span className="section-title">{t('monstrecustom.vitesses')}</span>
+        <h3 id="mcf-vitesses" className="section-title">
+          {t('monstrecustom.vitesses')}
+        </h3>
         <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
           {SPEED_MODES.map((mode) => (
             <label key={mode.key} className="block">
-              <span className="label">{t(mode.label)}</span>
+              {/* La clé est minuscule : le bloc de stats la lit en inhérent
+                  (« vol 18 m »). En tête de champ, elle prend sa capitale. */}
+              <span className="label first-letter:uppercase">{t(mode.label)}</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -438,133 +526,135 @@ export function MonsterFields({
       </div>
 
       {/* --- Jets de sauvegarde : maîtrise par caractéristique, bonus dérivé --- */}
-      <div>
-        <span className="label">{t('bestiaire.jets.de.sauvegarde')}</span>
-        <div className="text-xs text-ink-400 mb-1.5">
-          {t('monstrecustom.sauvegarde.aide', { prof: formatModifier(prof) })}
-        </div>
-        {chipSelect(
-          t('bestiaire.jets.de.sauvegarde'),
-          ABILITY_KEYS,
-          draft.savingThrows,
-          (v) =>
-            onChange({
-              ...draft,
-              savingThrows: toggleIn(draft.savingThrows, v) as MonsterAbilityKey[],
-            }),
-          // La puce porte le bonus que le bloc affichera (« Con +5 »).
-          (k) =>
+      {chipSelect(
+        t('bestiaire.jets.de.sauvegarde'),
+        ABILITY_KEYS,
+        draft.savingThrows,
+        (v) =>
+          onChange({
+            ...draft,
+            savingThrows: toggleIn(draft.savingThrows, v) as MonsterAbilityKey[],
+          }),
+        // La puce porte le bonus que le bloc affichera (« Con +5 ») — miroir
+        // EN par monsterSave (« Sag +5 » → « Wis +5 »), la valeur reste FR.
+        (k) =>
+          monsterSave(
             monsterSavingThrows(
               [k],
               Object.fromEntries(ABILITY_KEYS.map((a) => [a, Number(draft.abilities[a])])),
               draft.challengeRating,
             )[0],
-        )}
-      </div>
+          ),
+        t('monstrecustom.sauvegarde.aide', { prof: formatModifier(prof) }),
+        'mcf-jets',
+      )}
 
       {/* --- Compétences : cycle ○ → ● (maîtrisé) → ◉ (expert), comme la fiche --- */}
-      <div>
-        <span className="label">{t('bestiaire.competences')}</span>
-        <div className="text-xs text-ink-400 mb-1.5">{t('monstrecustom.competence.aide')}</div>
-        <div className="flex flex-wrap gap-1.5">
-          {DND_SKILLS.map((skill) => {
-            const key = skill.label.toLowerCase();
-            const expert = draft.skills.some((s) => s.name === key && s.expert);
-            const proficient = expert || draft.skills.some((s) => s.name === key);
-            const level = expert ? 2 : proficient ? 1 : 0;
-            // Bonus affiché sur la puce : modificateur + maîtrise (×2 si expert).
-            const ability = MONSTER_SKILL_ABILITY[skill.ability];
-            const bonus =
-              abilityModifier(Number(draft.abilities[ability])) + prof * (expert ? 2 : 1);
-            return (
-              <button
-                key={skill.key}
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...draft,
-                    skills:
-                      level === 2
-                        ? draft.skills.filter((s) => s.name !== key)
-                        : [
-                            ...draft.skills.filter((s) => s.name !== key),
-                            { name: key, expert: level === 1 },
-                          ],
-                  })
-                }
-                aria-pressed={proficient}
-                aria-label={`${skill.label} ${level === 2 ? t('monstrecustom.competence.expert') : level === 1 ? formatModifier(bonus) : t('monstrecustom.competence.non.maitrisee')}`}
-                className={`min-h-11 px-3 rounded-full border text-xs font-medium transition-colors ${
-                  proficient
-                    ? 'bg-ink-100 border-ink-300 text-ink-700 font-semibold'
-                    : 'bg-parchment-100 border-parchment-300 text-ink-500 hover:bg-parchment-200'
-                }`}
-              >
-                {level === 2 ? '◉ ' : level === 1 ? '● ' : '○ '}
-                {skill.label}
-                {proficient && <span className="ml-1 font-normal">({formatModifier(bonus)})</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <ChipGroup
+        label={t('bestiaire.competences')}
+        hint={t('monstrecustom.competence.aide')}
+        id="mcf-competences"
+      >
+        {DND_SKILLS.map((skill) => {
+          const key = skill.label.toLowerCase();
+          const expert = draft.skills.some((s) => s.name === key && s.expert);
+          const proficient = expert || draft.skills.some((s) => s.name === key);
+          const level = expert ? 2 : proficient ? 1 : 0;
+          // Bonus affiché sur la puce : modificateur + maîtrise (×2 si expert).
+          const ability = MONSTER_SKILL_ABILITY[skill.ability];
+          const bonus = abilityModifier(Number(draft.abilities[ability])) + prof * (expert ? 2 : 1);
+          // Nom bilingue (« Perspicacité » / « Insight ») — le draft garde la clef FR.
+          const skillName = skillInfoLabel(skill);
+          return (
+            <button
+              key={skill.key}
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...draft,
+                  skills:
+                    level === 2
+                      ? draft.skills.filter((s) => s.name !== key)
+                      : [
+                          ...draft.skills.filter((s) => s.name !== key),
+                          { name: key, expert: level === 1 },
+                        ],
+                })
+              }
+              aria-pressed={proficient}
+              aria-label={`${skillName} ${level === 2 ? t('monstrecustom.competence.expert') : level === 1 ? formatModifier(bonus) : t('monstrecustom.competence.non.maitrisee')}`}
+              className={`min-h-11 px-3 rounded-full border text-xs font-medium transition-colors ${
+                proficient
+                  ? 'bg-ink-100 border-ink-300 text-ink-700 font-semibold'
+                  : 'bg-parchment-100 border-parchment-300 text-ink-500 hover:bg-parchment-200'
+              }`}
+            >
+              {level === 2 ? '◉ ' : level === 1 ? '● ' : '○ '}
+              {skillName}
+              {proficient && <span className="ml-1 font-normal">({formatModifier(bonus)})</span>}
+            </button>
+          );
+        })}
+      </ChipGroup>
 
-      {/* --- Défenses : affichage seul, jamais appliqué automatiquement --- */}
-      <div className="space-y-3">
-        <span className="section-title">{t('monstrecustom.defenses')}</span>
-        {chipSelect(
-          t('monstrecustom.vulnerabilites'),
-          DAMAGE_TYPES_FR,
-          draft.damageVulnerabilities,
-          (v) =>
-            onChange({ ...draft, damageVulnerabilities: toggleIn(draft.damageVulnerabilities, v) }),
-        )}
-        {chipSelect(t('monstrecustom.resistances'), DAMAGE_TYPES_FR, draft.damageResistances, (v) =>
-          onChange({ ...draft, damageResistances: toggleIn(draft.damageResistances, v) }),
-        )}
-        {chipSelect(
-          t('monstrecustom.immunites.degats'),
-          DAMAGE_TYPES_FR,
-          draft.damageImmunities,
-          (v) => onChange({ ...draft, damageImmunities: toggleIn(draft.damageImmunities, v) }),
-        )}
-        {chipSelect(
-          t('monstrecustom.immunites.conditions'),
-          DND_CONDITIONS_FR,
-          draft.conditionImmunities,
-          (v) =>
-            onChange({ ...draft, conditionImmunities: toggleIn(draft.conditionImmunities, v) }),
-        )}
-      </div>
+      {/* --- Défenses : affichage seul, jamais appliqué automatiquement.
+              Repliées par défaut (divulgation progressive, audit #384) ;
+              le résumé fermé dit ce qui est posé. --- */}
+      <MonsterDefenses draft={draft} onChange={onChange} />
 
       {/* --- Traits & actions : listes nom + texte libre --- */}
       <div className="space-y-2">
-        <span className="section-title">{t('monstrecustom.traits')}</span>
+        <h3 id="mcf-traits" className="section-title">
+          {t('monstrecustom.traits')}
+        </h3>
         {entryEditor(draft.traits, 'trait')}
       </div>
       <div className="space-y-2">
-        <span className="section-title">{t('monstrecustom.actions')}</span>
+        <h3 id="mcf-actions" className="section-title">
+          {t('monstrecustom.actions')}
+        </h3>
         {entryEditor(draft.actions, 'action')}
       </div>
       <div className="space-y-2">
-        <span className="section-title">{t('monstrecustom.actions.legendaires')}</span>
-        <label className="block w-32">
-          <span className="label">{t('monstrecustom.legendaire.par.tour')}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            className="input"
-            value={draft.legendaryActionsPerTurn}
-            onChange={(e) => onChange({ ...draft, legendaryActionsPerTurn: e.target.value })}
-            min={1}
-            max={10}
-            placeholder="3"
-          />
-        </label>
+        <h3 id="mcf-legendaires" className="section-title">
+          {t('monstrecustom.actions.legendaires')}
+        </h3>
+        {/* Libellé et case sur UNE ligne : dans 128 px, le libellé se repliait
+            en trois lignes au-dessus d'une case. Le mot d'erreur vit sous la
+            rangée — `.input` prend toute la largeur de son fourreau. */}
+        <div id="mcf-champ-par-tour">
+          <div className="flex items-center gap-3">
+            <label className="text-sm font-medium text-ink-700 flex-1" htmlFor={perTurnId}>
+              {t('monstrecustom.legendaire.par.tour')}
+            </label>
+            <span className="block w-20 shrink-0">
+              <input
+                type="number"
+                id={perTurnId}
+                inputMode="numeric"
+                className={`input text-center ${perTurnInvalid ? 'border-orange-400' : ''}`}
+                value={draft.legendaryActionsPerTurn}
+                onChange={(e) => onChange({ ...draft, legendaryActionsPerTurn: e.target.value })}
+                min={1}
+                max={10}
+                placeholder="3"
+                aria-invalid={perTurnInvalid || undefined}
+                aria-describedby={perTurnInvalid ? perTurnErrorId : undefined}
+              />
+            </span>
+          </div>
+          {perTurnInvalid && (
+            <FieldError id={perTurnErrorId}>
+              {t('monstrecustom.legendaire.par.tour.invalide')}
+            </FieldError>
+          )}
+        </div>
         {entryEditor(draft.legendaryActions, 'legendaire')}
       </div>
       <div className="space-y-2">
-        <span className="section-title">{t('monstrecustom.actions.antre')}</span>
+        <h3 id="mcf-antre" className="section-title">
+          {t('monstrecustom.actions.antre')}
+        </h3>
         {entryEditor(draft.lairActions, 'antre')}
       </div>
     </div>

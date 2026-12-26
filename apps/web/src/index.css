@@ -32,6 +32,10 @@
   --color-blood-900: #470d0d;
 
   --color-ink-100: #e9e1d4;
+  /* Filet d'encre — un cran d'encre au-dessus du lavis 100 : cadre des
+     groupes de contrôles posés sur une carte (segmenté de langue de
+     Mon compte). Filet décoratif, même rôle que parchment-200. */
+  --color-ink-200: #c8b9a1;
   --color-ink-300: #a8926f;
   --color-ink-400: #7d6850;
   --color-ink-500: #6b5640;
@@ -40,12 +44,34 @@
   --color-ink-800: #3a2b1c;
   --color-ink-900: #2a1f14;
 
+  /* Lavis or le plus pâle (sous le 100) : la sélection du lanceur de sorts —
+     annonces de CA, cible retenue, option gratuite non choisie, jour courant
+     du calendrier, en-tête des sections de picks. */
+  --color-gold-50: #f9f2df;
   --color-gold-100: #f6ecd2;
+  /* Filet or — entre le lavis 100 et l'or franc 300 : cadre discret des
+     rangées « effets sur autrui » du bandeau. Filet décoratif, même rôle
+     que parchment-200. */
+  --color-gold-200: #ecd9a2;
   --color-gold-300: #e3c766;
   --color-gold-400: #d4af37;
   --color-gold-500: #b8975a;
   --color-gold-600: #9a7c48;
   --color-gold-700: #7e6439;
+  /* Or gravé le plus profond — TEXTE seul (jamais un fill) : corps des
+     annonces de CA et nom de cible sur les lavis or. */
+  --color-gold-800: #66512d;
+
+  /* Étiquette des FONDS or (boutons d'action magique : « Imprégner… »,
+     « + Ajouter », « lancer le dé », manifestation retenue) : l'encre
+     gravée sur le doré. Token sémantique, PAS une nuance de rampe — les
+     deux thèmes portent des fills or CLAIRS, donc il ne se remappe PAS
+     en bougie (l'ink-900 bougie est crème et deviendrait illisible).
+     #2a1f14 (ink-900 clair) ne tient pas le survol clair gold-600
+     #9a7c48 (4.10:1 mesuré) ; #1a1208, la même encre un cran plus
+     gravée, tient ≥ 4.7:1 sur les quatre fills (500 et 600 de survol,
+     clair et bougie) — garde CI : scripts/test-theme-contrast.ts. */
+  --color-on-gold: #1a1208;
 
   --font-display: "Cinzel", Georgia, serif;
   --font-body: "Iowan Old Style", Palatino, Georgia, serif;
@@ -68,6 +94,25 @@
   /* Surface levée pure (champs, modales) : blanche en clair, cuir clair
      en bougie. bg-white des composants pointe ici via bg-raised. */
   --color-raised: #ffffff;
+
+  /* Surface des PANNEAUX d'overlay (Modal, BottomSheet, feuille
+     d'incantation, bloc de stats) : la même teinte que raised, un AUTRE
+     rôle — une feuille posée sur le scrim noir, pas une carte posée sur
+     le parchemin. La règle .overlay-sheet (après .card) la pose à 98 %
+     sur les panneaux ; le chrome épinglé du formulaire monstre la porte
+     OPAQUE (bg-sheet) : il cache le contenu qui défile dessous et la
+     couture avec le panneau reste sous la perception. */
+  --color-sheet: #ffffff;
+
+  /* Couleurs de RÈGLE (paliers PV, encombrement, conditions) : les valeurs
+     STANDARD de Tailwind, posées en clair pour que ce fichier dise la même
+     chose que DESIGN.md (rule-good / rule-mid / rule-low / rule-critical).
+     Même valeur que le défaut : aucun rendu ne bouge en clair. La bougie
+     les remappe par RÔLE plus bas (-500 jauge, -600 bouton, -700 texte). */
+  --color-green-500: #22c55e;
+  --color-yellow-500: #eab308;
+  --color-red-500: #ef4444;
+  --color-red-700: #b91c1c;
 }
 
 /* ============================================================
@@ -110,6 +155,7 @@ html.ts-dark {
      nuances discrètes (300/400) montent d'un cran — sur le cuir sombre,
      « imprimé discret » doit rester LU, pas deviné. */
   --color-ink-100: #706148;
+  --color-ink-200: #857156;
   --color-ink-300: #9a8264;
   --color-ink-400: #ab9472;
   --color-ink-500: #b39a75;
@@ -133,16 +179,25 @@ html.ts-dark {
   --color-blood-900: #f0b1ad;
 
   /* Or : la bougie le nourrit — plus lumineux, jamais criard.
-     600/700 = texte or sur cuir (8.5:1+). */
+     600/700/800 = texte or sur cuir (8:1+). L'étiquette des FONDS or
+     (--color-on-gold, ci-dessus) ne se remappe PAS ici : les fills or
+     restent clairs dans les deux modes. */
+  --color-gold-50: #2e2617;
   --color-gold-100: #3a2f16;
+  --color-gold-200: #4d3f22;
   --color-gold-300: #e8cd7d;
   --color-gold-400: #d9b854;
   --color-gold-500: #c4a24e;
   --color-gold-600: #d4ad4a;
   --color-gold-700: #ddb552;
+  --color-gold-800: #e2bd5a;
 
   /* Surface levée : cuir clair (champs, modales) */
   --color-raised: #2a221a;
+
+  /* Surface des panneaux d'overlay : le même cuir, rôle « feuille » (voir
+     @theme). */
+  --color-sheet: #2a221a;
 
   /* Le sang des HALOS (triplet RGB) : en bougie le sang clair durci des
      glows s'éteignait sur le cuir (1,6:1 mesuré) — le halo cardiaque
@@ -390,6 +445,23 @@ html.ts-dark .card {
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.35),
     0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Panneau d'overlay — la feuille flottante. La .card posée à même le
+   parchemin reste translucide à 85 % (l'identité des cartes) ; la MÊME
+   carte sur le scrim noir échantillonnait le contenu assombri de la page,
+   qui se lisait À TRAVERS (jusqu'à ~10 % du contraste de la page qui
+   transparaît, mesuré sur la feuille d'incantation comme sur le modal
+   monstre, dans les deux modes). Un panneau d'overlay est donc sa propre
+   surface : la teinte raised (le token `sheet`) à 98 % — un lavis quasi
+   opaque qui garde un cheveu de profondeur mais rend la page illisible
+   derrière (≤ ~1,3 % de contraste qui transparaît, mesuré). Hors couches,
+   après .card : la règle gagne la cascade des utilitaires. Les panneaux :
+   Modal & BottomSheet (ui.tsx), feuille d'incantation (CastSpellSheet),
+   bloc de stats (MonsterStatBlock) ; le chrome épinglé du formulaire
+   monstre porte `bg-sheet` OPAQUE (couture invisible, contenu masqué). */
+.overlay-sheet {
+  background-color: color-mix(in srgb, var(--color-sheet) 98%, transparent);
 }
 
 /* The card currently being dragged — it rises above its siblings with a

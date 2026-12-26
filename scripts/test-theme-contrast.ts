@@ -12,8 +12,13 @@
 // les jauges vivent de leur teinte).
 //
 // Dettes ASSUMÉES du mode clair, volontairement non assertées ici :
-// pills or 2.6:1, dés de mort armés blanc/vert-500 ~1.9:1 (le monde
-// clair est l'incumbent inchangé — voir la critique 2026-09-30).
+// dés de mort armés blanc/vert-500 ~1.9:1 (le monde clair est
+// l'incumbent inchangé — voir la critique 2026-09-30). Les pills or ne
+// le sont plus : les étiquettes des FONDS or portent le token
+// --color-on-gold (l'encre gravée, constante dans les deux modes — les
+// fills or restent clairs) et sont assertées ci-dessous, repos ET
+// survol, dans les deux modes (résolution 2026-12 de la dette
+// « pills or 2.6:1 »).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -253,6 +258,20 @@ const pairs: Pair[] = [
     min: 3,
   },
   {
+    name: 'boutons or — on-gold sur gold-500',
+    mode: 'bougie',
+    fg: '--color-on-gold',
+    bg: '--color-gold-500',
+    min: 4.5,
+  },
+  {
+    name: 'boutons or (survol) — on-gold sur gold-600',
+    mode: 'bougie',
+    fg: '--color-on-gold',
+    bg: '--color-gold-600',
+    min: 4.5,
+  },
+  {
     name: 'chip initiative dûe (bordure or) — gold-400 vs night-800',
     mode: 'bougie',
     fg: '--color-gold-400',
@@ -271,6 +290,61 @@ const pairs: Pair[] = [
     mode: 'bougie',
     fg: '--color-gold-400',
     bg: '--color-night-900',
+    min: 3,
+  },
+  // ---- Lavis or activés (2026-12, complétion de rampe : gold-50/200/800
+  // et ink-200 étaient référencés sans exister — Tailwind ne générait
+  // AUCUNE règle, les sites rendaient à nu). Le lavis gold-50 porte la
+  // sélection du lanceur de sorts (annonces de CA, cible retenue, option
+  // gratuite non choisie, jour courant, en-têtes de picks) ; les textes
+  // qui y vivent sont contractuels dans les DEUX modes. ----
+  {
+    name: 'annonces or — gold-800 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-gold-800',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'mentions or — gold-700 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-gold-700',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'nom de cible — gold-800 sur cuir',
+    mode: 'bougie',
+    fg: '--color-gold-800',
+    bg: '--color-parchment-50',
+    min: 4.5,
+  },
+  {
+    name: 'titres sur lavis or — ink-800 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-ink-800',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'méta picker — ink-400 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-ink-400',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'picker « Autre » — ink-600 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-ink-600',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'icône ✓ ciblage — gold-600 sur gold-50',
+    mode: 'bougie',
+    fg: '--color-gold-600',
+    bg: '--color-gold-50',
     min: 3,
   },
   // ---- CLAIR : l'incumbent, garde de non-régression ----
@@ -296,10 +370,138 @@ const pairs: Pair[] = [
     min: 4.5,
   },
   {
+    name: 'boutons or — on-gold sur gold-500',
+    mode: 'clair',
+    fg: '--color-on-gold',
+    bg: '--color-gold-500',
+    min: 4.5,
+  },
+  {
+    name: 'boutons or (survol) — on-gold sur gold-600',
+    mode: 'clair',
+    fg: '--color-on-gold',
+    bg: '--color-gold-600',
+    min: 4.5,
+  },
+  {
     name: 'bandeau nuit — night-100 sur night-800',
     mode: 'clair',
     fg: '--color-night-100',
     bg: '--color-night-800',
+    min: 4.5,
+  },
+  // ---- Lavis or activés (clair) — même contrat qu'en bougie, cf. ci-dessus ----
+  {
+    name: 'annonces or — gold-800 sur gold-50',
+    mode: 'clair',
+    fg: '--color-gold-800',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'mentions or — gold-700 sur gold-50',
+    mode: 'clair',
+    fg: '--color-gold-700',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'nom de cible — gold-800 sur parchemin',
+    mode: 'clair',
+    fg: '--color-gold-800',
+    bg: '--color-parchment-50',
+    min: 4.5,
+  },
+  {
+    name: 'titres sur lavis or — ink-800 sur gold-50',
+    mode: 'clair',
+    fg: '--color-ink-800',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'méta picker — ink-400 sur gold-50',
+    mode: 'clair',
+    fg: '--color-ink-400',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'picker « Autre » — ink-600 sur gold-50',
+    mode: 'clair',
+    fg: '--color-ink-600',
+    bg: '--color-gold-50',
+    min: 4.5,
+  },
+  {
+    name: 'icône ✓ ciblage — gold-600 sur gold-50',
+    mode: 'clair',
+    fg: '--color-gold-600',
+    bg: '--color-gold-50',
+    min: 3,
+  },
+  // ---- Feuilles d'overlay (Modal, BottomSheet, incantation, bloc de stats)
+  // ---- et leurs étiquettes. La feuille est quasi opaque (règle
+  // ---- .overlay-sheet : 98 % du token sheet sur le scrim noir) — le fond
+  // ---- réel est à peine plus sombre que le hex asserté, la paire hex/hex
+  // ---- est donc la borne conservatrice.
+  {
+    name: 'feuille overlay — ink-900 sur sheet',
+    mode: 'clair',
+    fg: '--color-ink-900',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  {
+    name: 'libellés feuille — ink-700 sur sheet',
+    mode: 'clair',
+    fg: '--color-ink-700',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  {
+    name: 'méta feuille — ink-400 sur sheet',
+    mode: 'clair',
+    fg: '--color-ink-400',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  {
+    name: 'feuille overlay — ink-900 sur sheet (bougie)',
+    mode: 'bougie',
+    fg: '--color-ink-900',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  {
+    name: 'libellés feuille — ink-700 sur sheet (bougie)',
+    mode: 'bougie',
+    fg: '--color-ink-700',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  {
+    name: 'méta feuille — ink-400 sur sheet (bougie)',
+    mode: 'bougie',
+    fg: '--color-ink-400',
+    bg: '--color-sheet',
+    min: 4.5,
+  },
+  // Étiquettes des options d'emplacement SÉLECTIONNÉES (sang) : « supérieur »
+  // et « pacte » — la bougie éclaircit blood-600, le gold-300 y tombait à
+  // 4.35:1 (clair 6.18:1) ; night-100, constante des deux modes, tient partout.
+  {
+    name: 'étiquette supérieur — night-100 sur blood-600',
+    mode: 'clair',
+    fg: '--color-night-100',
+    bg: '--color-blood-600',
+    min: 4.5,
+  },
+  {
+    name: 'étiquette supérieur — night-100 sur blood-600 (bougie)',
+    mode: 'bougie',
+    fg: '--color-night-100',
+    bg: '--color-blood-600',
     min: 4.5,
   },
 ];

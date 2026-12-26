@@ -1179,7 +1179,7 @@ function InitiativeRail({
                         className="shrink-0 text-xs"
                         title={t('combat.mourant')}
                       >
-                        <Glyph name="water" className="text-blood" />
+                        <Glyph name="water" className={isCurrent ? '' : 'text-blood-500'} />
                       </span>
                     )}
                 </span>
@@ -1376,8 +1376,8 @@ function StagePanel({
               </span>
             )}
           </div>
-          {/* The name carries its own mask — the toggle sits beside what it
-              hides. Ink idiom (printed mark), never blood: not "now", a state. */}
+          {/* The name carries its own mask — the toggle sits beside what it hides. Ink
+                idiom, never blood ; cibles 44px (min-h) comme les pastilles du groupe. */}
           <h2 className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-2xl font-bold leading-tight sm:text-3xl">
             {sheetPath ? (
               <Link
@@ -1399,13 +1399,13 @@ function StagePanel({
                 aria-label={maskHint}
                 className={
                   combatant.nameHidden
-                    ? 'rounded-full bg-ink-100 px-3 py-1.5 font-sans text-xs font-medium text-ink-600 transition-colors hover:bg-ink-300/50'
-                    : 'rounded-full border border-parchment-300 px-3 py-1.5 font-sans text-xs font-medium text-ink-400 transition-colors hover:border-ink-300 hover:text-ink-600'
+                    ? 'inline-flex min-h-[44px] items-center gap-1 rounded-full bg-ink-100 px-3 py-1.5 font-sans text-xs font-medium text-ink-600 transition-colors hover:bg-ink-300/50'
+                    : 'inline-flex min-h-[44px] items-center gap-1 rounded-full border border-parchment-300 px-3 py-1.5 font-sans text-xs font-medium text-ink-400 transition-colors hover:border-ink-300 hover:text-ink-600'
                 }
               >
                 <span aria-hidden="true">
                   {combatant.nameHidden ? <Glyph name="hide" /> : <Glyph name="eye" />}
-                </span>{' '}
+                </span>
                 {combatant.nameHidden
                   ? t('combat.nom.masque.aux.joueurs')
                   : t('combat.nom.masquer.le.nom')}
@@ -1431,8 +1431,8 @@ function StagePanel({
                 }`}
                 className={
                   combatant.side === 'ally'
-                    ? 'rounded-full bg-ink-100 px-3 py-1.5 font-sans text-xs font-medium text-ink-600 transition-colors hover:bg-ink-300/50'
-                    : 'rounded-full border border-parchment-300 px-3 py-1.5 font-sans text-xs font-medium text-ink-400 transition-colors hover:border-ink-300 hover:text-ink-600'
+                    ? 'inline-flex min-h-[44px] items-center gap-1 rounded-full bg-ink-100 px-3 py-1.5 font-sans text-xs font-medium text-ink-600 transition-colors hover:bg-ink-300/50'
+                    : 'inline-flex min-h-[44px] items-center gap-1 rounded-full border border-parchment-300 px-3 py-1.5 font-sans text-xs font-medium text-ink-400 transition-colors hover:border-ink-300 hover:text-ink-600'
                 }
               >
                 {combatant.side === 'ally' ? t('combat.cote.allie') : t('combat.cote.ennemi')}

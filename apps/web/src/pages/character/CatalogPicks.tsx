@@ -67,17 +67,23 @@ export function PicksRow({
 }) {
   return (
     <div className="bg-parchment-50/60">
-      <div className="flex items-center gap-2 px-3 py-2">
+      {/* Le nom garde SA place (6 rem au moins) ; les actions, groupées à
+          droite, passent SOUS lui quand elles ne tiennent plus à côté. Deux
+          boutons (« Imprégner… » + « ＋ Ajouter », deux « Plafond ») écrasaient
+          le nom à quelques lettres sur un petit téléphone. */}
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <button
           type="button"
           onClick={onToggle}
-          className="flex items-center gap-2 flex-1 min-w-0 min-h-11 text-left"
+          className="flex items-center gap-2 flex-1 min-w-[6rem] min-h-11 text-left"
           aria-expanded={expanded}
         >
           <span className="text-sm font-medium text-ink-800 truncate">{name}</span>
           {badges}
         </button>
-        {action}
+        {action && (
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-2">{action}</span>
+        )}
       </div>
       {subline && <div className="px-3 pb-2 -mt-1 text-xs">{subline}</div>}
       {expanded && detail && (
@@ -108,11 +114,13 @@ export function AddedTag() {
 }
 
 /** Bouton d'ajout d'une sélection bornée : libre (or), verrouillé (cadenas),
- *  plafond atteint (grisé, « Plafond » en clair — court : le nom de la rangée
- *  garde sa place à 320 px). La raison se LIT sur le bouton : une info-bulle ne
- *  se lit pas au doigt, et un « ＋ » grisé sans mot passait pour un bouton mort
- *  — un artificier au plafond de ses imprégnations connues croyait ne pas
- *  pouvoir apprendre Réplique d'objet magique deux fois (#400). */
+ *  plafond atteint (contourné, « Plafond » en clair — court : le nom de la
+ *  rangée garde sa place à 320 px). La raison se LIT sur le bouton : une
+ *  info-bulle ne se lit pas au doigt, et un « ＋ » grisé sans mot passait pour
+ *  un bouton mort — un artificier au plafond de ses imprégnations connues
+ *  croyait ne pas pouvoir apprendre Réplique d'objet magique deux fois (#400).
+ *  Verrouillé comme plafonné se dessinent en FILET, sans remplissage : un bloc
+ *  plein a le poids d'une action, et une rangée bloquée n'en est pas une. */
 export function PickButton({
   locked,
   lockTitle,
@@ -142,8 +150,8 @@ export function PickButton({
       disabled={locked || atCap || busy}
       className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
         locked || atCap
-          ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-          : 'bg-gold-500 text-white hover:bg-gold-600 disabled:opacity-50'
+          ? 'border border-parchment-300 bg-transparent text-ink-400 cursor-not-allowed'
+          : 'bg-gold-500 text-on-gold hover:bg-gold-600 disabled:opacity-50'
       }`}
       title={locked ? lockTitle : atCap ? capTitle : addTitle}
       aria-label={locked ? lockedAriaLabel : atCap ? capTitle : addAriaLabel}

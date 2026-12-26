@@ -128,7 +128,7 @@ export default function AddNpcModal({ open, onClose, onAdd }: Props) {
           <label className="label" htmlFor="npc-count">
             {t('ajmonstre.quantite.groupe')}
           </label>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <StepButton
               onClick={() => setCount(Math.max(1, count - 1))}
               disabled={count <= 1}
@@ -136,14 +136,18 @@ export default function AddNpcModal({ open, onClose, onAdd }: Props) {
             >
               −
             </StepButton>
-            <NumberField
-              id="npc-count"
-              min={1}
-              max={50}
-              value={count}
-              onChange={setCount}
-              className="input w-20 text-center"
-            />
+            {/* Même mesure que le modal monstre : `.input` pose sa largeur hors
+                couches, `w-20` sur le champ ne prenait jamais. */}
+            <span className="block w-20 shrink-0">
+              <NumberField
+                id="npc-count"
+                min={1}
+                max={50}
+                value={count}
+                onChange={setCount}
+                className="input text-center"
+              />
+            </span>
             <StepButton
               onClick={() => setCount(Math.min(50, count + 1))}
               disabled={count >= 50}
@@ -151,7 +155,7 @@ export default function AddNpcModal({ open, onClose, onAdd }: Props) {
             >
               +
             </StepButton>
-            <span className="text-sm text-ink-400 ml-2">
+            <span className="text-sm text-ink-400 ml-2 whitespace-nowrap">
               {t('ajpnj.groupe.de.participants', { count })}
             </span>
           </div>

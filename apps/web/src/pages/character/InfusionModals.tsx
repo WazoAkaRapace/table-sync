@@ -207,8 +207,12 @@ export function ImbueModal({
                     title={
                       reason ?? t('traits.impregnations.poser.name', { name: entry.item.name })
                     }
+                    // Une ligne refusée garde son objet dans le nom accessible :
+                    // la raison seule (« déjà imprégné ») ne disait pas DE QUEL objet.
                     aria-label={
-                      reason ?? t('traits.impregnations.poser.name', { name: entry.item.name })
+                      reason
+                        ? undefined
+                        : t('traits.impregnations.poser.name', { name: entry.item.name })
                     }
                   >
                     <span className="text-sm font-medium text-ink-800 min-w-0">
