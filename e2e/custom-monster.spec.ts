@@ -199,17 +199,41 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     await draftModal.getByLabel('Nom').fill('Test spec chrome');
     await expect(fixName).toBeHidden();
     await draftModal.getByLabel('CA', { exact: true }).fill('45');
-    const fixCa = draftModal
-      .getByRole('status')
-      .getByRole('button', { name: 'À corriger : CA — Entre 1 et 30', exact: true });
+    const fixCa = draftModal.getByRole('status').getByRole('button', {
+      name: 'À corriger : CA — Un nombre entier entre 1 et 30',
+      exact: true,
+    });
     await expect(fixCa).toBeVisible();
     await draftModal.getByLabel('CA', { exact: true }).fill('15');
+    // (c2) la ligne dit « entier » : 1,5 respecte les bornes mais est refusé.
+    await draftModal.getByLabel('CA', { exact: true }).fill('1.5');
+    await expect(fixCa).toBeVisible();
+    await draftModal.getByLabel('CA', { exact: true }).fill('15');
+    // (c4) « Dés de vie » garde le clavier TEXTE : sa formule tape « d » et « + »,
+    // que le pavé numérique d'iOS ne porte pas — CA et PV gardent le pavé.
+    await expect(draftModal.getByLabel('Dés de vie')).not.toHaveAttribute('inputmode', 'numeric');
+    await expect(draftModal.getByLabel('CA', { exact: true })).toHaveAttribute(
+      'inputmode',
+      'numeric',
+    );
+    // (c3) l'ordre des problèmes est celui du FORMULAIRE : une caractéristique
+    // fautive (plus haut) passe avant les actions légendaires par tour.
+    await draftModal.getByLabel('Caractéristique for').fill('0');
+    await draftModal.getByLabel('Actions légendaires par tour').fill('11');
+    await expect(
+      draftModal.getByRole('status').getByRole('button', { name: /^À corriger : FOR/ }),
+    ).toBeVisible();
+    await draftModal.getByLabel('Caractéristique for').fill('10');
+    await draftModal.getByLabel('Actions légendaires par tour').fill('');
+    await expect(draftModal.getByRole('status')).toBeHidden();
     // (d) la puce « Actions » pose le titre ≥ 8 px sous la nav épinglée.
     const nav = draftModal.getByRole('navigation', { name: 'Sections du formulaire' });
     await expect(nav.getByRole('button')).toHaveCount(12);
     await nav.getByRole('button', { name: 'Actions', exact: true }).click();
     const actionsHeading = draftModal.getByRole('heading', { name: 'Actions', exact: true });
     await expect(actionsHeading).toBeVisible();
+    // Le saut porte le focus : Tab reprend dans la section, pas sur la puce suivante.
+    await expect(actionsHeading).toBeFocused();
     await expect
       .poll(async () => {
         const navBox = await nav.boundingBox();

@@ -114,7 +114,10 @@ function CoreField({
         <input
           type={type}
           id={inputId}
-          inputMode="numeric"
+          // Le pavé NUMÉRIQUE ne tape ni « d » ni « + » : la formule de dés
+          // (« 10d8+20 », type="text") garde le clavier texte — sur iOS, le
+          // pavé numérique n'offre aucune porte vers les lettres.
+          inputMode={type === 'number' ? 'numeric' : undefined}
           className={`${className} ${invalid ? 'border-orange-400' : ''}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}

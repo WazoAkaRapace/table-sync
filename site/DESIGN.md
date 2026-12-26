@@ -28,9 +28,10 @@ l'être de l'autre.
 | Rampe | Rôle | Valeurs |
 |---|---|---|
 | `--parchment-*` | texte de nuit, écrans luisants, panneaux lamplits | 50 `#fdfaf3`, 100 `#f7f0e1`, 200 `#ece0c4`, 300 `#ddcb9e`, 400 `#c9b074`, 500 `#b8975a` |
-| `--ink-*` | la nuit elle-même, texte sur parchemin | 100 `#e9e1d4`, 300 `#a8926f`, 400 `#7d6850`, 500 `#6b5640`, 600 `#5b4733`, 700 `#4a3825`, 800 `#3a2b1c`, 900 `#2a1f14` |
+| `--ink-*` | la nuit elle-même, texte sur parchemin | 100 `#e9e1d4`, 200 `#c8b9a1`, 300 `#a8926f`, 400 `#7d6850`, 500 `#6b5640`, 600 `#5b4733`, 700 `#4a3825`, 800 `#3a2b1c`, 900 `#2a1f14` |
 | `--blood-*` | CTA, tour courant, tuile et ordinal de l'entrée I | 50 `#faf0f0`, 100 `#f0d4d4`, 200 `#dda3a3`, 300 `#c05151`, 400 `#a92424`, 500 `#8b1a1a`, 600 `#7a1f1f`, 700 `#651515` |
-| `--gold-*` | fil temps réel, magie, mesures, terminal, sélection | 100 `#f6ecd2`, 300 `#e3c766`, 400 `#d4af37`, 500 `#b8975a`, 700 `#7e6439` |
+| `--gold-*` | fil temps réel, magie, mesures, terminal, sélection | 50 `#f9f2df`, 100 `#f6ecd2`, 200 `#ecd9a2`, 300 `#e3c766`, 400 `#d4af37`, 500 `#b8975a`, 600 `#9a7c48`, 700 `#7e6439`, 800 `#66512d` |
+| `--on-gold`, `--sheet` | reportés de `@theme` pour que la copie reste exacte ; le site, qui ne bascule jamais en clair, ne les utilise pas | `#1a1208`, `#ffffff` |
 | `--rule-*` | sens de règle uniquement (paliers PV de la démo) | green `#22c55e`, yellow `#eab308`, red `#ef4444` |
 | `--line-night` / `--line-night-soft` | hairlines d'encre claire sur la nuit | `rgba(233,225,212,0.14)` / `0.09` |
 

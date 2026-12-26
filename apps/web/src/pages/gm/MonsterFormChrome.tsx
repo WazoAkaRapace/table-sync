@@ -54,16 +54,19 @@ const ABILITY_PREFIX = 'ability:';
 const isAbilityProblem = (p: MonsterDraftProblem): p is `ability:${MonsterAbilityKey}` =>
   p.startsWith(ABILITY_PREFIX);
 
-/** Le premier problème gagne — l'ordre d'insertion du Set de
- *  `monsterDraftProblems` (ordre du DOM) : nom, CA, PV, dés, légendaires,
- *  puis les six caractéristiques. */
+/** Le premier problème gagne, dans l'ordre du FORMULAIRE : nom, CA, PV, dés
+ *  de vie, les six caractéristiques, puis les actions légendaires par tour.
+ *  Ce n'est PAS l'ordre d'insertion du Set de `monsterDraftProblems` (qui
+ *  pose les légendaires avant les caractéristiques) : suivi tel quel, un FOR
+ *  à 0 avec 11 actions légendaires faisait sauter la caractéristique fautive
+ *  située plus haut (revue CodeRabbit). */
 const PROBLEM_ORDER: MonsterDraftProblem[] = [
   'name',
   'armorClass',
   'hitPoints',
   'hitDice',
-  'legendaryActionsPerTurn',
   ...ABILITY_KEYS.map((k) => `${ABILITY_PREFIX}${k}` as MonsterDraftProblem),
+  'legendaryActionsPerTurn',
 ];
 
 /** Ancre `id` du champ fautif — les id sont posés par `MonsterFields`. */
@@ -161,6 +164,13 @@ export function MonsterFormNav() {
       block: 'start',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     });
+    // Le saut porte le FOCUS (l'idiome du lien d'évitement) : sans lui, Tab
+    // repartait sur la puce de section suivante au lieu du premier champ de
+    // la section choisie. `tabindex=-1` posé à la volée : la cible entre dans
+    // le focus programmatique sans jamais apparaître dans l'ordre de Tab ;
+    // `preventScroll` garde l'atterrissage sous la navigation.
+    target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
   };
 
   return (
