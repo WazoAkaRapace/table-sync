@@ -60,6 +60,7 @@ export function CatalogCard({
   addedCatalogIds,
   onAdd,
   onAddPick,
+  onForget,
   onError,
 }: {
   character: Character;
@@ -68,6 +69,9 @@ export function CatalogCard({
   addedCatalogIds: Set<string>;
   onAdd: (def: ClassFeatureDef) => Promise<void>;
   onAddPick: (pick: CatalogPick) => Promise<void>;
+  /** « Oublier » une imprégnation connue : la suppression de SA ligne de trait,
+   *  que l'onglet recharge ensuite — même chemin que le × de la grille. */
+  onForget: (featureId: number) => Promise<void>;
   onError: (msg: string) => void;
 }) {
   const { t } = useTranslation();
@@ -299,6 +303,7 @@ export function CatalogCard({
               charId={charId}
               features={features}
               onAdd={onAddPick}
+              onForget={onForget}
               onError={onError}
             />
           )}

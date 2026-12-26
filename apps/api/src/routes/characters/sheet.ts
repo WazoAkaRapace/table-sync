@@ -23,7 +23,8 @@ import {
   replaceCharacterClasses,
   validateClassEntries,
 } from '../lib/character-classes.ts';
-import { emitInfusionChange, mirrorInfusionAc, releaseAllInfusionsOf } from '../lib/infusions.ts';
+import { emitInfusionChange, mirrorInfusionAc } from '../lib/infusions.ts';
+import { releaseAllInfusionsOf } from '../lib/infusion-endings.ts';
 import { mapCharacter, mapCharacterSummary } from '../lib/mappers.ts';
 import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';

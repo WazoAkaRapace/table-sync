@@ -20,11 +20,8 @@ import { getDb, getItemImagesDir } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { items, parties, partyMembers } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import {
-  emitInfusionChange,
-  mirrorInfusionAc,
-  releaseInfusionsOfBaseItem,
-} from './lib/infusions.ts';
+import { emitInfusionChange, mirrorInfusionAc } from './lib/infusions.ts';
+import { releaseInfusionsOfBaseItem } from './lib/infusion-endings.ts';
 import { mapItem } from './lib/mappers.ts';
 import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
 import { sendCachedJson } from './httpCache.ts';
