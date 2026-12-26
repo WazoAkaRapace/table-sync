@@ -1,7 +1,7 @@
 [
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.26-5",
+    "sha": "dd0a7ffd",
     "date": "2026-12-26",
     "title": "jets en survie",
     "items": [
@@ -9,15 +9,15 @@
     ]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.26-4",
+    "sha": "dd0a7ffd",
     "date": "2026-12-26",
     "title": "rayon d'aura du paladin",
     "items": ["Le rayon de l'aura de protection d'un paladin multiclassé est corrigé."]
   },
   {
-    "version": null,
-    "sha": null,
+    "version": "2026.12.26-3",
+    "sha": "dd0a7ffd",
     "date": "2026-12-26",
     "title": "visite de survie",
     "items": ["La visite de Survie ne se saute plus quand elle démarre d'un autre onglet."]
