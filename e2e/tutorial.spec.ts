@@ -83,6 +83,10 @@ playerTest.describe('visite guidée', () => {
       await page.getByRole('button', { name: 'Terminer', exact: true }).click();
       await expect(page.getByText('Tes points de vie et leurs temporaires')).toBeVisible();
 
+      // La bulle 2 est la bande « Jets », juste sous Vitalité dans l'onglet.
+      await next.click();
+      await expect(page.getByText('Tes six modificateurs et tes jets de sauvegarde')).toBeVisible();
+
       // Terminer la Survie : fin de visite, drapeau posé, bulle fermée.
       await advanceToFinish(page);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);

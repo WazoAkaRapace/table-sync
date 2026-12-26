@@ -83,6 +83,7 @@ export const TUTORIAL_SCRIPTS: Record<TutorialScriptId, TutorialScriptDef> = {
     id: 'survival',
     steps: [
       { id: 'vitalite', target: tuto('survie-vitalite') },
+      { id: 'jets', target: tuto('survie-jets') },
       { id: 'attaques', target: tuto('survie-attaques') },
       { id: 'des-vie', target: tuto('survie-des-vie') },
       { id: 'etats', target: tuto('survie-etats') },

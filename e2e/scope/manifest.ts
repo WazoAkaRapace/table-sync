@@ -432,7 +432,6 @@ export const MANIFEST: Manifest = {
     'apps/web/src/pages/CharacterCreatePage-lib.ts',
     'apps/web/src/pages/CharacterCreatePage.tsx',
     'apps/web/src/pages/CharacterNotesTab.tsx',
-    'apps/web/src/pages/CharacterSkillsTab-lib.ts',
     'apps/web/src/pages/CharacterSkillsTab.tsx',
     'apps/web/src/pages/ChroniclePage.tsx',
     'apps/web/src/pages/RegisterPage.tsx',

@@ -40,6 +40,7 @@ import {
 import { DeathSaveTracker } from './DeathSaveTracker';
 import { DeprivationBox } from './DeprivationBox';
 import { HpTracker } from './HpTracker';
+import { SurvivalChecks } from './SurvivalChecks';
 import { SurvivalResources, useResourceFeatures } from './SurvivalResources';
 
 // ---------- Survival panel (exhaustion, conditions, deprivation) ----------
@@ -583,7 +584,10 @@ export function SurvivalPanel({
         )}
       </Panel>
 
-      {/* ---------- 2. Attaques — la réponse de Vitalité : options équipées, furtive, sans arme ---------- */}
+      {/* ---------- 2. Jets — modificateurs et sauvegardes, la porte de Compétences ---------- */}
+      <SurvivalChecks character={character} />
+
+      {/* ---------- 3. Attaques — options équipées, furtive, sans arme ---------- */}
       <Panel
         title={
           <>
@@ -834,7 +838,7 @@ export function SurvivalPanel({
         })()}
       </Panel>
 
-      {/* ---------- 3. États — conditions + épuisement + drapeaux ---------- */}
+      {/* ---------- 4. États — conditions + épuisement + drapeaux ---------- */}
       <section className="card p-4 sm:p-5 space-y-4" data-tuto="survie-etats">
         <h2 className="section-title">
           <Glyph name="masks" /> {t('survie.etats')}
@@ -1035,7 +1039,7 @@ export function SurvivalPanel({
         </div>
       </section>
 
-      {/* ---------- 4. Ressources — traits avec compteur + utilisations de leur réserve ---------- */}
+      {/* ---------- 5. Ressources — traits avec compteur + utilisations de leur réserve ---------- */}
       <SurvivalResources
         character={character}
         canEdit={canEdit}
@@ -1050,7 +1054,7 @@ export function SurvivalPanel({
         }}
       />
 
-      {/* ---------- 5. Repos — dés de vie et boutons réunis (l'économie de récupération) ---------- */}
+      {/* ---------- 6. Repos — dés de vie et boutons réunis (l'économie de récupération) ---------- */}
       <Panel
         title={
           <>
@@ -1224,7 +1228,7 @@ export function SurvivalPanel({
         )}
       </Panel>
 
-      {/* ---------- 6. Forme sauvage (Druide ≥ 2) ---------- */}
+      {/* ---------- 7. Forme sauvage (Druide ≥ 2) ---------- */}
       {findClass(character.characterClass)?.name === 'Druide' &&
         (character.level ?? 1) >= 2 &&
         (() => {
@@ -1348,7 +1352,7 @@ export function SurvivalPanel({
           );
         })()}
 
-      {/* ---------- 7. Nourriture & eau ---------- */}
+      {/* ---------- 8. Nourriture & eau ---------- */}
       <Panel
         title={
           <>
