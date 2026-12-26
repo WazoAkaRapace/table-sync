@@ -384,12 +384,13 @@ toucher aux filets.
 
 Les contrôles parlent fort mais court : sang pour l'action primaire, encre
 pour le reste, chaque verbe à taille de combat (≥ 44 px). Composants dans
-`src/components/ui.tsx`.
+`src/components/ui/` (contrat overlay : `overlay.tsx`, bannières : `banner.tsx`).
 
 | Composant | Usage | Points clés |
 |---|---|---|
-| `Modal` | dialogues centrés (desktop) | focus trap, Échap, restore le focus ; panneau `.overlay-sheet` (quasi opaque — voir « La feuille d'overlay ») |
-| `BottomSheet` | feuilles mobiles portaled | `size` (md/lg), `mobileOnly`, `footer`, `bodyClassName` ; Échap + scroll lock ; panneau `.overlay-sheet` |
+| `Modal` | dialogues : carte du bas sur mobile, centrés sur desktop (idiome unique) | focus trap, Échap, restore le focus ; scrim fondu `modal-scrim` ; panneau `.overlay-sheet` (quasi opaque — voir « La feuille d'overlay ») ; `header` = en-tête riche sans réinventer la croix |
+| `BottomSheet` | feuilles portaled — `md` centrée sur desktop comme `Modal`, `lg` feuille de travail ancrée en bas | `size`, `mobileOnly`, `footer`, `bodyClassName`, `header` ; contrat complet du kit (Échap, scroll-lock empilable, trap, restore, scrim fondu) ; panneau `.overlay-sheet` |
+| `FloatingBanner` | bannières flottantes sous l'en-tête (concentration, courrier, PWA) | portal + coquille position + `band-rise` portés par le kit (`z` 40/50, `role`, `id`) ; la carte reste propre à chaque bannière |
 | `Fab` | bouton d'action flottant `+` | `mobileOnly`, `raised` (au-dessus du dock), `dataTuto` (cible de la visite guidée) |
 | `HpBar` | barre de PV partout (fiche, combat, forme animale) | paliers unifiés : ≤0 `red-700`, ≤25 % `red-500`, ≤50 % `yellow-500`, sinon `green-500` ; `temp` = PV temporaires en segment `blue-500` au-delà du remplissage + aria « +N temporaires » ; `size` xs/sm/md, `showText`, `trackClassName` ; `role="progressbar"` ; le nombre `showText` traverse fill ET track — portée `.hpbar-text`, BLANC en bougie (crème hérité ne tient pas 4.5:1 sur les encres de jauge) |
 | `Chip` | pastille de stat (attaque 🎯, dégâts ⚔, DD 🛡, ×N, +magique ✨) | `tone` (orange/red/blood/green/blue/amber/gold/indigo), `soft`, `title` = info-bulle de décomposition |

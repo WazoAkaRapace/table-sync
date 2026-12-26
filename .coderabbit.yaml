@@ -49,7 +49,12 @@ reviews:
         - Bloc copié-collé de plus de ~15 lignes : proposer l'EXTRACTION dans
           un composant/hook partagé (ratchet jscpd check:duplication).
         - Chaque nouvelle clé d'i18n doit exister en fr.json ET en.json.
-        - Les bottom sheets passent par createPortal(document.body).
+        - Toute fenêtre d'overlay (modale/feuille/bannière flottante) passe par
+          le kit components/ui (Modal/BottomSheet/FloatingBanner — gate
+          check:ui-overlays) : jamais de createPortal/scrim/animation faits
+          main dans une surface ; une famille légitime entre dans EXEMPT avec
+          sa raison. Une feuille `md` est centrée sur desktop (idiome unique),
+          une feuille `lg` reste ancrée en bas.
         - Cibles tactiles ≥ 44 px, aria-labels en français.
     - path: "scripts/api-tests/**"
       instructions: |
