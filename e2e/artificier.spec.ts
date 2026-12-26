@@ -254,6 +254,84 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
   );
 
   playerTest(
+    'réplique au plafond d’imprégnations connues : le bouton dit pourquoi, une place libérée suffit (#400)',
+    async ({ page }) => {
+      // Artificier 3 : 4 imprégnations connues, toutes prises — Réplique une
+      // fois. Chaque exemplaire appris compte comme une imprégnation connue
+      // (règle) : la seconde copie demande une place libre. Au plafond, le
+      // bouton n'était qu'un « ＋ » grisé, sa raison dans une info-bulle que le
+      // doigt ne lit pas — « le bouton + ne semble rien faire ».
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Jori Volute',
+            level: 3,
+            subclass: 'alchimiste',
+            features: [
+              ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+              ['artificier-imp-arme-amelioree', 'Arme améliorée'],
+              ['artificier-imp-defense-amelioree', 'Défense améliorée'],
+              ['artificier-imp-serviteur-homoncule', 'Serviteur homoncule'],
+            ],
+          }),
+        ),
+      );
+      await expect(page.getByText('Jori Volute').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await expect(section.getByText('4/4 connues')).toBeVisible();
+      // La rangée du catalogue (plusieurs boutons partagent le nom du plafond).
+      const replique = section
+        .locator('> div > div')
+        .filter({ has: page.getByText('Réplique d’objet magique', { exact: true }) });
+
+      // Le plafond se LIT : en clair sur le bouton, et le bandeau dit comment
+      // libérer une place.
+      const apprendre = replique.getByRole('button', {
+        name: /Maximum d.imprégnations connues atteint/,
+      });
+      await expect(apprendre).toBeDisabled();
+      await expect(apprendre).toHaveText('Plafond');
+      await expect(
+        section.getByText(/remplacez-en une : supprimez-la de vos traits/),
+      ).toBeVisible();
+
+      // Une place libérée depuis la liste des traits (×, puis confirmation) :
+      // le catalogue reste ouvert et le bouton redevient « + Ajouter ».
+      const oublier = page.getByRole('button', { name: /^Supprimer Serviteur homoncule/ });
+      await oublier.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await oublier.click();
+      await oublier.click();
+      await expect(section.getByText('3/4 connues')).toBeVisible();
+      const apprendreSecond = replique.getByRole('button', {
+        name: 'Apprendre Réplique d’objet magique',
+      });
+      await expect(apprendreSecond).toBeEnabled();
+
+      // La seconde copie s'apprend : un objet par exemplaire.
+      await apprendreSecond.click();
+      await expect(section.getByText('4/4 connues')).toBeVisible();
+      await expect(replique.getByText('×2', { exact: true })).toBeVisible();
+      for (const objet of ['Sac sans fond', 'Cape du monteur']) {
+        await replique.getByRole('button', { name: /Nommer l.objet créé : Réplique/ }).click();
+        const modal = page.getByRole('dialog', { name: 'Réplique d’objet magique' });
+        await modal.getByLabel('Objet créé').fill(objet);
+        await modal.getByRole('button', { name: 'Imprégner', exact: true }).click();
+        await expect(modal).toHaveCount(0);
+        await expect(replique.getByText(objet, { exact: true })).toBeVisible();
+      }
+      await expect(section.getByText('2/2 objets imprégnés')).toBeVisible();
+
+      // Plafond d'objets, même loi : l'imprégnation connue qui ne peut plus se
+      // poser dit pourquoi.
+      const poser = section
+        .getByRole('button', { name: /Maximum d.objets imprégnés atteint/ })
+        .first();
+      await expect(poser).toBeDisabled();
+      await expect(poser).toHaveText('Plafond');
+    },
+  );
+
+  playerTest(
     'anglais : une ouverture à froid sur l’inventaire nomme l’imprégnation en anglais',
     async ({ page }) => {
       // Imprégnation posée par REST, puis fiche ouverte À FROID sur
