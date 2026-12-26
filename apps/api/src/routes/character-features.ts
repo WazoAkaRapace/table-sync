@@ -10,6 +10,10 @@
  *  - DELETE /character-features/:featureId → owner or GM
  *
  * All mutations emit a `character:change` sync event.
+ *
+ * A KNOWN artificer infusion ends with its row: deleting it (or changing its
+ * catalog id away from the infusion) reverts every item that infusion had
+ * imbued, wherever carried — see endKnownInfusion (lib/infusions.ts).
  */
 
 import type {
@@ -29,6 +33,11 @@ import { bus } from '../sync/bus.ts';
 import { attachCharacterClasses } from './lib/character-classes.ts';
 import { mapCharacter, mapFeature } from './lib/mappers.ts';
 import { checkCharacterAccess, requireCharacterAccess } from './lib/access.ts';
+import {
+  announceReleasedInfusions,
+  endKnownInfusion,
+  type ReleasedInfusion,
+} from './lib/infusions.ts';
 import { requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
 import { CreateCharacterFeatureBody, NoBody, UpdateCharacterFeatureBody } from '../validation.ts';
@@ -315,11 +324,29 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
       if (Object.keys(values).length === 0) {
         return reply.code(400).send({ error: apiMsg(req, 'no fields to update') });
       }
-      drizzle
-        .update(characterFeatures)
-        .set(values)
-        .where(eq(characterFeatures.id, feature.id))
-        .run();
+      // La ligne cesse de connaître une imprégnation (catalogue changé) : même
+      // loi que sa suppression — les objets qu'elle imprégnait redeviennent
+      // ordinaires où qu'ils soient portés. La transaction native se garde en
+      // fermeture et s'exécute à l'appel.
+      const unlearns =
+        isArtificerInfusionId(feature.catalog_id) &&
+        body.catalogId !== undefined &&
+        body.catalogId !== feature.catalog_id;
+      const update = getDb().transaction((): ReleasedInfusion[] => {
+        const released = endKnownInfusion(
+          drizzle,
+          char.id,
+          unlearns ? feature.catalog_id : null,
+          userId,
+        );
+        drizzle
+          .update(characterFeatures)
+          .set(values)
+          .where(eq(characterFeatures.id, feature.id))
+          .run();
+        return released;
+      });
+      announceReleasedInfusions(char.party_id, update(), userId);
 
       const row = drizzle
         .select(cols(characterFeatures))
@@ -414,14 +441,22 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
       // Ressource partagée : les utilisations rattachées à cette ligne
       // redeviennent des traits ordinaires. La colonne porte ON DELETE SET
       // NULL (0046) — le détachement explicite ne dépend pas de sa présence.
-      getDb().transaction(() => {
+      // Une imprégnation CONNUE s'en va avec sa ligne (« Oublier » dans la
+      // section des imprégnations, suppression depuis la grille) : les objets
+      // qu'elle imprégnait redeviennent ordinaires où qu'ils soient portés, et
+      // la CA du traqueur suit — DANS la transaction ; les porteurs sont
+      // prévenus APRÈS le commit.
+      const forget = getDb().transaction((): ReleasedInfusion[] => {
+        const released = endKnownInfusion(drizzle, char.id, feature.catalog_id, userId);
         drizzle
           .update(characterFeatures)
           .set({ poolOwnerId: null })
           .where(eq(characterFeatures.poolOwnerId, feature.id))
           .run();
         drizzle.delete(characterFeatures).where(eq(characterFeatures.id, feature.id)).run();
-      })();
+        return released;
+      });
+      announceReleasedInfusions(char.party_id, forget(), userId);
       bus.emitChange({
         type: 'character:change',
         partyId: char.party_id,

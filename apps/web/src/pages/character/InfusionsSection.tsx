@@ -14,11 +14,15 @@
  * Au plafond, connues comme objets, le bouton désactivé dit sa raison EN CLAIR
  * (« Plafond » sur lui, le remède dans le bandeau) : jamais seulement en
  * info-bulle, que le doigt ne lit pas (#400).
+ *
+ * « Oublier » met fin à une imprégnation CONNUE, depuis sa ligne secondaire :
+ * sa place se libère, et son objet s'en va avec elle. L'API en décide — c'est
+ * la suppression de la ligne de trait, même chemin que le × de la grille — ;
+ * la section ne fait que la demander, puis se relire.
  */
 import {
   type Character,
   type CharacterFeature,
-  type InventoryEntry,
   classLevelOf,
   renderFeatureTemplate,
 } from '@table-sync/shared';
@@ -26,31 +30,22 @@ import {
   type ArtificerCreatedObject,
   type ArtificerInfusedObject,
   type ArtificerInfusion,
-  type ArtificerInfusionProblem,
   type ArtificerInfusionState,
   ARTIFICER_INFUSIONS,
   artificerInfusedItems,
   artificerInfusionsKnown,
-  infusionTargetProblem,
   isArtificerInfusionId,
 } from '@table-sync/shared/artificerInfusions';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { Glyph } from '../../components/Glyph';
-import { EmptyState, ErrorMsg, Modal } from '../../components/ui';
+import { ConfirmButton, ErrorMsg } from '../../components/ui';
 import { appLang } from '../../i18n';
 import { useResyncOnReconnect, useSyncEvent } from '../../sync';
 import { defDesc, defName } from '../CharacterFeaturesTab-lib';
 import { AddedTag, LockBadge, PickButton, PicksRow, PicksSection } from './CatalogPicks';
-
-/** Raisons qui grisent une ligne de la bonne famille (objet magique, déjà
- *  imprégné, sans la propriété lancer) — les autres familles ne se listent pas. */
-const FAMILY_PROBLEMS = new Set<ArtificerInfusionProblem>([
-  'magical',
-  'already-infused',
-  'not-thrown',
-]);
+import { CreatedObjectModal, ImbueModal } from './InfusionModals';
 
 const objectName = (o: ArtificerInfusedObject): string =>
   appLang() === 'en' ? o.name : (o.nameFr ?? o.name);
@@ -60,6 +55,7 @@ export function InfusionsSection({
   charId,
   features,
   onAdd,
+  onForget,
   onError,
 }: {
   character: Character;
@@ -68,6 +64,9 @@ export function InfusionsSection({
    *  imprégnation connue depuis la grille, remise à niveau…). */
   features: CharacterFeature[];
   onAdd: (inf: ArtificerInfusion) => Promise<void>;
+  /** Oublier une imprégnation connue : supprime SA ligne de trait (l'onglet
+   *  recharge la liste) — l'objet qu'elle imprégnait suit, côté serveur. */
+  onForget: (featureId: number) => Promise<void>;
   onError: (msg: string) => void;
 }) {
   const { t } = useTranslation();
@@ -82,6 +81,9 @@ export function InfusionsSection({
   const [addingId, setAddingId] = useState<string | null>(null);
   const [imbuing, setImbuing] = useState<ArtificerInfusion | null>(null);
   const [naming, setNaming] = useState<ArtificerInfusion | null>(null);
+  // L'exemplaire en cours d'oubli : son bouton cède la place aux points de
+  // suspension, un second clic ne peut pas repartir sur une ligne déjà partie.
+  const [forgetting, setForgetting] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -158,6 +160,18 @@ export function InfusionsSection({
       await load();
     } catch (err: unknown) {
       onError(errorOf(err, t('traits.impregnations.erreur')));
+    }
+  };
+
+  // Oublier un exemplaire connu : la ligne part (avec son objet, côté serveur)
+  // et la liste des traits du parent se recharge ; l'état des objets suit.
+  const forget = async (feature: CharacterFeature) => {
+    setForgetting(feature.id);
+    try {
+      await onForget(feature.id);
+      await load();
+    } finally {
+      setForgetting(null);
     }
   };
 
@@ -253,6 +267,11 @@ export function InfusionsSection({
           const reason = t('traits.impregnations.raison.niveau', { level: inf.prereqLevel });
           const placed = placedOf(inf)[0];
           const lines = createdOf(inf);
+          // Plusieurs exemplaires d'une répétable : « Oublier » prend d'abord
+          // un exemplaire SANS objet créé — un nom posé ne se perd pas par accident.
+          const copies = features.filter((f) => f.catalogId === inf.id);
+          const forgotten =
+            copies.find((f) => !lines.some((l) => l.featureId === f.id)) ?? copies[0];
           return (
             <PicksRow
               key={inf.id}
@@ -271,18 +290,39 @@ export function InfusionsSection({
               }
               action={actionOf(inf, knownCount)}
               subline={
-                placed ? (
-                  <PlacedTag object={placed} ownCharacterId={charId} />
-                ) : lines.length > 0 ? (
-                  // Un objet créé par exemplaire posé : son nom et son retrait.
-                  <span className="flex flex-wrap items-center gap-x-3">
-                    {lines.map((line) => (
-                      <CreatedTag
-                        key={line.featureId}
-                        line={line}
-                        onRelease={() => void releaseCreated(line)}
-                      />
-                    ))}
+                placed || lines.length > 0 || forgotten ? (
+                  // À gauche ce que l'imprégnation a posé ; à droite, quand elle
+                  // est connue, sa fin.
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="flex flex-wrap items-center gap-x-3 min-w-0">
+                      {placed ? (
+                        <PlacedTag object={placed} ownCharacterId={charId} />
+                      ) : (
+                        // Un objet créé par exemplaire posé : son nom et son retrait.
+                        lines.map((line) => (
+                          <CreatedTag
+                            key={line.featureId}
+                            line={line}
+                            onRelease={() => void releaseCreated(line)}
+                          />
+                        ))
+                      )}
+                    </span>
+                    {forgotten &&
+                      (forgetting === forgotten.id ? (
+                        <span className="text-xs text-ink-400 shrink-0">…</span>
+                      ) : (
+                        <ForgetButton
+                          infusion={inf}
+                          reverted={placed ? objectName(placed) : undefined}
+                          vanished={
+                            placed
+                              ? undefined
+                              : lines.find((l) => l.featureId === forgotten.id)?.object
+                          }
+                          onForget={() => void forget(forgotten)}
+                        />
+                      ))}
                   </span>
                 ) : undefined
               }
@@ -315,6 +355,45 @@ export function InfusionsSection({
         />
       )}
     </PicksSection>
+  );
+}
+
+/**
+ * « Oublier » : la fin d'une imprégnation CONNUE — sa place se libère, et son
+ * objet s'en va avec elle. Ce que l'oubli emporte se dit en info-bulle :
+ * `reverted` = l'objet d'inventaire qui redevient ordinaire, `vanished` = l'objet
+ * créé qui disparaît. Confirmation en deux temps, comme la suppression d'un trait.
+ */
+function ForgetButton({
+  infusion,
+  reverted,
+  vanished,
+  onForget,
+}: {
+  infusion: ArtificerInfusion;
+  reverted?: string;
+  vanished?: string;
+  onForget: () => void;
+}) {
+  const { t } = useTranslation();
+  const title = [
+    t('traits.impregnations.oublier.aide'),
+    reverted ? t('traits.impregnations.oublier.rend', { object: reverted }) : null,
+    vanished ? t('traits.impregnations.oublier.cree', { object: vanished }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <ConfirmButton
+      onConfirm={onForget}
+      className="text-xs px-2 min-h-[44px] rounded-lg shrink-0 text-ink-500 hover:text-blood-600 hover:bg-parchment-200 transition-colors"
+      armedClassName="bg-red-600 hover:brightness-90 text-white! px-2.5 py-1 font-semibold"
+      title={title}
+      ariaLabel={t('traits.impregnations.oublier.name', { name: defName(infusion) })}
+      confirmChildren={t('traits.impregnations.oublier.confirme')}
+    >
+      {t('traits.impregnations.oublier')}
+    </ConfirmButton>
   );
 }
 
@@ -398,219 +477,5 @@ function CreatedTag({ line, onRelease }: { line: ArtificerCreatedObject; onRelea
         {t('traits.impregnations.retirer')}
       </button>
     </span>
-  );
-}
-
-/**
- * Une imprégnation sans cible d'inventaire crée son objet : le joueur le
- * nomme — le nom reste sur l'imprégnation tant qu'elle est posée, pour savoir
- * quel objet elle a créé.
- */
-function CreatedObjectModal({
-  charId,
-  infusion,
-  onClose,
-  onError,
-  onDone,
-}: {
-  charId: number;
-  infusion: ArtificerInfusion;
-  onClose: () => void;
-  onError: (msg: string) => void;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const [object, setObject] = useState('');
-  const [busy, setBusy] = useState(false);
-  const name = object.trim();
-
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (name === '' || busy) return;
-    setBusy(true);
-    try {
-      await api.post(`/api/characters/${charId}/infusions/imbue`, {
-        infusionId: infusion.id,
-        object: name,
-      });
-      onDone();
-    } catch (err: unknown) {
-      onError(
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          t('traits.impregnations.erreur'),
-      );
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose} title={defName(infusion)}>
-      <form onSubmit={(e) => void submit(e)} className="space-y-3">
-        <p className="text-xs text-ink-500">{t('traits.impregnations.creer.aide')}</p>
-        <div>
-          <label htmlFor="infused-object-name" className="label">
-            {t('traits.impregnations.creer.objet')}
-          </label>
-          <input
-            id="infused-object-name"
-            value={object}
-            onChange={(e) => setObject(e.target.value)}
-            maxLength={80}
-            placeholder={t('traits.impregnations.creer.placeholder')}
-            className="input"
-          />
-        </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-ghost text-ink-700">
-            {t('traits.annuler')}
-          </button>
-          <button type="submit" disabled={name === '' || busy} className="btn-primary min-h-[44px]">
-            {t('traits.impregnations.choisir.poser')}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function ImbueModal({
-  charId,
-  infusion,
-  onClose,
-  onError,
-  onDone,
-}: {
-  charId: number;
-  infusion: ArtificerInfusion;
-  onClose: () => void;
-  onError: (msg: string) => void;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const [entries, setEntries] = useState<InventoryEntry[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [busyId, setBusyId] = useState<number | null>(null);
-
-  // Un échec de lecture n'affiche PAS « aucun objet ne convient » : la modale
-  // propose de recharger la liste.
-  useEffect(() => {
-    let alive = true;
-    api
-      .get(`/api/characters/${charId}/inventory`)
-      .then((res) => {
-        if (alive) {
-          setEntries(res.data?.entries ?? []);
-          setLoadFailed(false);
-        }
-      })
-      .catch(() => {
-        if (alive) setLoadFailed(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [charId, attempt]);
-
-  // Lignes de la bonne famille : les objets éligibles d'abord, puis ceux
-  // refusés avec leur raison (objet magique, déjà imprégné…).
-  const rows = (entries ?? [])
-    .map((entry) => ({ entry, problem: infusionTargetProblem(infusion, entry.item) }))
-    .filter(
-      ({ entry, problem }) =>
-        problem === null ||
-        FAMILY_PROBLEMS.has(problem) ||
-        (problem === 'not-focus' && entry.item.category === 'gear'),
-    );
-  const byName = (a: { entry: InventoryEntry }, b: { entry: InventoryEntry }) =>
-    a.entry.item.name.localeCompare(b.entry.item.name, 'fr');
-  const eligible = rows.filter((r) => r.problem === null).sort(byName);
-  const visible = [...eligible, ...rows.filter((r) => r.problem !== null).sort(byName)];
-
-  const choose = async (entry: InventoryEntry) => {
-    setBusyId(entry.id);
-    try {
-      await api.post(`/api/characters/${charId}/infusions/imbue`, {
-        inventoryId: entry.id,
-        infusionId: infusion.id,
-      });
-      onDone();
-    } catch (err: unknown) {
-      onError(
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          t('traits.impregnations.erreur'),
-      );
-      setBusyId(null);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose} title={t('traits.impregnations.choisir.titre')}>
-      <div className="space-y-3">
-        <p className="text-xs text-ink-500">
-          {t('traits.impregnations.choisir.aide', { name: defName(infusion) })}
-        </p>
-        {entries === null ? (
-          <p className="text-sm text-ink-400 animate-pulse">{t('traits.chargement')}</p>
-        ) : loadFailed ? (
-          <ErrorMsg
-            message={t('traits.impregnations.choisir.erreur')}
-            onRetry={() => setAttempt((n) => n + 1)}
-          />
-        ) : visible.length === 0 ? (
-          <EmptyState
-            icon={<Glyph name="search" />}
-            title={t('traits.impregnations.choisir.aucun')}
-            hint={t('traits.impregnations.choisir.aide', { name: defName(infusion) })}
-          />
-        ) : (
-          <ul className="divide-y divide-parchment-100 rounded-lg border border-parchment-200 overflow-hidden max-h-[50vh] overflow-y-auto">
-            {visible.map(({ entry, problem }) => {
-              const reason = problem ? t(`traits.impregnations.raison.${problem}`) : null;
-              return (
-                <li key={entry.id} className="bg-parchment-50/60">
-                  <button
-                    type="button"
-                    onClick={() => void choose(entry)}
-                    disabled={problem !== null || busyId !== null}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left min-h-[44px] ${
-                      problem === null
-                        ? 'hover:bg-parchment-100 disabled:opacity-50'
-                        : 'cursor-not-allowed'
-                    }`}
-                    title={
-                      reason ?? t('traits.impregnations.poser.name', { name: entry.item.name })
-                    }
-                    aria-label={
-                      reason ?? t('traits.impregnations.poser.name', { name: entry.item.name })
-                    }
-                  >
-                    <span className="text-sm font-medium text-ink-800 min-w-0">
-                      {entry.item.name}
-                      {entry.quantity > 1 && (
-                        <span className="text-ink-400 font-normal"> ×{entry.quantity}</span>
-                      )}
-                    </span>
-                    <span
-                      className={`text-xs shrink-0 ${
-                        problem === null ? 'text-gold-700 font-semibold' : 'text-ink-400'
-                      }`}
-                    >
-                      {problem === null
-                        ? busyId === entry.id
-                          ? '…'
-                          : entry.equipped
-                            ? `${t('traits.impregnations.choisir.poser')} · ${t('traits.impregnations.equipe')}`
-                            : t('traits.impregnations.choisir.poser')
-                        : reason}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </Modal>
   );
 }

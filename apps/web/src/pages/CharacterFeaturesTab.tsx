@@ -152,9 +152,8 @@ export default function CharacterFeaturesTab({
     setDescription(feature.description ?? '');
     setCounterMax(feature.counterMax ? String(feature.counterMax) : '');
     setPoolOwnerId(feature.poolOwnerId != null ? String(feature.poolOwnerId) : '');
-    // Cases initialisées sur la recharge EFFECTIVE : choix du joueur s'il y en a
-    // un, sinon la règle SRD du catalogue au niveau de la classe qui accorde
-    // la capacité (multiclassage)
+    // Cases initialisées sur la recharge EFFECTIVE : choix du joueur s'il y en a,
+    // sinon la règle SRD du catalogue au niveau de la classe qui accorde la capacité.
     const eff = effectiveFeatureReset(feature, ownerLevelOf(feature.catalogId));
     setResetShort(eff === 'short');
     setResetLong(eff === 'short' || eff === 'long');
@@ -368,6 +367,7 @@ export default function CharacterFeaturesTab({
         addedCatalogIds={addedCatalogIds}
         onAdd={addFromCatalog}
         onAddPick={addPick}
+        onForget={remove}
         onError={onError}
       />
 

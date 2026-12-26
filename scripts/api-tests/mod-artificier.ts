@@ -8,7 +8,7 @@
  * bouclier / armure, illustration propre, modèle supprimé, annotation — et
  * les objets CRÉÉS par une imprégnation sans cible d'inventaire (Réplique
  * d'objet magique, homoncule, bottes) : nommés par le joueur, comptés dans le
- * même plafond.
+ * même plafond — et l'oubli d'une imprégnation connue, qui met fin à son objet.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -979,4 +979,140 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(r.data.feature.infusedObject, null, '…son objet créé ne reste pas posé');
   sf = await stateF();
   eq(sf.created.length, 1, 'une seule ligne d’objet créé demeure');
+
+  // ---------- oublier une imprégnation connue : son objet s'en va ----------
+  // La loi tient à la LIGNE de trait, pas au bouton « Oublier » : supprimer la
+  // ligne (depuis la section des imprégnations ou la grille des traits) ou lui
+  // changer de catalogue met fin à l'imprégnation — chaque objet qu'elle
+  // imprégnait redevient ordinaire où qu'il est porté, et la CA du traqueur
+  // suit. État : la réplique « Bourse merveilleuse » (créée) et l'épée
+  // imprégnée d'Arme améliorée — 2 places sur 3.
+  const entreesF = async (): Promise<any[]> =>
+    (await api(base, 'GET', `/api/characters/${faiseur.id}/inventory`, { token: GM })).data.entries;
+  const unitesDe = (characterId: number, itemId: number): number =>
+    srv.query(
+      'SELECT COALESCE(SUM(quantity), 0) AS q FROM inventory WHERE character_id = ? AND item_id = ?',
+      characterId,
+      itemId,
+    ).q;
+  r = await api(base, 'PATCH', `/api/inventory/${chemiseF.id}`, {
+    token: GM,
+    body: { equipped: true },
+  });
+  eq(r.status, 200, 'la cotte de mailles de l’artificier est portée');
+  r = await api(base, 'POST', `/api/encounters/${enc.data.encounter.id}/combatants/player`, {
+    token: GM,
+    body: { characterIds: [faiseur.id] },
+  });
+  eq(r.status, 201, 'l’artificier rejoint la rencontre (CA du traqueur)');
+  const combatantF = r.data.combatants[0].id;
+  const acF = (): number =>
+    srv.query('SELECT armor_class AS ac FROM combatants WHERE id = ?', combatantF).ac;
+  eq(acF(), shirtAc + 1, 'CA du traqueur : armure + DEX');
+
+  // L'épée imprégnée est prêtée à un allié : l'oubli la rend ordinaire CHEZ LUI.
+  const epeeOubli = (await stateF()).objects.find(
+    (o: any) => o.infusionId === 'artificier-imp-arme-amelioree',
+  );
+  ok(!!epeeOubli, 'l’épée imprégnée d’Arme améliorée est là');
+  r = await api(base, 'POST', `/api/characters/${faiseur.id}/transfer`, {
+    token: GM,
+    body: {
+      toCharacterId: fx.charBran.id,
+      inventoryId: epeeOubli.holders[0].inventoryId,
+      quantity: 1,
+    },
+  });
+  eq(r.status, 200, 'l’épée imprégnée est prêtée à l’allié');
+  const epeesAllie = unitesDe(fx.charBran.id, longsword);
+
+  // L'armure portée prend la troisième place : CA du traqueur +1.
+  r = await api(base, 'POST', `${INFF}/imbue`, {
+    token: GM,
+    body: { inventoryId: chemiseF.id, infusionId: 'artificier-imp-defense-amelioree' },
+  });
+  eq(r.status, 200, 'imprégner l’armure portée (troisième place)');
+  eq(acF(), shirtAc + 2, 'CA du traqueur remirée : armure +1 portée');
+  const chemiseOubli = (await stateF()).objects.find(
+    (o: any) => o.infusionId === 'artificier-imp-defense-amelioree',
+  );
+
+  // Oublier une imprégnation dont l'objet est porté : l'ordinaire revient
+  // porté, la CA du traqueur suit, la place se libère.
+  r = await api(
+    base,
+    'DELETE',
+    `/api/character-features/${ligneDe('artificier-imp-defense-amelioree')}`,
+    {
+      token: GM,
+    },
+  );
+  eq(r.status, 204, 'oublier Défense améliorée (sa ligne de trait supprimée)');
+  eq(acF(), shirtAc + 1, 'CA du traqueur de retour à l’armure ordinaire, dans la transaction');
+  eq(
+    srv.query('SELECT COUNT(*) AS c FROM items WHERE id = ?', chemiseOubli.itemId).c,
+    0,
+    'l’armure imprégnée disparaît',
+  );
+  const chemiseRetour = (await entreesF()).find((e: any) => e.item.id === chainShirt);
+  ok(!!chemiseRetour, 'la cotte de mailles ordinaire est de retour dans l’inventaire');
+  eq(chemiseRetour.equipped, true, '…et elle revient portée');
+  sf = await stateF();
+  ok(
+    !sf.objects.some((o: any) => o.infusionId === 'artificier-imp-defense-amelioree'),
+    'l’état ne liste plus l’objet oublié',
+  );
+  ok(!sf.known.includes('artificier-imp-defense-amelioree'), '…ni l’imprégnation connue');
+
+  // Oublier l'imprégnation d'un objet PRÊTÉ : l'allié porte l'ordinaire.
+  r = await api(
+    base,
+    'DELETE',
+    `/api/character-features/${ligneDe('artificier-imp-arme-amelioree')}`,
+    {
+      token: GM,
+    },
+  );
+  eq(r.status, 204, 'oublier Arme améliorée, dont l’épée est portée par un allié');
+  eq(
+    unitesDe(fx.charBran.id, longsword),
+    epeesAllie + 1,
+    'l’allié porte l’épée ordinaire à la place de l’imprégnée',
+  );
+  eq(
+    srv.query('SELECT COUNT(*) AS c FROM items WHERE id = ?', epeeOubli.itemId).c,
+    0,
+    'l’épée imprégnée disparaît',
+  );
+  sf = await stateF();
+  eq(sf.objects.length, 0, 'plus aucun objet imprégné : les places sont libres');
+  eq(sf.created.length, 1, 'la réplique créée, elle, reste posée');
+
+  // La place libérée se reprend : on réapprend, on réimprègne.
+  await addFeature(faiseur.id, 'artificier-imp-arme-amelioree', 'Arme améliorée');
+  const nouvelleEpee = await add(faiseur.id, longsword);
+  r = await api(base, 'POST', `${INFF}/imbue`, {
+    token: GM,
+    body: { inventoryId: nouvelleEpee.id, infusionId: 'artificier-imp-arme-amelioree' },
+  });
+  eq(r.status, 200, 'la place de l’imprégnation oubliée se reprend');
+
+  // Un changement de catalogue qui quitte l'imprégnation suit la même loi.
+  r = await api(
+    base,
+    'PATCH',
+    `/api/character-features/${ligneDe('artificier-imp-arme-amelioree')}`,
+    {
+      token: GM,
+      body: { catalogId: null },
+    },
+  );
+  eq(r.status, 200, 'la ligne cesse d’être une imprégnation connue');
+  eq(
+    unitesDe(faiseur.id, longsword),
+    1,
+    'l’épée redevient ordinaire dans l’inventaire de l’artificier',
+  );
+  sf = await stateF();
+  eq(sf.objects.length, 0, 'aucun objet imprégné ne survit à son imprégnation oubliée');
 }

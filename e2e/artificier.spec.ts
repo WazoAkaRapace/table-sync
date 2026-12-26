@@ -1,10 +1,10 @@
 /**
- * Artificier — automatisations : imprégnations (sélection bornée, objet de
- * l'inventaire imprégné en sa version « +1 », objet créé nommé par le joueur
- * pour celles sans cible d'inventaire, retrait), sorts de spécialité
- * toujours préparés, élixir expérimental (dé), aperçus de la feuille
- * d'incantation (Érudit alchimique, Arme à feu arcanique, Objet de stockage
- * de sort).
+ * Artificier — automatisations : imprégnations (sélection bornée, oubli d'une
+ * imprégnation connue, objet de l'inventaire imprégné en sa version « +1 »,
+ * objet créé nommé par le joueur pour celles sans cible d'inventaire,
+ * retrait), sorts de spécialité toujours préparés, élixir expérimental (dé),
+ * aperçus de la feuille d'incantation (Érudit alchimique, Arme à feu
+ * arcanique, Objet de stockage de sort).
  *
  * Chromium (pas de @smoke). Auto-suffisant : chaque fiche d'artificier est
  * créée par REST dans son test — la base est partagée, workers: 1.
@@ -291,17 +291,19 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
       });
       await expect(apprendre).toBeDisabled();
       await expect(apprendre).toHaveText('Plafond');
-      await expect(
-        section.getByText(/remplacez-en une : supprimez-la de vos traits/),
-      ).toBeVisible();
+      await expect(section.getByText(/oubliez-en une pour en apprendre une autre/)).toBeVisible();
 
-      // Une place libérée depuis la liste des traits (×, puis confirmation) :
-      // le catalogue reste ouvert et le bouton redevient « + Ajouter ».
-      const oublier = page.getByRole('button', { name: /^Supprimer Serviteur homoncule/ });
+      // Une place libérée depuis la section (« Oublier », en deux temps) : le
+      // catalogue reste ouvert et le bouton redevient « + Ajouter ».
+      const homoncule = section
+        .locator('> div > div')
+        .filter({ has: page.getByText('Serviteur homoncule', { exact: true }) });
+      const oublier = homoncule.getByRole('button', { name: /^Oublier Serviteur homoncule/ });
       await oublier.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await oublier.click();
       await oublier.click();
       await expect(section.getByText('3/4 connues')).toBeVisible();
+      await expect(oublier).toHaveCount(0);
       const apprendreSecond = replique.getByRole('button', {
         name: 'Apprendre Réplique d’objet magique',
       });
@@ -328,6 +330,111 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
         .first();
       await expect(poser).toBeDisabled();
       await expect(poser).toHaveText('Plafond');
+    },
+  );
+
+  playerTest(
+    'oublier une imprégnation posée : l’objet redevient ordinaire et la place se libère',
+    async ({ page }) => {
+      // Artificier 3 qui connaît Arme améliorée et l'a posée sur son épée.
+      // Oublier l'imprégnation y met fin : l'épée redevient ordinaire dans
+      // l'inventaire, la place d'objet se libère, la ligne de trait disparaît —
+      // la même loi que le × de la grille des traits.
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Tog Rivel',
+            level: 3,
+            subclass: 'artilleur',
+            items: ['Épée longue'],
+            features: [['artificier-imp-arme-amelioree', 'Arme améliorée']],
+          }),
+        ),
+      );
+      await expect(page.getByText('Tog Rivel').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await section.getByRole('button', { name: 'Imprégner un objet : Arme améliorée' }).click();
+      const choix = page.getByRole('dialog', { name: 'Imprégner un objet' });
+      await choix.getByRole('button', { name: 'Imprégner un objet : Épée longue' }).click();
+      await expect(choix).toHaveCount(0);
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+
+      // L'oubli dit ce qu'il emporte, puis se confirme.
+      const oublier = section.getByRole('button', { name: /^Oublier Arme améliorée/ });
+      await expect(oublier).toHaveAttribute('title', /Épée longue \+1/);
+      await oublier.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await oublier.click();
+      await expect(oublier).toHaveText('Oublier ?');
+      await oublier.click();
+
+      await expect(section.getByText('Épée longue +1')).toHaveCount(0);
+      await expect(section.getByText('0/2 objets imprégnés')).toBeVisible();
+      await expect(section.getByText('0/4 connues')).toBeVisible();
+      await expect(section.getByRole('button', { name: 'Apprendre Arme améliorée' })).toBeEnabled();
+      await expect(oublier).toHaveCount(0);
+      // La ligne de trait a suivi, et l'inventaire porte l'ordinaire.
+      await expect(page.getByRole('heading', { name: 'Arme améliorée', exact: true })).toHaveCount(
+        0,
+      );
+      await openTab(page, 'Inventaire');
+      await expect(page.getByText('Épée longue', { exact: true })).toBeVisible();
+      await expect(page.getByText('Épée longue +1', { exact: true })).toHaveCount(0);
+    },
+  );
+
+  playerTest(
+    'oublier une réplique apprise deux fois : l’exemplaire libre part d’abord, l’objet nommé reste',
+    async ({ page }) => {
+      // Deux exemplaires de Réplique, un seul nommé : « Oublier » prend
+      // d'abord l'exemplaire libre — un nom posé ne se perd pas par accident.
+      // Le dernier exemplaire, lui, emporte son objet : l'info-bulle le dit.
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Mira Clous',
+            level: 3,
+            subclass: 'alchimiste',
+            features: [
+              ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+              ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+            ],
+          }),
+        ),
+      );
+      await expect(page.getByText('Mira Clous').first()).toBeVisible();
+      const section = await openInfusions(page);
+      const replique = section
+        .locator('> div > div')
+        .filter({ has: page.getByText('Réplique d’objet magique', { exact: true }) });
+      await expect(replique.getByText('×2', { exact: true })).toBeVisible();
+
+      await replique.getByRole('button', { name: /Nommer l.objet créé : Réplique/ }).click();
+      const modal = page.getByRole('dialog', { name: 'Réplique d’objet magique' });
+      await modal.getByLabel('Objet créé').fill('Sac sans fond');
+      await modal.getByRole('button', { name: 'Imprégner', exact: true }).click();
+      await expect(modal).toHaveCount(0);
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+
+      const oublier = replique.getByRole('button', { name: /^Oublier Réplique/ });
+      await expect(oublier).toHaveAttribute('title', /^Libère une place d.imprégnation connue\.$/);
+      await oublier.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await oublier.click();
+      await oublier.click();
+      await expect(replique.getByText('×2', { exact: true })).toHaveCount(0);
+      await expect(replique.getByText('Sac sans fond', { exact: true })).toBeVisible();
+      await expect(section.getByText('1/4 connues')).toBeVisible();
+      await expect(section.getByText('1/2 objets imprégnés')).toBeVisible();
+
+      await expect(oublier).toHaveAttribute('title', /Sac sans fond/);
+      await oublier.click();
+      await oublier.click();
+      await expect(replique.getByText('Sac sans fond', { exact: true })).toHaveCount(0);
+      await expect(section.getByText('0/4 connues')).toBeVisible();
+      await expect(section.getByText('0/2 objets imprégnés')).toBeVisible();
+      await expect(
+        section.getByRole('button', { name: 'Apprendre Réplique d’objet magique' }),
+      ).toBeEnabled();
+      await expect(oublier).toHaveCount(0);
     },
   );
 

@@ -1,5 +1,15 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "oublier une imprégnation",
+    "items": [
+      "Les imprégnations d'artificier connues s'oublient d'un geste, avec confirmation, dans l'onglet Traits.",
+      "Une imprégnation oubliée libère sa place, et son objet redevient ordinaire."
+    ]
+  },
+  {
     "version": "2026.12.26",
     "sha": "a77537c5",
     "date": "2026-12-26",
