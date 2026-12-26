@@ -8,7 +8,6 @@
 import type { AbilityKey, Monster, MonsterAction } from '@table-sync/shared';
 import { abilityModifier, formatCR, formatModifier } from '@table-sync/shared';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import { appLocale } from '../i18n';
@@ -28,6 +27,7 @@ import { Glyph } from './Glyph';
 import { matchSpellsInText, type SpellLight } from './monsterStatSpells';
 import SpellDetailSheet from './SpellDetailSheet';
 import { TableBadge } from './TableBadge';
+import { BottomSheet } from './ui';
 
 interface Props {
   open: boolean;
@@ -124,35 +124,38 @@ export default function MonsterStatBlock({
 
   if (!open) return null;
 
-  const header = (
-    <div className="flex items-start justify-between gap-2 p-4 border-b border-parchment-200 shrink-0">
-      <div className="min-w-0">
-        {/* Le nom tient SA ligne : la pilule or vit dessous — à côté du
-            titre (flex + shrink-0), un nom long était écrasé à zéro. Il se
-            replie mot à mot : un bloc de stats ne tronque jamais son nom. */}
-        <h2 className="section-title break-words">
-          {monster?.name ?? (loading ? t('app.chargement') : t('monster.one'))}
-        </h2>
-        {monster?.origin === 'custom' && (
-          <div className="mt-1">
-            <TableBadge label={t('bestiaire.monstre.de.la.table')} />
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onClose}
-        className="btn-ghost text-ink-500 p-1 shrink-0"
-        aria-label={t('bestiaire.fermer')}
-        hidden={hideClose}
-      >
-        <Glyph name="close" />
-      </button>
+  // En-tête SANS la croix : le kit Overlay porte toujours le ✕ 44 px ; la
+  // variante panneau embarqué compose sa propre rangée (avec ✕ sauf
+  // hideClose, l'aperçu du formulaire).
+  const statHeader = (
+    <div className="min-w-0">
+      {/* Le nom tient SA ligne : la pilule or vit dessous — à côté du
+          titre (flex + shrink-0), un nom long était écrasé à zéro. Il se
+          replie mot à mot : un bloc de stats ne tronque jamais son nom. */}
+      <h2 className="section-title break-words">
+        {monster?.name ?? (loading ? t('app.chargement') : t('monster.one'))}
+      </h2>
+      {monster?.origin === 'custom' && (
+        <div className="mt-1">
+          <TableBadge label={t('bestiaire.monstre.de.la.table')} />
+        </div>
+      )}
     </div>
   );
+  const closeBtn = (
+    <button
+      type="button"
+      onClick={onClose}
+      className="btn-ghost text-ink-500 p-1 shrink-0"
+      aria-label={t('bestiaire.fermer')}
+      hidden={hideClose}
+    >
+      <Glyph name="close" />
+    </button>
+  );
 
-  const body = (
-    <div className="overflow-y-auto overscroll-contain p-4 flex-1">
+  const bodyContent = (
+    <>
       {loading && (
         <p className="text-sm text-ink-400 text-center py-8">
           {t('bestiaire.chargement.du.stat.block')}
@@ -171,15 +174,18 @@ export default function MonsterStatBlock({
           onDamageRolled={onDamageRolled}
         />
       )}
-    </div>
+    </>
   );
 
   // Docked side panel (desktop): inline card, no backdrop, own scroll.
   if (variant === 'panel') {
     return (
       <div className="card rounded-2xl flex flex-col overflow-hidden h-full">
-        {header}
-        {body}
+        <div className="flex items-start justify-between gap-2 p-4 border-b border-parchment-200 shrink-0">
+          {statHeader}
+          {closeBtn}
+        </div>
+        <div className="overflow-y-auto overscroll-contain p-4 flex-1">{bodyContent}</div>
         <SpellDetailSheet
           open={openSpellId !== null}
           spellId={openSpellId}
@@ -189,16 +195,22 @@ export default function MonsterStatBlock({
     );
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div
-        className="card overlay-sheet w-full max-w-md rounded-b-none flex flex-col sheet-enter"
-        style={{ maxHeight: '88vh' }}
-        onClick={(e) => e.stopPropagation()}
+  // Fenêtre du contrat partagé (BottomSheet md du kit) : carte du bas sur
+  // mobile, CENTRÉE sur desktop (l'idiome unique de l'app), scrim fondu,
+  // Échap + scroll-lock + focus trap — le bloc de stats se comporte comme
+  // toute fenêtre. La feuille de sort s'empile au-dessus (sibling portal).
+  return (
+    <>
+      <BottomSheet
+        open={open}
+        onClose={onClose}
+        size="md"
+        mobileOnly={false}
+        title={monster?.name ?? t('monster.one')}
+        header={statHeader}
       >
-        {header}
-        {body}
-      </div>
+        {bodyContent}
+      </BottomSheet>
 
       {/* Spell detail sheet (stacks above the stat block) */}
       <SpellDetailSheet
@@ -206,8 +218,7 @@ export default function MonsterStatBlock({
         spellId={openSpellId}
         onClose={() => setOpenSpellId(null)}
       />
-    </div>,
-    document.body,
+    </>
   );
 }
 

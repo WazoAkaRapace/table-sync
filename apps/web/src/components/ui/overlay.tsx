@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Glyph } from '../Glyph';
+import { useBodyScrollLock } from './useBodyScrollLock';
 
 // ---------- Overlay contract ----------
 // ONE primitive carries the whole dialog contract of the app (ARCHITECTURE.md
@@ -32,6 +33,7 @@ function useDialogContract(
   const previousFocus = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBodyScrollLock(open);
 
   // Focus enters the dialog ONLY when it opens (not on every re-render)
   useEffect(() => {
@@ -46,12 +48,7 @@ function useDialogContract(
       );
       (focusable ?? panel).focus();
     }
-
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = '';
-      previousFocus.current?.focus();
-    };
+    return () => previousFocus.current?.focus();
   }, [open, panelRef]);
 
   // Keydown handler (Escape + Tab trap) — uses a ref so it doesn't re-bind
