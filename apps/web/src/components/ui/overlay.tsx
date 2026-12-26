@@ -5,40 +5,46 @@ import { useTranslation } from 'react-i18next';
 import { Glyph } from '../Glyph';
 
 // ---------- Overlay contract ----------
-// (C2 merge target: ONE primitive carrying portal + animated scrim +
-//  placement + Escape + scroll lock + focus trap + restore focus.)
+// ONE primitive carries the whole dialog contract of the app (ARCHITECTURE.md
+// « Le kit partagé », DESIGN.md « La feuille d'overlay ») :
+//   · portal sur document.body (le backdrop-blur de .card casse un fixed
+//     interne — règle AGENTS.md) ;
+//   · scrim `modal-scrim` — LE fondu d'ouverture, partagé par toute fenêtre ;
+//   · panneau `.card.overlay-sheet` quasi opaque, animé (`modal-enter` pour
+//     les modales : glisse bas puis se pose, `sheet-enter` pour les feuilles) ;
+//   · placement : 'center' = carte du bas sur mobile, CENTRÉE sur desktop
+//     (l'idiome unique, sm:items-center) ; 'bottom' = feuille de travail
+//     ancrée en bas à toutes les tailles (feuilles lg du MD) ;
+//   · Échap, scroll-lock, FOCUS TRAP et RESTORE DU FOCUS — le contrat complet
+//     partout : toute fenêtre ouverte se comporte comme les autres ;
+//   · bouton ✕ 44 px porté par le kit (l'en-tête riche via `header` ne
+//     réinvente jamais la croix) ; reduced-motion géré en CSS (index.css).
+// Modal et BottomSheet sont les DEUX variantes publiques — une nouvelle
+// surface d'overlay passe par l'une d'elles, jamais par un portal fait main
+// (gate `npm run check:ui-overlays`).
 
-// ---------- Modal with focus trap ----------
-
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  const modalRef = useRef<HTMLDivElement>(null);
+/** Focus trap + Échap + scroll lock + restore focus, un montage par ouverture. */
+function useDialogContract(
+  open: boolean,
+  onClose: () => void,
+  panelRef: React.RefObject<HTMLDivElement | null>,
+) {
   const previousFocus = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  // Move focus into modal ONLY when it opens (not on every re-render)
+  // Focus enters the dialog ONLY when it opens (not on every re-render)
   useEffect(() => {
     if (!open) return;
     previousFocus.current = document.activeElement as HTMLElement;
 
-    const modal = modalRef.current;
-    if (modal) {
+    const panel = panelRef.current;
+    if (panel) {
       // Prefer focusing the first input/select, not the ✕ button
-      const focusable = modal.querySelector<HTMLElement>(
+      const focusable = panel.querySelector<HTMLElement>(
         'input, select, textarea, [tabindex]:not([tabindex="-1"])',
       );
-      focusable?.focus();
+      (focusable ?? panel).focus();
     }
 
     document.body.style.overflow = 'hidden';
@@ -46,7 +52,7 @@ export function Modal({
       document.body.style.overflow = '';
       previousFocus.current?.focus();
     };
-  }, [open]);
+  }, [open, panelRef]);
 
   // Keydown handler (Escape + Tab trap) — uses a ref so it doesn't re-bind
   useEffect(() => {
@@ -56,8 +62,8 @@ export function Modal({
         onCloseRef.current();
         return;
       }
-      if (e.key === 'Tab' && modalRef.current) {
-        const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+      if (e.key === 'Tab' && panelRef.current) {
+        const focusables = panelRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         );
         if (focusables.length === 0) return;
@@ -74,27 +80,66 @@ export function Modal({
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [open]);
+  }, [open, panelRef]);
+}
+
+interface OverlayProps {
+  open: boolean;
+  onClose: () => void;
+  /** Accessible name of the dialog (the visible title when `header` is absent). */
+  title: string;
+  /** Rich header content rendered in place of the plain h2 (glyph, meta…). */
+  header?: React.ReactNode;
+  /** Contenu du PANNEAU sous la rangée d'en-tête — la variante compose son
+   *  corps scrollable (et son pied) ; Overlay ne possède que l'enveloppe. */
+  children: React.ReactNode;
+  /** 'center' = bas sur mobile, centré sur desktop ; 'bottom' = ancré en bas partout. */
+  placement: 'center' | 'bottom';
+  /** Cache tout l'overlay au-delà de lg (comportement historique du catalogue). */
+  mobileOnly?: boolean;
+  /** Classes du PANNEAU — la grammaire de la variante (voir Modal/BottomSheet). */
+  panelClassName: string;
+  /** Classes de la rangée d'en-tête (titre + croix) de la variante. */
+  headRowClassName: string;
+}
+
+function Overlay({
+  open,
+  onClose,
+  title,
+  header,
+  children,
+  placement,
+  mobileOnly = false,
+  panelClassName,
+  headRowClassName,
+}: OverlayProps) {
+  const { t } = useTranslation();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogContract(open, onClose, panelRef);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div
-      className="modal-scrim fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40"
+      className={`modal-scrim fixed inset-0 z-50 flex items-end justify-center bg-black/40${
+        placement === 'center' ? ' sm:items-center' : ''
+      }${mobileOnly ? ' lg:hidden' : ''}`}
       role="presentation"
       onClick={onClose}
     >
       <div
-        ref={modalRef}
-        className="modal-enter card overlay-sheet w-full break-words sm:max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-b-none sm:rounded-b-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        ref={panelRef}
+        tabIndex={-1}
+        className={panelClassName}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className={headRowClassName}>
+          {header ?? <h2 className="section-title min-w-0 flex-1 break-words">{title}</h2>}
           {/* Le titre se replie, il ne se coupe pas : « Nouveau monstre
               personnalisé » finissait en points de suspension sur un téléphone. */}
-          <h2 className="section-title min-w-0 flex-1 break-words">{title}</h2>
           {/* 44 px de cible : le glyphe seul avec son remplissage faisait 40. */}
           <button
             type="button"
@@ -107,18 +152,54 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
+  );
+}
+
+// ---------- Modal ----------
+// dialogue centré/feuille : carte du bas sur mobile, centrée sur desktop,
+// focus trap + Échap + restore focus, panneau `.overlay-sheet` quasi opaque.
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  header,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** En-tête riche à la place du h2 (glyphe, méta…) — la croix reste celle du kit. */
+  header?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Overlay
+      open={open}
+      onClose={onClose}
+      title={title}
+      header={header}
+      placement="center"
+      panelClassName="modal-enter card overlay-sheet w-full break-words sm:max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-b-none sm:rounded-b-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
+      headRowClassName="mb-4 flex items-center justify-between gap-2"
+    >
+      {children}
+    </Overlay>
   );
 }
 
 // ---------- Bottom sheet ----------
-// Portaled so it escapes any transformed ancestor. `mobileOnly` keeps the
-// historical lg:hidden catalog behavior; desktop-capable sheets opt out.
+// feuille portaled (échappe à tout ancêtre transformé). `size` md = l'idiome
+// centré sur desktop ; lg = feuille de travail du MD, ancrée en bas.
+// `mobileOnly` garde le comportement historique lg:hidden du catalogue.
 
 export function BottomSheet({
   open,
   onClose,
   title,
+  header,
   children,
   footer,
   size = 'lg',
@@ -128,62 +209,31 @@ export function BottomSheet({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** En-tête riche à la place du h2 — la croix reste celle du kit. */
+  header?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
   size?: 'md' | 'lg';
   mobileOnly?: boolean;
   bodyClassName?: string;
 }) {
-  const { t } = useTranslation();
-  const sheetRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-  return createPortal(
-    <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/40 ${mobileOnly ? 'lg:hidden' : ''}`}
-      role="presentation"
-      onClick={onClose}
+  return (
+    <Overlay
+      open={open}
+      onClose={onClose}
+      title={title}
+      header={header}
+      placement={size === 'md' ? 'center' : 'bottom'}
+      mobileOnly={mobileOnly}
+      panelClassName={`sheet-enter card overlay-sheet w-full ${size === 'md' ? 'max-w-md' : 'max-w-6xl'} max-h-[88vh] rounded-b-none flex flex-col pb-[env(safe-area-inset-bottom)] outline-none`}
+      headRowClassName="flex items-center justify-between p-4 border-b border-parchment-200 shrink-0"
     >
-      <div
-        ref={sheetRef}
-        className={`sheet-enter card overlay-sheet w-full ${size === 'md' ? 'max-w-md' : 'max-w-6xl'} max-h-[88vh] rounded-b-none flex flex-col pb-[env(safe-area-inset-bottom)]`}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-parchment-200 shrink-0">
-          <h2 className="section-title">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-ghost text-ink-500 p-1"
-            aria-label={t('common.close')}
-          >
-            <Glyph name="close" />
-          </button>
-        </div>
-        <div className={`overflow-y-auto overscroll-contain p-4 flex-1 ${bodyClassName}`}>
-          {children}
-        </div>
-        {footer && (
-          <div className="flex gap-2 p-4 border-t border-parchment-200 shrink-0">{footer}</div>
-        )}
+      <div className={`overflow-y-auto overscroll-contain p-4 flex-1 ${bodyClassName}`}>
+        {children}
       </div>
-    </div>,
-    document.body,
+      {footer && (
+        <div className="flex gap-2 p-4 border-t border-parchment-200 shrink-0">{footer}</div>
+      )}
+    </Overlay>
   );
 }
