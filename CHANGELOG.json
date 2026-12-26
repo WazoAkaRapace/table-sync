@@ -1,5 +1,15 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "plafonds lisibles",
+    "items": [
+      "Les boutons grisés par un plafond (imprégnations, objets, manifestations) affichent « Plafond » en clair.",
+      "Le message du plafond d'imprégnations connues explique comment libérer une place."
+    ]
+  },
+  {
     "version": "2026.12.22-3",
     "sha": "dfe4565c",
     "date": "2026-12-22",

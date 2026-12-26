@@ -9,7 +9,11 @@
  * que l'objet soit porté (RAW : sans action, à tout moment). Une imprégnation
  * SANS cible d'inventaire (Réplique d'objet magique, Serviteur homoncule,
  * Bottes du sentier sinueux) crée son objet : le joueur le nomme, il compte
- * dans le même plafond, et chaque exemplaire appris a le sien.
+ * dans le même plafond, et chaque exemplaire appris a le sien — apprendre une
+ * seconde fois Réplique demande donc une place d'imprégnation CONNUE (règle).
+ * Au plafond, connues comme objets, le bouton désactivé dit sa raison EN CLAIR
+ * (« Plafond » sur lui, le remède dans le bandeau) : jamais seulement en
+ * info-bulle, que le doigt ne lit pas (#400).
  */
 import {
   type Character,
@@ -314,7 +318,9 @@ export function InfusionsSection({
   );
 }
 
-/** « Imprégner… » : grisé au plafond d'objets imprégnés, la raison en info-bulle. */
+/** « Imprégner… » : grisé au plafond d'objets imprégnés — la raison se LIT sur
+ *  le bouton (« Plafond »), le détail dans l'info-bulle et le nom accessible
+ *  (une info-bulle ne se lit pas au doigt, #400). */
 function InfuseButton({
   full,
   label,
@@ -339,7 +345,7 @@ function InfuseButton({
       title={text}
       aria-label={text}
     >
-      {t('traits.impregnations.poser')}
+      {full ? t('traits.selection.plafond.atteint') : t('traits.impregnations.poser')}
     </button>
   );
 }

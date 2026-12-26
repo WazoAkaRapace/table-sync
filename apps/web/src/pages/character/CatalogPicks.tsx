@@ -108,7 +108,11 @@ export function AddedTag() {
 }
 
 /** Bouton d'ajout d'une sélection bornée : libre (or), verrouillé (cadenas),
- *  plafond atteint (＋ grisé). */
+ *  plafond atteint (grisé, « Plafond » en clair — court : le nom de la rangée
+ *  garde sa place à 320 px). La raison se LIT sur le bouton : une info-bulle ne
+ *  se lit pas au doigt, et un « ＋ » grisé sans mot passait pour un bouton mort
+ *  — un artificier au plafond de ses imprégnations connues croyait ne pas
+ *  pouvoir apprendre Réplique d'objet magique deux fois (#400). */
 export function PickButton({
   locked,
   lockTitle,
@@ -144,7 +148,15 @@ export function PickButton({
       title={locked ? lockTitle : atCap ? capTitle : addTitle}
       aria-label={locked ? lockedAriaLabel : atCap ? capTitle : addAriaLabel}
     >
-      {busy ? '…' : locked ? <Glyph name="lock" /> : atCap ? '＋' : t('traits.ajouter')}
+      {busy ? (
+        '…'
+      ) : locked ? (
+        <Glyph name="lock" />
+      ) : atCap ? (
+        t('traits.selection.plafond.atteint')
+      ) : (
+        t('traits.ajouter')
+      )}
     </button>
   );
 }
