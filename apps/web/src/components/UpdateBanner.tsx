@@ -21,9 +21,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Glyph } from './Glyph';
+import { FloatingBanner } from './ui';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 /** Secours : sans « precache-done » d'ici là, on montre le bandeau —
@@ -139,11 +139,8 @@ export default function UpdateBanner() {
 
   if (!pendingVersion || !ready || pendingVersion === dismissed) return null;
 
-  return createPortal(
-    <div
-      className="band-rise fixed top-[calc(var(--app-header-h)+env(safe-area-inset-top)+0.5rem)] left-1/2 z-40 w-[min(92vw,26rem)] -translate-x-1/2"
-      role="status"
-    >
+  return (
+    <FloatingBanner z={40} role="status">
       <div className="flex items-center gap-3 rounded-xl border-2 border-gold-300 bg-parchment-50/95 p-3 shadow-xl backdrop-blur-sm">
         <p className="min-w-0 flex-1 text-sm text-ink-800">
           {t('app.mise.a.jour.dispo')}
@@ -165,7 +162,6 @@ export default function UpdateBanner() {
           <Glyph name="close" />
         </button>
       </div>
-    </div>,
-    document.body,
+    </FloatingBanner>
   );
 }

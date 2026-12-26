@@ -26,4 +26,5 @@ export {
   SkeletonRegister,
 } from './skeletons';
 export { Modal, BottomSheet } from './overlay';
+export { FloatingBanner } from './banner';
 export { useBodyScrollLock } from './useBodyScrollLock';

@@ -1,9 +1,9 @@
 import type { ConcentrationCheck } from '@table-sync/shared';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import api from '../api';
 import { Glyph } from './Glyph';
+import { FloatingBanner } from './ui';
 
 /**
  * Floating banner telling the player to roll a Constitution save
@@ -44,11 +44,8 @@ export default function ConcentrationAlert({
     onDone();
   };
 
-  return createPortal(
-    <div
-      className="fixed top-[calc(var(--app-header-h)+env(safe-area-inset-top)+0.5rem)] left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] px-1"
-      role="alert"
-    >
+  return (
+    <FloatingBanner role="alert">
       <div
         className="rounded-xl border-2 border-blood-500 bg-blood-50/95 backdrop-blur-sm p-4 shadow-xl space-y-3"
         style={{
@@ -105,7 +102,6 @@ export default function ConcentrationAlert({
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </FloatingBanner>
   );
 }
