@@ -6,7 +6,8 @@
     "title": "oublier une imprégnation",
     "items": [
       "Les imprégnations d'artificier connues s'oublient d'un geste, avec confirmation, dans l'onglet Traits.",
-      "Une imprégnation oubliée libère sa place, et son objet redevient ordinaire."
+      "Une imprégnation oubliée libère sa place, et son objet redevient ordinaire.",
+      "La fenêtre d'imprégnation propose de réessayer quand l'inventaire ne charge pas."
     ]
   },
   {

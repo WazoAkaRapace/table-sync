@@ -19,7 +19,9 @@
  * (`character_features.infused_object`, non NULL = posée) : chaque exemplaire
  * appris a le sien, et supprimer la ligne libère la place.
  *
- * Ici les FLUX (imprégner, retirer, balayer, fin d'imprégnation, événements) ;
+ * Ici les FLUX (imprégner, retirer, balayer, événements) ; les FINS
+ * d'imprégnation (fiche supprimée, ligne de trait oubliée, modèle disparu)
+ * vivent dans infusion-endings.ts, qui importe ce fichier — jamais l'inverse ;
  * la ligne d'objet elle-même (création, illustration, éligibilité, retour à
  * l'ordinaire sur place) vit dans infused-items.ts.
  */
@@ -58,7 +60,7 @@ import {
   stripInfusedItem,
 } from './infused-items.ts';
 
-type Drizzle = ReturnType<typeof getDrizzle>;
+export type Drizzle = ReturnType<typeof getDrizzle>;
 
 /** Niveau d'artificier d'un personnage — lignes de classe, repli colonnes à plat. */
 export function artificerLevelOf(drizzle: Drizzle, characterId: number): number {
@@ -540,7 +542,7 @@ export function releaseCreatedObject(
  * catalogue, il ne doit pas rester orphelin), avec l'illustration qui lui
  * appartenait. Renvoie les porteurs touchés.
  */
-function revertInfusedItem(drizzle: Drizzle, infused: any, base: any): number[] {
+export function revertInfusedItem(drizzle: Drizzle, infused: any, base: any): number[] {
   const holders = drizzle
     .select(cols(inventory))
     .from(inventory)
@@ -584,105 +586,4 @@ export function releaseInfusedObject(
     itemName: baseName(base),
     holderCharacterIds: revertInfusedItem(drizzle, infused, base),
   };
-}
-
-export type ReleasedInfusion = { itemName: string; holderCharacterIds: number[] };
-
-/** Retourne à l'ordinaire chaque objet imprégné d'une liste : par son objet de
- *  base quand il existe ; sans lui (modèle custom supprimé), sur place — le
- *  laisser tel quel gardait son bonus magique actif sans artificier pour le
- *  retirer. */
-function releaseInfusedRows(drizzle: Drizzle, rows: any[]): ReleasedInfusion[] {
-  return rows.map((row) => {
-    const base = baseItemOf(drizzle, row);
-    return {
-      itemName: base ? baseName(base) : stripBonus(row.name_fr ?? row.name),
-      holderCharacterIds: base
-        ? revertInfusedItem(drizzle, row, base)
-        : stripInfusedItem(drizzle, row),
-    };
-  });
-}
-
-/**
- * Fin de TOUTES les imprégnations d'un artificier — sa fiche est supprimée
- * (RAW : l'imprégnation finit à la mort de l'artificier). Chaque objet
- * imprégné redevient ordinaire où qu'il soit porté, AVANT la cascade de la
- * suppression ; les porteurs des AUTRES fiches sont retournés pour leurs
- * événements — à appeler DANS la transaction de la suppression.
- */
-export function releaseAllInfusionsOf(drizzle: Drizzle, artificierId: number): ReleasedInfusion[] {
-  const rows = drizzle
-    .select(cols(items))
-    .from(items)
-    .where(and(eq(items.infusedBy, artificierId), isNotNull(items.infusionId)))
-    .all() as any[];
-  // Sa fiche disparaît : l'artificier lui-même n'a pas d'événement à recevoir.
-  return releaseInfusedRows(drizzle, rows).map((released) => ({
-    ...released,
-    holderCharacterIds: released.holderCharacterIds.filter((id) => id !== artificierId),
-  }));
-}
-
-/**
- * Fin d'UNE imprégnation CONNUE — sa ligne de trait s'en va (« Oublier » dans
- * la section des imprégnations, suppression depuis la grille des traits,
- * catalogue changé) : chaque objet qu'elle imprégnait redevient ordinaire où
- * qu'il soit porté, comme au retrait manuel, et la CA du traqueur de chaque
- * porteur suit. Les objets créés, eux, vivaient sur la ligne : ils partent
- * avec elle. Renvoie les objets rendus, à annoncer APRÈS le commit
- * (`announceReleasedInfusions`) — à appeler DANS la transaction de l'écriture ;
- * `catalogId` hors imprégnation du catalogue : rien à faire.
- */
-export function endKnownInfusion(
-  drizzle: Drizzle,
-  artificerId: number,
-  catalogId: string | null | undefined,
-  userId: number,
-): ReleasedInfusion[] {
-  if (!catalogId || !findArtificerInfusion(catalogId)) return [];
-  const rows = drizzle
-    .select(cols(items))
-    .from(items)
-    .where(and(eq(items.infusedBy, artificerId), eq(items.infusionId, catalogId)))
-    .all() as any[];
-  const released = releaseInfusedRows(drizzle, rows);
-  mirrorInfusionAc(
-    released.flatMap((r) => r.holderCharacterIds),
-    userId,
-  );
-  return released;
-}
-
-/** Événements d'une fin d'imprégnation connue — APRÈS le commit (la CA du
- *  traqueur, elle, a suivi dans la transaction). */
-export function announceReleasedInfusions(
-  partyId: number,
-  released: ReleasedInfusion[],
-  userId: number,
-): void {
-  for (const { itemName, holderCharacterIds } of released) {
-    emitInfusionChange(partyId, holderCharacterIds, userId, 'release', itemName);
-  }
-}
-
-/**
- * Le modèle custom d'objets imprégnés va être supprimé : chacun redevient un
- * objet custom ordinaire sur place (le modèle part — rien vers quoi revenir).
- * Renvoie les objets traités et leurs porteurs — à appeler DANS la transaction
- * de la suppression, AVANT le DELETE.
- */
-export function releaseInfusionsOfBaseItem(
-  drizzle: Drizzle,
-  baseItemId: number,
-): ReleasedInfusion[] {
-  const rows = drizzle
-    .select(cols(items))
-    .from(items)
-    .where(and(eq(items.derivedFromItemId, baseItemId), isNotNull(items.infusionId)))
-    .all() as any[];
-  return rows.map((row) => ({
-    itemName: stripBonus(row.name_fr ?? row.name),
-    holderCharacterIds: stripInfusedItem(drizzle, row),
-  }));
 }

@@ -290,7 +290,7 @@ export function InfusionsSection({
               }
               action={actionOf(inf, knownCount)}
               subline={
-                placed || lines.length > 0 || forgotten ? (
+                placed || lines.length > 0 || (forgotten && state !== null) ? (
                   // À gauche ce que l'imprégnation a posé ; à droite, quand elle
                   // est connue, sa fin.
                   <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -308,11 +308,17 @@ export function InfusionsSection({
                         ))
                       )}
                     </span>
+                    {/* L'oubli attend une lecture fiable des objets : un état
+                        inconnu (première lecture en échec) n'est pas un
+                        exemplaire libre. La confirmation suit l'exemplaire —
+                        un candidat qui change reprend à zéro. */}
                     {forgotten &&
+                      state !== null &&
                       (forgetting === forgotten.id ? (
                         <span className="text-xs text-ink-400 shrink-0">…</span>
                       ) : (
                         <ForgetButton
+                          key={forgotten.id}
                           infusion={inf}
                           reverted={placed ? objectName(placed) : undefined}
                           vanished={

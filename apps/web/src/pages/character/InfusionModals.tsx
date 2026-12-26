@@ -117,9 +117,11 @@ export function ImbueModal({
   const [busyId, setBusyId] = useState<number | null>(null);
 
   // Un échec de lecture n'affiche PAS « aucun objet ne convient » : la modale
-  // propose de recharger la liste.
+  // propose de recharger la liste. Chaque tentative repart de l'état de
+  // chargement — un nouvel essai ne reste pas sur l'erreur du précédent.
   useEffect(() => {
     let alive = true;
+    setLoadFailed(false);
     api
       .get(`/api/characters/${charId}/inventory`)
       .then((res) => {
@@ -174,13 +176,13 @@ export function ImbueModal({
         <p className="text-xs text-ink-500">
           {t('traits.impregnations.choisir.aide', { name: defName(infusion) })}
         </p>
-        {entries === null ? (
-          <p className="text-sm text-ink-400 animate-pulse">{t('traits.chargement')}</p>
-        ) : loadFailed ? (
+        {loadFailed ? (
           <ErrorMsg
             message={t('traits.impregnations.choisir.erreur')}
             onRetry={() => setAttempt((n) => n + 1)}
           />
+        ) : entries === null ? (
+          <p className="text-sm text-ink-400 animate-pulse">{t('traits.chargement')}</p>
         ) : visible.length === 0 ? (
           <EmptyState
             icon={<Glyph name="search" />}

@@ -1115,4 +1115,50 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   );
   sf = await stateF();
   eq(sf.objects.length, 0, 'aucun objet imprégné ne survit à son imprégnation oubliée');
+
+  // Vers une AUTRE imprégnation : l'objet créé de l'ancienne ne change pas de
+  // maître — il comptait pour la nouvelle et lui interdisait de poser le sien.
+  r = await place(HOMONCULE, 'Gemme de jade');
+  eq(r.status, 200, 'l’homoncule pose son objet');
+  r = await api(base, 'PATCH', `/api/character-features/${ligneDe(HOMONCULE)}`, {
+    token: GM,
+    body: { catalogId: BOTTES },
+  });
+  eq(r.status, 200, 'la ligne passe d’une imprégnation à une autre');
+  eq(r.data.feature.infusedObject, null, 'l’objet créé de l’ancienne ne suit pas');
+  sf = await stateF();
+  eq(sf.created.length, 1, 'sa place est libérée');
+
+  // Deux lignes qui connaissent la MÊME imprégnation à cible (l'API générique
+  // l'accepte) : la pose s'autorise tant qu'une ligne la connaît, l'imprégnation
+  // ne s'achève donc qu'avec la dernière.
+  await addFeature(faiseur.id, 'artificier-imp-arme-amelioree', 'Arme améliorée');
+  await addFeature(faiseur.id, 'artificier-imp-arme-amelioree', 'Arme améliorée');
+  const doubleEpee = await add(faiseur.id, longsword);
+  r = await api(base, 'POST', `${INFF}/imbue`, {
+    token: GM,
+    body: { inventoryId: doubleEpee.id, infusionId: 'artificier-imp-arme-amelioree' },
+  });
+  eq(r.status, 200, 'imprégner pendant que deux lignes connaissent l’imprégnation');
+  const lignesArme = (): any[] =>
+    linesF().filter((l: any) => l.catalog_id === 'artificier-imp-arme-amelioree');
+  eq(lignesArme().length, 2, 'deux lignes connaissent Arme améliorée');
+  r = await api(base, 'DELETE', `/api/character-features/${lignesArme()[0].id}`, { token: GM });
+  eq(r.status, 204, 'oublier un exemplaire');
+  sf = await stateF();
+  eq(sf.objects.length, 1, 'l’autre ligne connaît encore l’imprégnation : l’épée reste imprégnée');
+  eq(
+    sf.known.filter((id: string) => id === 'artificier-imp-arme-amelioree').length,
+    1,
+    '…et un exemplaire reste connu',
+  );
+  r = await api(base, 'DELETE', `/api/character-features/${lignesArme()[0].id}`, { token: GM });
+  eq(r.status, 204, 'oublier le dernier exemplaire');
+  sf = await stateF();
+  eq(
+    sf.objects.length,
+    0,
+    'la dernière ligne partie, l’imprégnation s’achève : l’épée redevient ordinaire',
+  );
+  eq(unitesDe(faiseur.id, longsword), 2, '…et l’ordinaire est de retour');
 }

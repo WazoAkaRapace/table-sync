@@ -11,9 +11,10 @@
  *
  * All mutations emit a `character:change` sync event.
  *
- * A KNOWN artificer infusion ends with its row: deleting it (or changing its
- * catalog id away from the infusion) reverts every item that infusion had
- * imbued, wherever carried — see endKnownInfusion (lib/infusions.ts).
+ * A KNOWN artificer infusion ends with the LAST row that knows it: deleting
+ * that row (or changing its catalog id away from the infusion) reverts every
+ * item the infusion had imbued, wherever carried — see endKnownInfusion
+ * (lib/infusion-endings.ts).
  */
 
 import type {
@@ -37,7 +38,7 @@ import {
   announceReleasedInfusions,
   endKnownInfusion,
   type ReleasedInfusion,
-} from './lib/infusions.ts';
+} from './lib/infusion-endings.ts';
 import { requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
 import { CreateCharacterFeatureBody, NoBody, UpdateCharacterFeatureBody } from '../validation.ts';
@@ -288,9 +289,12 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
       if (body.description !== undefined) values.description = body.description;
       if (body.catalogId !== undefined) {
         values.catalogId = body.catalogId;
-        // La ligne cesse d'être une imprégnation connue : l'objet que celle-ci
-        // avait créé n'a plus de ligne pour le suivre — sa place se libère.
-        if (!isArtificerInfusionId(body.catalogId)) values.infusedObject = null;
+        // La ligne cesse de connaître cette imprégnation : l'objet que celle-ci
+        // avait créé n'a plus de ligne pour le suivre — sa place se libère. Y
+        // compris vers une AUTRE imprégnation : un nom posé ne change pas de
+        // maître (il comptait pour la nouvelle et lui interdisait de poser le
+        // sien).
+        if (body.catalogId !== feature.catalog_id) values.infusedObject = null;
       }
       if (body.resetType !== undefined) values.resetType = body.resetType;
       if (body.counterMax !== undefined) {
@@ -337,6 +341,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
           drizzle,
           char.id,
           unlearns ? feature.catalog_id : null,
+          feature.id,
           userId,
         );
         drizzle
@@ -447,7 +452,7 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
       // la CA du traqueur suit — DANS la transaction ; les porteurs sont
       // prévenus APRÈS le commit.
       const forget = getDb().transaction((): ReleasedInfusion[] => {
-        const released = endKnownInfusion(drizzle, char.id, feature.catalog_id, userId);
+        const released = endKnownInfusion(drizzle, char.id, feature.catalog_id, feature.id, userId);
         drizzle
           .update(characterFeatures)
           .set({ poolOwnerId: null })

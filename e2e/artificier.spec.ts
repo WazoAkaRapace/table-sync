@@ -439,6 +439,73 @@ playerTest.describe('Artificier (imprégnations et spécialités)', () => {
   );
 
   playerTest(
+    'l’oubli attend une lecture fiable des objets : en échec, la section propose de recharger',
+    async ({ page }) => {
+      // Deux Répliques dont seule la première porte un objet nommé. Si l'état
+      // des objets ne se lit pas, rien ne dit quel exemplaire est libre :
+      // « Oublier » attend plutôt que de prendre le premier venu — qui
+      // emporterait le nom posé.
+      const id = await createArtificier({
+        name: 'Lio Renne',
+        level: 3,
+        subclass: 'alchimiste',
+        features: [
+          ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+          ['artificier-imp-replique-d-objet-magique', 'Réplique d’objet magique'],
+        ],
+      });
+      await rest('POST', `/api/characters/${id}/infusions/imbue`, {
+        infusionId: 'artificier-imp-replique-d-objet-magique',
+        object: 'Sac sans fond',
+      });
+      await page.route('**/api/characters/*/infusions', (route) => route.abort());
+      await page.goto(sheetUrl(id));
+      await expect(page.getByText('Lio Renne').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await expect(section.getByRole('alert')).toContainText(
+        'Impossible de charger les imprégnations.',
+      );
+      await expect(section.getByRole('button', { name: /^Oublier/ })).toHaveCount(0);
+
+      // La reprise lit l'état : l'exemplaire libre est identifiable, l'oubli revient.
+      await page.unroute('**/api/characters/*/infusions');
+      await section.getByRole('button', { name: 'Réessayer' }).click();
+      const oublier = section.getByRole('button', { name: /^Oublier Réplique/ });
+      await expect(oublier).toBeVisible();
+      await expect(oublier).toHaveAttribute('title', /^Libère une place d.imprégnation connue\.$/);
+    },
+  );
+
+  playerTest(
+    'la fenêtre d’imprégnation propose de réessayer quand l’inventaire ne charge pas',
+    async ({ page }) => {
+      // Un échec de lecture n'est pas « aucun objet ne convient » : la fenêtre
+      // dit l'échec et recharge sur place (elle restait sur « chargement »).
+      await page.goto(
+        sheetUrl(
+          await createArtificier({
+            name: 'Pim Verdan',
+            level: 3,
+            subclass: 'alchimiste',
+            features: [['artificier-imp-arme-amelioree', 'Arme améliorée']],
+          }),
+        ),
+      );
+      await expect(page.getByText('Pim Verdan').first()).toBeVisible();
+      const section = await openInfusions(page);
+      await page.route('**/api/characters/*/inventory', (route) => route.abort());
+      await section.getByRole('button', { name: 'Imprégner un objet : Arme améliorée' }).click();
+      const choix = page.getByRole('dialog', { name: 'Imprégner un objet' });
+      await expect(choix.getByRole('alert')).toContainText(/Impossible de charger l.inventaire\./);
+      await page.unroute('**/api/characters/*/inventory');
+      await choix.getByRole('button', { name: 'Réessayer' }).click();
+      await expect(
+        choix.getByText('Aucun objet de votre inventaire ne peut recevoir cette imprégnation.'),
+      ).toBeVisible();
+    },
+  );
+
+  playerTest(
     'anglais : une ouverture à froid sur l’inventaire nomme l’imprégnation en anglais',
     async ({ page }) => {
       // Imprégnation posée par REST, puis fiche ouverte À FROID sur
