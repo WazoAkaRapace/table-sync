@@ -83,10 +83,40 @@ playerTest.describe('visite guidée', () => {
       await page.getByRole('button', { name: 'Terminer', exact: true }).click();
       await expect(page.getByText('Tes points de vie et leurs temporaires')).toBeVisible();
 
+      // La bulle 2 est la bande « Jets », juste sous Vitalité dans l'onglet.
+      await next.click();
+      await expect(page.getByText('Tes six modificateurs et tes jets de sauvegarde')).toBeVisible();
+
       // Terminer la Survie : fin de visite, drapeau posé, bulle fermée.
       await advanceToFinish(page);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       expect(await page.evaluate(() => localStorage.getItem('dnd-inv-tour-seen'))).toBe('1');
+    },
+  );
+
+  // La Bienvenue se joue « quel que soit l'onglet » (docs §5) : une fiche
+  // ouverte par un lien profond `?tab=` en première visite démarre ailleurs,
+  // et la Survie enchaînée doit REJOINDRE son onglet. Sans le crochet `tab`
+  // de son étape 1, chaque cible manquait à l'appel et la visite se sautait
+  // étape par étape.
+  playerTest(
+    "la chaîne Bienvenue → Survie rejoint l'onglet Survie quand elle démarre ailleurs",
+    async ({ page }) => {
+      await resetServerTutorial();
+      await page.addInitScript(() => localStorage.removeItem('dnd-inv-tour-seen'));
+      await page.goto(`${sheetUrl(seed().guerrier.id)}?tab=notes`);
+      await expect(page.getByRole('alertdialog').first()).toBeVisible();
+
+      const next = page.getByRole('button', { name: 'Suivant', exact: true });
+      for (let i = 0; i < 4; i++) await next.click();
+      await page.getByRole('button', { name: 'Terminer', exact: true }).click();
+
+      // Bulle 1 de la Survie, ancrée sur une Vitalité désormais montée — et
+      // la bulle 2 est bien celle des Jets.
+      await expect(page.getByText('Tes points de vie et leurs temporaires')).toBeVisible();
+      await expect(page.locator('[data-tuto="survie-vitalite"]')).toBeVisible();
+      await next.click();
+      await expect(page.getByText('Tes six modificateurs et tes jets de sauvegarde')).toBeVisible();
     },
   );
 

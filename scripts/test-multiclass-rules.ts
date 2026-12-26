@@ -11,6 +11,7 @@
  */
 import {
   auraOfProtectionBonus,
+  auraOfProtectionRadius,
   averageMaxHpMulti,
   type CharacterClassEntry,
   classesOf,
@@ -335,6 +336,21 @@ check(
   'Aura paladin 5/Mag 15 : rien (niveau de classe < 6)',
   auraOfProtectionBonus({ classes: [entry('Paladin', 5), entry('Magicien', 15)], charisma: 16 }),
   0,
+);
+check(
+  "Rayon d'aura paladin 6/Mag 14 : 3 m (niveau de CLASSE, pas le total)",
+  auraOfProtectionRadius({ classes: [entry('Paladin', 6), entry('Magicien', 14)] }),
+  3,
+);
+check(
+  "Rayon d'aura paladin 17/Mag 3 : 3 m (18 au total ne suffit pas)",
+  auraOfProtectionRadius({ classes: [entry('Paladin', 17), entry('Magicien', 3)] }),
+  3,
+);
+check(
+  "Rayon d'aura paladin 18 : 9 m",
+  auraOfProtectionRadius({ classes: [entry('Paladin', 18)] }),
+  9,
 );
 check(
   "dés d'arts martiaux : Moine 1/Mag 19 → d4 (niveau de CLASSE)",

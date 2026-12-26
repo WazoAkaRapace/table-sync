@@ -1,5 +1,28 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "jets en survie",
+    "items": [
+      "L'onglet Survie affiche tes modificateurs, tes jets de sauvegarde et une porte vers tes compétences."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "rayon d'aura du paladin",
+    "items": ["Le rayon de l'aura de protection d'un paladin multiclassé est corrigé."]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "visite de survie",
+    "items": ["La visite de Survie ne se saute plus quand elle démarre d'un autre onglet."]
+  },
+  {
     "version": "2026.12.26-2",
     "sha": "8daa292a",
     "date": "2026-12-26",

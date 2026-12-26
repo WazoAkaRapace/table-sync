@@ -82,7 +82,11 @@ export const TUTORIAL_SCRIPTS: Record<TutorialScriptId, TutorialScriptDef> = {
   survival: {
     id: 'survival',
     steps: [
-      { id: 'vitalite', target: tuto('survie-vitalite') },
+      // Crochet `tab` : enchaînée depuis la Bienvenue, la visite peut démarrer
+      // sur un autre onglet (lien profond `?tab=` en première visite) — sans
+      // lui chaque cible manquait à l'appel et se sautait.
+      { id: 'vitalite', target: tuto('survie-vitalite'), tab: 'survival' },
+      { id: 'jets', target: tuto('survie-jets') },
       { id: 'attaques', target: tuto('survie-attaques') },
       { id: 'des-vie', target: tuto('survie-des-vie') },
       { id: 'etats', target: tuto('survie-etats') },
