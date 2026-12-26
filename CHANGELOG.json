@@ -1,5 +1,35 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
+    "title": "petits écrans et champs muets",
+    "items": [
+      "Le débordement d'un objet imprégné au nom long est corrigé.",
+      "Le plafond d'objets imprégnés explique comment libérer une place.",
+      "Le nom d'un monstre ajouté au combat s'affiche en entier.",
+      "La quantité d'un ajout au combat reste sur une ligne.",
+      "Les pastilles « Masquer » et « Allié/Ennemi » des cartes de combat se tapent sans viser.",
+      "Un champ à corriger du monstre personnalisé explique pourquoi l'enregistrement reste grisé.",
+      "L'aperçu du monstre personnalisé affiche ses points d'expérience.",
+      "Les types de monstres s'affichent en anglais quand l'interface est en anglais.",
+      "Le formulaire de monstre personnalisé s'affiche lui aussi en anglais quand l'interface l'est, des tailles aux défenses.",
+      "Les Défenses d'un monstre personnalisé se replient par défaut : le formulaire raccourcit d'un cinquième.",
+      "Ce qui est déjà réglé en Défenses reste affiché, même la section repliée.",
+      "Le formulaire de monstre personnalisé gagne un index de sections et garde Annuler et Enregistrer à portée de doigt.",
+      "Avant d'enregistrer un monstre, le formulaire dit quoi corriger : un tap sur le mot mène au champ fautif.",
+      "Les fenêtres qui s'ouvrent par-dessus la page ne laissent plus lire ce qui est derrière.",
+      "L'étiquette « supérieur » d'un sort lancé à haut niveau se lit mieux à la bougie.",
+      "La ligne « Défenses » du formulaire de monstre se voit comme un bouton qu'on déplie.",
+      "Le texte des boutons dorés se lit mieux, en mode clair comme en mode bougie.",
+      "Des fonds dorés pâles réapparaissent dans la feuille de sorts, le calendrier et les en-têtes d'imprégnations.",
+      "Sur le traqueur, la goutte des combattants mourants se lit en rouge sang.",
+      "Le bouton Annuler précède l'enregistrement du monstre personnalisé, comme dans les autres fenêtres.",
+      "Le titre d'une fenêtre se replie au lieu d'être coupé.",
+      "La croix de fermeture des fenêtres est plus facile à toucher."
+    ]
+  },
+  {
     "version": "2026.12.26-5",
     "sha": "dd0a7ffd",
     "date": "2026-12-26",

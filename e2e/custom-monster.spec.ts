@@ -84,8 +84,11 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     // PV moyens dérivés des dés : 10d8+20 → 65.
     await expect(modal.getByText('PV moyens : 65')).toBeVisible();
     // PX et bonus de maîtrise dérivés du FP (défaut 0 → 10 PX / bonus +2).
-    await expect(modal.getByText('10 PX')).toBeVisible();
+    // Exact : l'aperçu embarqué porte les MÊMES PX (« 0 (10 PX) ») — il y
+    // affichait « (0 PX) ».
+    await expect(modal.getByText('10 PX', { exact: true })).toBeVisible();
     await expect(modal.getByText('bonus +2')).toBeVisible();
+    await expect(modal).toContainText('(10 PX)');
     // Sous-type : libre, affiché entre parenthèses sur la ligne de type.
     await modal.getByLabel('Sous-type').fill('métamorphe');
     await modal.getByLabel('Télépathie (m)').fill('18');
@@ -102,9 +105,17 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
       'aria-pressed',
       'true',
     );
+    // Défenses : repliées par défaut (divulgation progressive) — sur un
+    // brouillon vide, le résumé fermé dit « Aucune » ; on ouvre pour toucher
+    // aux puces.
+    await expect(modal.locator('summary').getByText('Aucune', { exact: true })).toBeVisible();
+    await modal.locator('summary').click();
     // Vulnérabilités : les puces « froid » sont celles des vulnérabilités (la
     // rangée précède celles des résistances et immunités, même vocabulaire).
     await modal.getByRole('button', { name: 'froid', exact: true }).first().click();
+    // Le résumé suit le draft à la lettre — fermé ou ouvert, rien de posé
+    // n'est invisible.
+    await expect(modal.locator('summary')).toContainText('Vulnérabilités aux dégâts : froid');
     // Une action en texte libre — les bonus parsés ne bloquent jamais.
     // (exact : « ＋ Action légendaire » contient aussi « ＋ Action ».)
     await modal.getByRole('button', { name: '＋ Action', exact: true }).click();
@@ -157,6 +168,94 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     expect(created.lairActions.map((a: { name: string }) => a.name)).toEqual([
       'Brouillard nauséabond',
     ]);
+
+    // ---------- 1bis. Chrome épinglé : index de sections + barre d'action ----------
+    // Un NOUVEAU brouillon vierge (le monstre de la section 1 est déjà
+    // enregistré) : Enregistrer/Annuler visibles sans défiler, la ligne
+    // « À corriger » mène au champ fautif, les puces de sections posent leur
+    // titre sous la nav épinglée. Le brouillon est abandonné (Annuler).
+    await page.getByRole('button', { name: '+ Ajouter', exact: true }).first().click();
+    const draftModal = page.getByRole('dialog');
+    await expect(draftModal.getByLabel('Nom')).toBeFocused();
+    // (a) panneau en haut : les deux boutons sont entièrement dans le panneau.
+    const saveBtn = draftModal.getByRole('button', { name: '+ Ajouter au bestiaire' });
+    const cancelBtn = draftModal.getByRole('button', { name: 'Annuler', exact: true });
+    await expect(saveBtn).toBeVisible();
+    const panelBox = (await draftModal.boundingBox())!;
+    const saveBox = (await saveBtn.boundingBox())!;
+    expect(saveBox.y).toBeGreaterThanOrEqual(panelBox.y);
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height);
+    const cancelBox = (await cancelBtn.boundingBox())!;
+    expect(cancelBox.y).toBeGreaterThanOrEqual(panelBox.y);
+    expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height);
+    // (b) brouillon vide : « À corriger : Nom » — un tap porte le focus au nom.
+    const fixName = draftModal
+      .getByRole('status')
+      .getByRole('button', { name: 'À corriger : Nom', exact: true });
+    await expect(fixName).toBeVisible();
+    await fixName.click();
+    await expect(draftModal.getByLabel('Nom')).toBeFocused();
+    // (c) nom tapé : la ligne disparaît ; CA 45 : elle cite « CA » et la raison.
+    await draftModal.getByLabel('Nom').fill('Test spec chrome');
+    await expect(fixName).toBeHidden();
+    await draftModal.getByLabel('CA', { exact: true }).fill('45');
+    const fixCa = draftModal.getByRole('status').getByRole('button', {
+      name: 'À corriger : CA — Un nombre entier entre 1 et 30',
+      exact: true,
+    });
+    await expect(fixCa).toBeVisible();
+    await draftModal.getByLabel('CA', { exact: true }).fill('15');
+    // (c2) la ligne dit « entier » : 1,5 respecte les bornes mais est refusé.
+    await draftModal.getByLabel('CA', { exact: true }).fill('1.5');
+    await expect(fixCa).toBeVisible();
+    await draftModal.getByLabel('CA', { exact: true }).fill('15');
+    // (c4) « Dés de vie » garde le clavier TEXTE : sa formule tape « d » et « + »,
+    // que le pavé numérique d'iOS ne porte pas — CA et PV gardent le pavé.
+    await expect(draftModal.getByLabel('Dés de vie')).not.toHaveAttribute('inputmode', 'numeric');
+    await expect(draftModal.getByLabel('CA', { exact: true })).toHaveAttribute(
+      'inputmode',
+      'numeric',
+    );
+    // (c3) l'ordre des problèmes est celui du FORMULAIRE : une caractéristique
+    // fautive (plus haut) passe avant les actions légendaires par tour.
+    await draftModal.getByLabel('Caractéristique for').fill('0');
+    await draftModal.getByLabel('Actions légendaires par tour').fill('11');
+    await expect(
+      draftModal.getByRole('status').getByRole('button', { name: /^À corriger : FOR/ }),
+    ).toBeVisible();
+    await draftModal.getByLabel('Caractéristique for').fill('10');
+    await draftModal.getByLabel('Actions légendaires par tour').fill('');
+    await expect(draftModal.getByRole('status')).toBeHidden();
+    // (d) la puce « Actions » pose le titre ≥ 8 px sous la nav épinglée.
+    const nav = draftModal.getByRole('navigation', { name: 'Sections du formulaire' });
+    await expect(nav.getByRole('button')).toHaveCount(12);
+    await nav.getByRole('button', { name: 'Actions', exact: true }).click();
+    const actionsHeading = draftModal.getByRole('heading', { name: 'Actions', exact: true });
+    await expect(actionsHeading).toBeVisible();
+    // Le saut porte le focus : Tab reprend dans la section, pas sur la puce suivante.
+    await expect(actionsHeading).toBeFocused();
+    await expect
+      .poll(async () => {
+        const navBox = await nav.boundingBox();
+        const headBox = await actionsHeading.boundingBox();
+        if (!navBox || !headBox) return -1;
+        return headBox.y - (navBox.y + navBox.height);
+      })
+      .toBeGreaterThanOrEqual(8);
+    // (e) « Défenses » ouvre la divulgation et la laisse ouverte, titre visible.
+    await nav.getByRole('button', { name: 'Défenses', exact: true }).click();
+    await expect(draftModal.getByRole('heading', { name: 'Défenses', exact: true })).toBeVisible();
+    await expect(draftModal.locator('details')).toHaveJSProperty('open', true);
+    // (f) au bout du scroll, Enregistrer reste épinglé dans le panneau.
+    await draftModal.evaluate((panel) => {
+      panel.scrollTop = panel.scrollHeight;
+    });
+    const pinnedBox = (await saveBtn.boundingBox())!;
+    const endBox = (await draftModal.boundingBox())!;
+    expect(pinnedBox.y).toBeGreaterThanOrEqual(endBox.y);
+    expect(pinnedBox.y + pinnedBox.height).toBeLessThanOrEqual(endBox.y + endBox.height);
+    await cancelBtn.click();
+    await expect(draftModal).toBeHidden();
 
     // ---------- 2. Recherche du bestiaire du traqueur + ajout ×3 masqué ----------
     const encId = await createEncounter('Sanctuaire du serpent', seed().gm.token);
@@ -248,6 +347,13 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     );
     await expect(edit.getByLabel('Actions légendaires par tour')).toHaveValue('3');
     await expect(edit.getByLabel('Nom de l’action d’antre 1')).toHaveValue('Brouillard nauséabond');
+    // Résumé fermé : ce qui est posé reste lisible SANS ouvrir la section
+    // (divulgation progressive — rien de posé n'est jamais invisible). Le
+    // monstre de cette spec ne pose que « froid » en vulnérabilité.
+    await expect(
+      edit.locator('summary').getByText('Vulnérabilités aux dégâts : froid'),
+    ).toBeVisible();
+    await expect(edit.locator('details')).toHaveJSProperty('open', false);
     await edit.getByLabel('PV').fill('78');
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();

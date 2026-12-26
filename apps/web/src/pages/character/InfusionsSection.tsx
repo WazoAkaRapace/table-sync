@@ -13,7 +13,8 @@
  * seconde fois Réplique demande donc une place d'imprégnation CONNUE (règle).
  * Au plafond, connues comme objets, le bouton désactivé dit sa raison EN CLAIR
  * (« Plafond » sur lui, le remède dans le bandeau) : jamais seulement en
- * info-bulle, que le doigt ne lit pas (#400).
+ * info-bulle, que le doigt ne lit pas (#400). Un seul mot pour deux plafonds :
+ * le bandeau dit le remède de chacun — et seulement de celui qui bloque.
  *
  * « Oublier » met fin à une imprégnation CONNUE, depuis sa ligne secondaire :
  * sa place se libère, et son objet s'en va avec elle. L'API en décide — c'est
@@ -179,6 +180,16 @@ export function InfusionsSection({
     objects.filter((o) => o.infusionId === inf.id);
   const createdOf = (inf: ArtificerInfusion): ArtificerCreatedObject[] =>
     created.filter((c) => c.infusionId === inf.id);
+  const knownCountOf = (inf: ArtificerInfusion): number =>
+    knownIds.filter((id) => id === inf.id).length;
+  // Ce qu'une imprégnation CONNUE a encore à poser : sa cible sans objet, ou
+  // un exemplaire sans objet créé.
+  const unplacedOf = (inf: ArtificerInfusion): number =>
+    inf.target
+      ? placedOf(inf).length > 0
+        ? 0
+        : knownCountOf(inf)
+      : knownCountOf(inf) - createdOf(inf).length;
 
   const actionOf = (inf: ArtificerInfusion, knownCount: number): ReactNode => {
     const placed = placedOf(inf)[0];
@@ -212,7 +223,9 @@ export function InfusionsSection({
         {!inf.target && unplaced > 0 && (
           <InfuseButton
             full={objectsFull}
-            label={t('traits.impregnations.creer.name', { name: defName(inf) })}
+            // Le nom accessible commence par le verbe VU sur le bouton (« Imprégner… ») :
+            // il ne disait que « Nommer l'objet créé », un autre nom que celui qu'on lit.
+            label={`${t('traits.impregnations.poser')} — ${t('traits.impregnations.creer.name', { name: defName(inf) })}`}
             onClick={() => setNaming(inf)}
           />
         )}
@@ -236,6 +249,22 @@ export function InfusionsSection({
     );
   };
 
+  // Les deux plafonds, chacun son remède — et le bandeau ne parle que de celui
+  // qui bloque VRAIMENT : au plafond d'objets sans rien à poser, rien à dire.
+  const knownFull = knownIds.length >= knownMax;
+  const placeBlocked = objectsFull && ARTIFICER_INFUSIONS.some((inf) => unplacedOf(inf) > 0);
+  const capNotices =
+    knownFull || placeBlocked ? (
+      <>
+        {knownFull && <span className="block">{t('traits.impregnations.plafond.court')}</span>}
+        {placeBlocked && (
+          <span className={`block ${knownFull ? 'mt-0.5' : ''}`}>
+            {t('traits.impregnations.plafond.objets.court')}
+          </span>
+        )}
+      </>
+    ) : undefined;
+
   return (
     <PicksSection
       title={t('traits.impregnations.titre')}
@@ -249,7 +278,7 @@ export function InfusionsSection({
           </span>
         </>
       }
-      notice={knownIds.length >= knownMax ? t('traits.impregnations.plafond.court') : undefined}
+      notice={capNotices}
     >
       {loadFailed && (
         <div className="p-3">
@@ -262,7 +291,7 @@ export function InfusionsSection({
       {[...ARTIFICER_INFUSIONS]
         .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
         .map((inf) => {
-          const knownCount = knownIds.filter((id) => id === inf.id).length;
+          const knownCount = knownCountOf(inf);
           const levelLocked = (inf.prereqLevel ?? 0) > level;
           const reason = t('traits.impregnations.raison.niveau', { level: inf.prereqLevel });
           const placed = placedOf(inf)[0];
@@ -292,9 +321,13 @@ export function InfusionsSection({
               subline={
                 placed || lines.length > 0 || (forgotten && state !== null) ? (
                   // À gauche ce que l'imprégnation a posé ; à droite, quand elle
-                  // est connue, sa fin.
+                  // est connue, sa fin. La gauche PREND le reste de la ligne
+                  // (`flex-1`) : un nom d'objet plus long que la rangée se coupe
+                  // d'une ellipse au lieu de déborder du cadre — et « Oublier »
+                  // garde sa ligne. C'est aussi un CONTENEUR : la marque de
+                  // l'objet lit la largeur réelle pour se replier (voir PlacedTag).
                   <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <span className="flex flex-wrap items-center gap-x-3 min-w-0">
+                    <span className="@container flex flex-1 flex-wrap items-center gap-x-3 min-w-0">
                       {placed ? (
                         <PlacedTag object={placed} ownCharacterId={charId} />
                       ) : (
@@ -315,7 +348,12 @@ export function InfusionsSection({
                     {forgotten &&
                       state !== null &&
                       (forgetting === forgotten.id ? (
-                        <span className="text-xs text-ink-400 shrink-0">…</span>
+                        // Même hauteur que le bouton qu'il remplace : les points de
+                        // suspension n'avaient qu'une ligne de texte, la rangée
+                        // sautait de 28 px le temps de l'oubli.
+                        <span className="text-xs text-ink-400 shrink-0 min-h-[44px] inline-flex items-center">
+                          …
+                        </span>
                       ) : (
                         <ForgetButton
                           key={forgotten.id}
@@ -422,10 +460,12 @@ function InfuseButton({
       type="button"
       onClick={onClick}
       disabled={full}
+      // Au plafond : un bloc CONTOURNÉ, sans remplissage — un bloc plein avait
+      // le poids d'une action, et huit rangées en portaient un de mort.
       className={`text-xs px-3 min-h-[44px] rounded-lg shrink-0 transition-colors ${
         full
-          ? 'bg-parchment-200 text-ink-400 cursor-not-allowed'
-          : 'bg-gold-500 text-white hover:bg-gold-600'
+          ? 'border border-parchment-300 bg-transparent text-ink-400 cursor-not-allowed'
+          : 'bg-gold-500 text-on-gold hover:bg-gold-600'
       }`}
       title={text}
       aria-label={text}
@@ -435,7 +475,10 @@ function InfuseButton({
   );
 }
 
-/** L'objet imprégné en place : son nom, qui le porte (et s'il est porté). */
+/** L'objet imprégné en place : son nom, qui le porte (et s'il est porté).
+ *  Le nom se coupe d'une ellipse ; QUI le porte reste lu. Sur une largeur
+ *  étroite (moins de 15 rem dans son conteneur) la marque se replie plutôt
+ *  que d'écraser le nom à une lettre : le nom en haut, le porteur dessous. */
 function PlacedTag({
   object,
   ownCharacterId,
@@ -456,10 +499,14 @@ function PlacedTag({
         .filter(Boolean)
         .join(' · ');
   return (
-    <span className="text-xs text-ink-600 shrink-0 inline-flex items-center gap-1 min-w-0">
-      <Glyph name="spark" />
-      <span className="truncate">{objectName(object)}</span>
-      <span className="text-ink-400 shrink-0">· {who}</span>
+    <span className="text-xs text-ink-600 flex items-center gap-x-1 min-w-0 @max-[15rem]:flex-wrap">
+      {/* Glyphe et nom voyagent ensemble : seuls, le glyphe restait en tête
+          d'une ligne vide quand la marque se repliait. */}
+      <span className="flex items-center gap-1 min-w-0">
+        <Glyph name="spark" className="shrink-0" />
+        <span className="truncate min-w-0">{objectName(object)}</span>
+      </span>
+      <span className="text-ink-400 shrink-0 min-w-0 truncate @max-[15rem]:shrink">· {who}</span>
     </span>
   );
 }
@@ -470,9 +517,13 @@ function CreatedTag({ line, onRelease }: { line: ArtificerCreatedObject; onRelea
   const { t } = useTranslation();
   const name = t('traits.impregnations.retirer.name', { item: line.object });
   return (
-    <span className="inline-flex items-center gap-1 min-w-0 text-ink-700">
-      <Glyph name="spark" />
-      <span className="truncate">{line.object}</span>
+    // Même loi que PlacedTag, seuil plus bas (le repli coûte une ligne de
+    // bouton) : sur une largeur étroite, le nom garde sa ligne entière.
+    <span className="flex items-center gap-x-1 min-w-0 text-ink-700 @max-[11rem]:flex-wrap">
+      <span className="flex items-center gap-1 min-w-0">
+        <Glyph name="spark" className="shrink-0" />
+        <span className="truncate min-w-0">{line.object}</span>
+      </span>
       <button
         type="button"
         onClick={onRelease}

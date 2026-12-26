@@ -5,7 +5,7 @@
  * 512×512, `fill: currentColor`, aucune couleur codée en dur — la teinte
  * vient du contexte (parchemin/encre/sang). Aligné sur l'emblème d20 du sceau.
  *
- * Usage : <Glyph name="combat" className="text-blood" />
+ * Usage : <Glyph name="combat" className="text-blood-500" />
  * Décoratifs : `aria-hidden` posé ici — le libellé texte voisin porte
  * l'information (lecteurs d'écran).
  */

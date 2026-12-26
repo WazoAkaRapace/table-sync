@@ -25,6 +25,7 @@
   --blood-700: #651515;
 
   --ink-100: #e9e1d4;
+  --ink-200: #c8b9a1;
   --ink-300: #a8926f;
   --ink-400: #7d6850;
   --ink-500: #6b5640;
@@ -33,11 +34,21 @@
   --ink-800: #3a2b1c;
   --ink-900: #2a1f14;
 
+  --gold-50: #f9f2df;
   --gold-100: #f6ecd2;
+  --gold-200: #ecd9a2;
   --gold-300: #e3c766;
   --gold-400: #d4af37;
   --gold-500: #b8975a;
+  --gold-600: #9a7c48;
   --gold-700: #7e6439;
+  --gold-800: #66512d;
+
+  /* Reportés de `@theme` pour que la copie reste exacte — le site, qui ne
+     bascule jamais en clair, ne les utilise pas : l'encre gravée des fonds
+     or de l'app, la surface de ses panneaux d'overlay. */
+  --on-gold: #1a1208;
+  --sheet: #ffffff;
 
   /* Couleurs de règles (paliers PV / encombrance) — sens de règle uniquement */
   --rule-green: #22c55e;

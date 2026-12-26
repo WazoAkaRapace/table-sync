@@ -128,8 +128,9 @@ export default function MonsterStatBlock({
     <div className="flex items-start justify-between gap-2 p-4 border-b border-parchment-200 shrink-0">
       <div className="min-w-0">
         {/* Le nom tient SA ligne : la pilule or vit dessous — à côté du
-            titre (flex + shrink-0), un nom long était écrasé à zéro. */}
-        <h2 className="section-title truncate">
+            titre (flex + shrink-0), un nom long était écrasé à zéro. Il se
+            replie mot à mot : un bloc de stats ne tronque jamais son nom. */}
+        <h2 className="section-title break-words">
           {monster?.name ?? (loading ? t('app.chargement') : t('monster.one'))}
         </h2>
         {monster?.origin === 'custom' && (
@@ -191,7 +192,7 @@ export default function MonsterStatBlock({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
-        className="card w-full max-w-md rounded-b-none flex flex-col sheet-enter"
+        className="card overlay-sheet w-full max-w-md rounded-b-none flex flex-col sheet-enter"
         style={{ maxHeight: '88vh' }}
         onClick={(e) => e.stopPropagation()}
       >

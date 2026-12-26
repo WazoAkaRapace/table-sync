@@ -688,7 +688,7 @@ export function SurvivalPanel({
                             stats_critRange: stats.critRange,
                           })}
                         >
-                          <Glyph name="water" className="text-blood" /> crit {stats.critRange}-20
+                          <Glyph name="water" /> crit {stats.critRange}-20
                         </Chip>
                       )}
                       {(() => {

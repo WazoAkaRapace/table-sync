@@ -15,6 +15,7 @@ colors:
   ink-muted: "#7d6850"
   ink-faint: "#a8926f"
   ink-100: "#e9e1d4"
+  ink-200: "#c8b9a1"
   blood: "#7a1f1f"
   blood-hover: "#651515"
   blood-mark: "#8b1a1a"
@@ -27,14 +28,19 @@ colors:
   blood-900: "#470d0d"
   gold: "#d4af37"
   gold-soft: "#e3c766"
+  gold-50: "#f9f2df"
   gold-100: "#f6ecd2"
+  gold-200: "#ecd9a2"
   gold-500: "#b8975a"
   gold-600: "#9a7c48"
   gold-700: "#7e6439"
+  gold-800: "#66512d"
+  on-gold: "#1a1208"
   rule-good: "#22c55e"
   rule-mid: "#eab308"
   rule-low: "#ef4444"
   rule-critical: "#b91c1c"
+  sheet: "#ffffff"
 typography:
   sans:
     fontFamily: "Inter, system-ui, sans-serif"
@@ -59,6 +65,8 @@ typography:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
     fontWeight: 600
     fontSize: "1.35rem"
+  emoji:
+    fontFamily: "Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, Noto Emoji, sans-serif"
 rounded:
   control: "12px"
   card: "16px"
@@ -119,7 +127,11 @@ jamais de fill. La rampe **`night-*` est CONSTANTE** : les surfaces
 volontiers sombres dans les DEUX modes (bandeau applicatif, badge
 non-lus, visionneuse, pilules du traqueur, sync indicator) y vivent —
 JAMAIS d'encre retournée sur du night. `--color-raised` (blanc en
-clair, cuir clair en bougie) porte les champs et modales. Les glows
+clair, cuir clair en bougie) porte les champs et cartes ; la surface
+des PANNEAUX d'overlay (Modal, BottomSheet, feuille d'incantation,
+bloc de stats) est `--color-sheet` — la même teinte, un autre rôle :
+une feuille posée sur le scrim noir est QUASI OPAQUE (98 %, règle
+`.overlay-sheet`), le texte de la page ne se lit plus à travers. Les glows
 cardiaques et le ciblage passent par les triplets RGB `--glow-blood` /
 `--glow-gold` (sang clair par défaut, sang/or de bougie sous ts-dark) —
 un halo ne code JAMAIS sa couleur en dur. Choix du mode :
@@ -129,10 +141,13 @@ direct), classe posée par un script inline AVANT la première peinture
 splash suit le mode (bougie = cuir sombre, le sceau garde son disque
 blanc — le médaillon éclairé de la scène ; le `background_color` du
 manifest reste parchemin, la splash SYSTÈME PWA est claire dans les deux
-modes). Contraste : **gardé par CI** (`npm run test-theme-contrast`, 33
+modes). Contraste : **gardé par CI** (`npm run test-theme-contrast`, 101
 paires réelles lues dans index.css) — ink-900 14.8:1, ink-400 6.2:1,
-blood-600 #96403c blanc dessus 6.8:1, jauges -500 blanc 4.7-5.6:1. Dettes
-assumées du mode clair : pills or 2.6:1, dés de mort armés ~1.9:1.
+blood-600 #96403c blanc dessus 6.8:1, jauges -500 blanc 4.7-5.6:1,
+étiquettes des fonds or `on-gold` ≥ 4.7:1 sur gold-500 comme sur le
+survol gold-600, lavis or `gold-50` ≥ 4.7:1 sous ses textes (gold-700,
+gold-800, ink-400/600/800), dans les DEUX modes. Dette assumée
+restante : dés de mort armés ~1.9:1.
 
 Les couleurs de règles (vert/jaune/orange/rouge des paliers d'encombrance et
 des PV) enseignent l'état du personnage ; les teintes parchemin/encre portent
@@ -170,7 +185,23 @@ classe inconnue, l'erreur serait silencieuse.
 
 - **Or** (#d4af37 `gold-400`, clair #e3c766 `gold-300`): la magie et
   l'accent doré — chips ✨ d'arme magique, appel d'initiative dû. Jamais
-  déco gratuite.
+  déco gratuite. Les rares FONDS or — les portes de magie : « Imprégner… »,
+  « + Ajouter » du catalogue, « lancer le dé », manifestation retenue dans
+  la feuille de sort — portent l'encre gravée `on-gold` (#1a1208, token
+  CONSTANT dans les deux modes : les fills or restent clairs, l'ink-900
+  bougie est crème et deviendrait illisible). Le blanc dessus dérivait à
+  2.4–2.8:1 ; `on-gold` tient ≥ 4.7:1 sur gold-500 comme sur le survol
+  gold-600, dans les deux modes.
+- **Lavis or** (#f9f2df `gold-50`, pastille #f6ecd2 `gold-100`, filet
+  #ecd9a2 `gold-200`) et **or gravé** (#66512d `gold-800`, texte seul) :
+  la sélection du lanceur de sorts — annonces de calcul de CA, cible
+  retenue au picker, option gratuite non choisie, jour courant du
+  calendrier, en-têtes des sections de picks, rangées « effets sur
+  autrui » du bandeau. Le 50 est le lavis le plus pâle (un cran sous le
+  100), le 200 un filet décoratif (même rôle que parchment-200), le 800
+  un TEXTE (jamais un fill). En bougie le lavis devient un cuir doré
+  tout juste plus clair que la page (#2e2617) et le texte gravé
+  s'éclaire (#e2bd5a) — paires gardées par CI dans les deux modes.
 
 ### Neutral
 
@@ -189,11 +220,13 @@ classe inconnue, l'erreur serait silencieuse.
   #5b4733 `ink-600`, #6b5640 `ink-500`, #7d6850 `ink-400`,
   #a8926f `ink-300` déclinent en méta, hint, imprimé discret ; le lavis
   clair #e9e1d4 `ink-100` porte les pastilles « Caché / Masqué » et les
-  chips armées (l'encre, quand le sang est pris).
+  chips armées (l'encre, quand le sang est pris) ; le filet #c8b9a1
+  `ink-200` (bougie #857156) cadre les groupes de contrôles posés sur
+  une carte (segmenté de langue de Mon compte).
 
-### Rule Colors (hors `@theme`, palette Tailwind standard)
+### Rule Colors (palette Tailwind standard, posée en clair dans `@theme`)
 
-`green/yellow/orange/red` portent les paliers de règle — encombrance,
+`green/yellow/orange/red` portent les paliers de règle — encombrement,
 PV, conditions. Chaque teinte porte un sens de règle : ne pas les
 réutiliser comme décoration. Paliers PV : ≤ 0 `red-700`, ≤ 25 %
 `red-500`, ≤ 50 % `yellow-500`, sinon `green-500`. En bougie, les
@@ -201,7 +234,10 @@ nuances se séparent par RÔLE (les mêmes classes, d'autres valeurs) :
 `-500` = encres de jauge (fill profond portant du blanc), `-600` =
 fonds de boutons/toasts, `-700/800/900` = texte sur page et pastilles
 foncées — d'où les migrations `text-X-500` → `text-X-700` partout où
-la nuance servait de TEXTE.
+la nuance servait de TEXTE. Les quatre teintes de palier du frontmatter
+(`rule-good`, `rule-mid`, `rule-low`, `rule-critical`) sont posées en
+clair dans `@theme` avec leur valeur standard : le fichier de tokens dit
+la même chose que ce document.
 
 ### Named Rules
 
@@ -303,6 +339,19 @@ réelle douce. PAS de `backdrop-blur` sur `.card` (des dizaines de
 backdrop-filter capturaient le scroll sur vieille tablette) — les overlays
 (Modal, BottomSheet) gardent le leur.
 
+**La feuille d'overlay.** La même carte, sur le SCRIM, n'est plus la même
+surface : le lavis 85 % y échantillonnait la page assombrie derrière, et son
+texte se lisait À TRAVERS (jusqu'à ~10 % du contraste de la page qui
+transparaît, mesuré sur la feuille d'incantation comme sur le modal monstre,
+dans les deux modes). Les panneaux posés sur un `fixed inset-0` portent donc
+`.overlay-sheet` : la teinte `sheet` à 98 % — quasi opaque, un cheveu de
+profondeur, la page derrière rendue illisible (≤ ~1,3 % qui transparaît).
+La règle vit dans `index.css`, après `.card`, hors couches ; la profondeur
+reste l'affaire du scrim (noir 40 %) et de l'ombre de la carte. La chrome
+épinglé du formulaire monstre porte `bg-sheet` OPAQUE : il cache ce qui
+défile dessous et la couture avec le panneau reste sous la perception
+(≤ ~1 % de canal, mesuré).
+
 ### Shadow Vocabulary
 
 - **Carte au repos** (`.card`): `0 1px 2px rgba(42,31,20,0.04), 0 4px 12px
@@ -339,15 +388,15 @@ pour le reste, chaque verbe à taille de combat (≥ 44 px). Composants dans
 
 | Composant | Usage | Points clés |
 |---|---|---|
-| `Modal` | dialogues centrés (desktop) | focus trap, Échap, restore le focus |
-| `BottomSheet` | feuilles mobiles portaled | `size` (md/lg), `mobileOnly`, `footer`, `bodyClassName` ; Échap + scroll lock |
+| `Modal` | dialogues centrés (desktop) | focus trap, Échap, restore le focus ; panneau `.overlay-sheet` (quasi opaque — voir « La feuille d'overlay ») |
+| `BottomSheet` | feuilles mobiles portaled | `size` (md/lg), `mobileOnly`, `footer`, `bodyClassName` ; Échap + scroll lock ; panneau `.overlay-sheet` |
 | `Fab` | bouton d'action flottant `+` | `mobileOnly`, `raised` (au-dessus du dock), `dataTuto` (cible de la visite guidée) |
 | `HpBar` | barre de PV partout (fiche, combat, forme animale) | paliers unifiés : ≤0 `red-700`, ≤25 % `red-500`, ≤50 % `yellow-500`, sinon `green-500` ; `temp` = PV temporaires en segment `blue-500` au-delà du remplissage + aria « +N temporaires » ; `size` xs/sm/md, `showText`, `trackClassName` ; `role="progressbar"` ; le nombre `showText` traverse fill ET track — portée `.hpbar-text`, BLANC en bougie (crème hérité ne tient pas 4.5:1 sur les encres de jauge) |
 | `Chip` | pastille de stat (attaque 🎯, dégâts ⚔, DD 🛡, ×N, +magique ✨) | `tone` (orange/red/blood/green/blue/amber/gold/indigo), `soft`, `title` = info-bulle de décomposition |
 | `EncumbranceBar` | portage et paliers | affiche conséquences de règle au moment où elles s'appliquent ; `compact` = variante une-ligne du bandeau |
 | `CharacterStateBand` | bandeau d'état de la fiche joueur | rail réglé épinglé + jumeau fixe compact au défilement (`band-drop`) ; le flux ne change jamais de hauteur |
 | `CombatWidget` | bande de combat d'en-tête (lg+, fiche du joueur uniquement) | pilule portaled dans `#header-combat-slot` ; `.combat-strip` scope les tailles compactes (les `.btn-*` hors couches écrasent les utilitaires) |
-| `CombatOutcomeModal` / `OutcomePill` (`pages/combat/EncounterOutcome.tsx`) | l'issue du combat : feuille de choix du MD, marque d'encre sur la scène terminée | encre seulement — jamais une couleur de règle, le sang reste à « Tour suivant » derrière le scrim ; grille 2×3 `aria-pressed` (l'idiome `MagicBonusField`), tuile courante remplie `bg-ink-800` ; clôture = statut + issue d'UNE requête ; `endedMeta` porte la ligne du registre ; libellés par `combatOutcomeLabel` (`combatDisplay.ts`), réutilisable par l'écran de table |
+| `CombatOutcomeModal` / `OutcomePill` (`src/pages/combat/EncounterOutcome.tsx`) | l'issue du combat : feuille de choix du MD, marque d'encre sur la scène terminée | encre seulement — jamais une couleur de règle, le sang reste à « Tour suivant » derrière le scrim ; grille 2×3 `aria-pressed` (l'idiome `MagicBonusField`), tuile courante remplie `bg-ink-800` ; clôture = statut + issue d'UNE requête ; `endedMeta` porte la ligne du registre ; libellés par `combatOutcomeLabel` (`combatDisplay.ts`), réutilisable par l'écran de table |
 | `InitiativeStrip` | rail d'initiative de la fiche joueur (mobile et desktop, sous le bandeau d'état, propriétaire uniquement) | lecture seule, dialecte de l'échelle de la page Combat (dent 52 px : initiative mono, marque de couleur, nom, compte de conditions, HpBar si visible, état apparent sinon) ; ORDRE CIRCULAIRE — le courant (son groupe) ouvre la marche, les déjà servis ferment la file après le filet de manche (`Tour {round+1}`, mono, filets `parchment-300`) posé à l'enroulement de l'ordre (absent quand le premier de l'ordre tient le tour) ; MOTION SIGNÉE, la relève : la dent servie QUITTE la tête — soulevée du plan du rail (12 px, ombre de vol), elle survole la file et se pose en queue, seule au-dessus du rang (620 ms WAAPI) — PUIS la file cascade d'une place vers la tête, l'une après l'autre (base 520 ms, écart 55 ms plafonné 8, glissement 300 ms ; la nouvelle meneuse première, le filet de manche AVEC elle) ; un groupe servi voyage en bande décalée de 50 ms ; mesure au rect du `<li>` relatif à l'ol (+ scrollLeft), allure par PLACEMENT de keyframes linéaires (easing par keyframe + offsets explicites = segments faussés en Chromium), interruption propre (vols annulés avant rejeu), vols retardés tenus à leur point de départ (fill backwards pendant le délai), retour du défilement à 0, sang par colors 450 ms ; ne vit que sur la SIGNATURE d'ordre (PV/conditions/largeurs ne bougent rien), réordonnancement structurel = glissement groupé discret ; reduced-motion = réassise immédiate ; ARRIVÉE = le deal — repère posé puis dents glissées depuis la droite une à une (`.rail-deal`, 520 ms, stagger inline plafonné 7 × 60 ms, sur le `<li>`, délai FIGÉ au montage et classe retirée à l'animationend : un `animation-delay` recalculé rejoue une animation finie, et Chromium rejoue les animations d'un `<li>` déplacé — la « re-distribution fantôme ») ; filet posé en fondu (`.rail-filet-in`) puis il cascade comme une dent ; FIN = la distribution rappelée — dents vers le haut + fourreau qui se referme (`.rail-exiting .rail-item`, 700 ms au total, la page anime la hauteur) ; propre dent du joueur anneautée d'encre (`ring-ink-400`), tête de rail = repère de manche (« Tour N » mono seul, pas un lien — la porte vers le traqueur vit hors du rail) ; helpers partagés dans `combatDisplay.ts` ; données du cache partagé `['combat-encounters']`, zéro requête propre |
 | `TableCombatScreen` | l'écran de table (`/party/:id/combat/table`) — le combat tourné vers les joueurs, posé une fois sur la tablette et plus jamais touché | page NUE (ni en-tête ni veilleurs globaux : `App.tsx` monte la route hors coquille) ; REPOS = le splash de démarrage en couverture (`cover.ts`), COMBAT = trois camps sous un bandeau nuit ; MD seul, monstres rédigés côté serveur (`?view=table`) ; rien à cliquer — l'écran suit chaque combat par le direct ; en tête, le nom de qui joue EN GRAND et qui vient ensuite — par ordre de sacrifice quand la scène serre (`fitTurn`) |
 | `TableSpine` / `motion.ts` | la colonne du tour de l'écran de table, et les glissements de sa scène | un créneau par combattant ou groupe, ordre circulaire lu à l'initiative ; LA RELÈVE (voir « Motion ») ; `useSceneGlide` fait glisser ce qui change de place — places lues sur la mise en page, relative au parent |
@@ -412,6 +461,12 @@ entières dont la suppression est en cascade. État armé = rouge +
   registres.
 - **Repos** (`btn-rest-short`/`btn-rest-long`): membres teintés du
   système (indigo = court, violet = long), l'exception documentée.
+- **Or** (`bg-gold-500 text-on-gold hover:bg-gold-600`): les portes de
+  magie de la fiche — « Imprégner… », « + Ajouter » du catalogue,
+  « lancer le dé », manifestation retenue. La PAIRE (fill or + étiquette
+  `on-gold`) est le contrat ; chaque site garde ses utilitaires de forme
+  (min-h, rayon, états désactivés contourés en filet). Gardé par CI
+  (les deux modes, repos et survol).
 
 ### Inputs
 
@@ -450,6 +505,9 @@ entières dont la suppression est en cascade. État armé = rouge +
   existants (🛡 ❤ ⚔ 🎯), avec constance.
 - **Don't** réutiliser les couleurs de règle (vert/jaune/orange/rouge)
   comme décoration — chaque teinte porte un sens.
+- **Don't** poser du blanc (ni une teinte claire) sur un fond or :
+  l'étiquette d'un bouton or est `on-gold` (#1a1208), constante dans les
+  deux modes — le blanc dérivait à 2.4–2.8:1.
 - **Don't** poser un second élément sang sur une page, ni teinter un
   état statique en sang : le sang est « maintenant + action primaire ».
 - **Don't** mettre du mono ailleurs que sur une valeur mesurée.
@@ -553,7 +611,7 @@ la quête courante), tout le reste est encre.
 | Onglets internes | barre `TabButton` (souligné sang), dérivée de `?tab=`, comptes entre parenthèses ; le panneau change par `sheet-tab-swap` (clé React sur l'onglet — un mouvement par changement, jamais au rafraîchissement) |
 | Onglet Calendrier | carte de travail `.card` : le jour en **grande figure** Cinzel (bouton tapable → édition inline = correction SANS archivage), « Semaine ⌈jour/7⌉ · saison » (select invisible au repos), **« +1 jour » = l'unique porte sang**, optimiste (figure + registre avancent avant le POST) ; météo = texte libre + 5 préréglages emoji (☀️🌧️🌩️❄️🌫️, police emoji forcée `.emoji-glyph`) ; **note du jour** = texte libre sous la météo, figée au registre quand le jour s'achève ; **comptes à rebours = lignes d'annexe à points de conduite** — libellé, filet pointillé, valeur `J−N` en mono (échu = « Dépassé de N j » `ink-400`, aujourd'hui = `ink-900`), ✎ édition inline, ConfirmButton × ; « Jours passés » = registre compact inversé (`Jour 12 · ⛈️ Orage` + journal en seconde ligne), retouchable inline (✎, griller météo et note retire la ligne), seuls les jours AVEC météo ou note y entrent |
 | Onglet Quêtes | registre à cycle de vie, **jumelle du registre des rencontres** : en cours = ordinal `blood-500` `text-2xl` + titre `text-2xl` ; préparation = ordinaux `ink-400` ; terminées/échouées = compactes `ink-300` avec méta date (⚫ partagé, le texte distingue) ; entrée dépliable (chevron ▼) → corps markdown + pastilles de statut (chips `aria-pressed`, courante = `bg-ink-800` remplie — l'encre, le sang est pris) + verbes ✎/Confirmer ; page vierge = chemin de création inline sous l'état vide, sinon ghost « ＋ Nouvelle quête » + Modal |
-| Onglet Notes | cartes `.card` triables (`SortableGrid`) + modal Édition/Aperçu + recherche — la grammaire des notes de fiche, `renderMarkdown` partagé (`components/markdown.ts`) |
+| Onglet Notes | cartes `.card` triables (`SortableGrid`) + modal Édition/Aperçu + recherche — la grammaire des notes de fiche, `renderMarkdown` partagé (`src/components/markdown.ts`) |
 | Onglet PNJ | la page PNJ existante incrustée (`NpcPage embedded`) — les secrets y arrivent au MD (verrou serveur : GM seul lit ET écrit `secret`) |
 
 ## La bourse et son changeur (`CoinPurse.tsx` / `CoinTransactionModal.tsx`, onglet Inventaire)
@@ -595,6 +653,25 @@ parchment-200` refermées par filet.
   objet » en italique `ink-400` ; le fil (`MessageThread`) charge en
   `SkeletonRegion` + `SkeletonRow sm` — le dialecte fantôme d'une carte
   de fil.
+
+## Le formulaire monstre custom — le chrome épinglé (`CustomMonstersTab.tsx`, `MonsterFormChrome.tsx`)
+
+Le formulaire vit dans le `Modal` standard (feuille `.overlay-sheet`), mais
+son contenu fait 3,6 à 4,9 hauteurs de panneau : le chrome le rend
+habitables à la table — deux pièces STRICTEMENT `position: sticky` (jamais
+`fixed`, jamais portal — le scroll du modal est le fourreau), posées sur
+`bg-sheet` OPAQUE pour cacher ce qui défile dessous et se confondre avec le
+panneau (couture ≤ ~1 % de canal, mesurée) ; leurs débords négatifs
+(`-top-5` / `-bottom-5`, `-mx-5`) recouvrent le padding du panneau, le
+contenu ne luit jamais dans les bandes.
+
+| Dispositif | Recette |
+|---|---|
+| Index de sections (`MonsterFormNav`) | épinglé EN HAUT : les douze sections en puces HORIZONTALES défilantes (`overscroll-x-contain`, `no-scrollbar` — une puce coupée au bord droit est l'invite à balayer ; aucun scroll vertical). La peau est CELLE des puces du formulaire (`ToggleChip` au repos) — une seule peau de puce, jamais deux ; le contrat « ceci est une navigation » se lit sur la PLACE : une bande épinglée sous le titre, aux noms de sections, au-dessus du premier champ — les vraies entrées ne vivent jamais dans une bande. Un tap SAUTE à la section (`scroll-padding` posé par le chrome, le titre visé atterrit sous la bande) ; « Défenses » ouvre la divulgation AVANT de sauter |
+| Barre d'action (`MonsterFormBar`) | épinglée EN BAS, `order-last` du conteneur de tout le contenu (un sticky ne quitte jamais sa boîte de mise en page) alors que son ordre DOM la place AVANT l'aperçu — Tab atteint Enregistrer avant les dés de l'aperçu. Annuler fantôme + primaire sang (« ＋ Ajouter au bestiaire » / « Enregistrer ») |
+| La ligne « À corriger : … » | dans la barre, `role="status"` : le PREMIER champ fautif seulement (l'ordre du DOM : nom, CA, PV, dés, légendaires, puis les six caractéristiques — une frappe n'annonce pas toute la liste), un tap porte au champ (saut + focus) ; une erreur API la REMPLACE (`role="alert"`, une chose à la fois) |
+| Divulgation « Défenses » | UNE `<details>` — l'idiome `FeatureRollWidget` (chevron ▸ qui tourne, `summary` 44 px). Le résumé fermé RECALCULE ce qui est posé (« Résistances aux dégâts : feu, froid · … »), « Aucune » sinon — rien de posé ne devient invisible. La rangée fermée porte la peau des rangées tapables des feuilles (filet `parchment-300`, lavis `parchment-50`, survol `parchment-100`) : sur un résumé de trois lignes, le seul chevron se noyait dans la prose |
+| Aperçu (`MonsterStatBlock` `variant="panel"`) | la vraie fiche dérivée du draft, repliable (pied de modal), SANS scroll imbriqué — le bloc vit dans LE scroll du modal |
 
 ## Le splash « encre vivante » (`index.html`, premier lancement)
 
@@ -749,13 +826,13 @@ table lit sa sentence avant que la couverture ne se repose. Le combat se
 FIGE tel que l'écran l'a montré — le sang se retire des cartes, le nom de
 qui jouait se retire avec l'encre de la couverture —, le plateau S'EN VA EN
 LUMIÈRE (chaque rangée s'efface en rendant son encre à une toile,
-`verdict/cloth.ts`), et l'issue S'ÉCRIT sur la page entière avec les gestes
+`src/pages/table/verdict/cloth.ts`), et l'issue S'ÉCRIT sur la page entière avec les gestes
 de la couverture : LE MOT (le libellé de l'issue, en Cinzel, jusqu'à
 7,5rem, une seule ligne), son filet, et la ligne serif de l'aide de l'issue
 (1,75rem — elle se lit du fond de la table). Puis la page se referme (le
 retrait du splash de boot) et la couverture se repose.
 
-- **Une phrase, six tons (`verdict/grammar.ts`).** Un seul moteur lit des
+- **Une phrase, six tons (`src/pages/table/verdict/grammar.ts`).** Un seul moteur lit des
   PARTITIONS : ce qui distingue une issue est une donnée, la cohérence une
   structure. Le SENS suit la polarité — le mot MONTE pour une victoire
   (l'encre le balaie de gauche à droite), se pose d'un trait sans suite,
@@ -785,7 +862,7 @@ retrait du splash de boot) et la couverture se repose.
   en a un) : 2,2 s pour les deux bouts, 1,8 s pour les issues simples, 1,5 s
   pour la plus calme — la table a le temps de la lire, au fond comme au
   premier rang.
-- **Les règles de la décision (`verdict/model.ts`, pure).** Seul le combat
+- **Les règles de la décision (`src/pages/table/verdict/model.ts`, pure).** Seul le combat
   que l'écran MONTRAIT se prononce — la liste des rencontres ou le détail,
   le premier venu, confirme la fin. `ended_at` fait la part des choses :
   une clôture se prononce encore 90 s (un événement manqué, rattrapé par la

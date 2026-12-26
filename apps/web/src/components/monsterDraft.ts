@@ -124,25 +124,38 @@ export const EMPTY_MONSTER_DRAFT: MonsterDraft = {
   languages: '',
 };
 export const HIT_DICE_RE = /^(\d{1,3})d(\d{1,2})([+-]\d{1,4})?$/;
-/** Le noyau parse-t-il ? (double barrière : l'API revalide à 400.) */
-export function monsterDraftValid(d: MonsterDraft): boolean {
+/** Champs du noyau à corriger — clés stables, l'UI les met en mots. Le bouton
+ *  d'enregistrement se grille sur eux : il doit pouvoir dire POURQUOI. */
+export type MonsterDraftProblem =
+  | 'name'
+  | 'armorClass'
+  | 'hitPoints'
+  | 'hitDice'
+  | 'legendaryActionsPerTurn'
+  | `ability:${MonsterAbilityKey}`;
+/** Tous les champs du noyau qui ne parse pas (double barrière : l'API revalide à 400). */
+export function monsterDraftProblems(d: MonsterDraft): Set<MonsterDraftProblem> {
+  const problems = new Set<MonsterDraftProblem>();
+  if (!d.nameFr.trim()) problems.add('name');
   const ac = Number(d.armorClass);
+  if (!Number.isInteger(ac) || ac < 1 || ac > 30) problems.add('armorClass');
   const hp = Number(d.hitPoints);
-  if (!d.nameFr.trim()) return false;
-  if (!Number.isInteger(ac) || ac < 1 || ac > 30) return false;
-  if (!Number.isInteger(hp) || hp < 1) return false;
-  const dice = d.hitDice.trim();
-  if (dice !== '' && !HIT_DICE_RE.test(dice)) return false;
+  if (!Number.isInteger(hp) || hp < 1) problems.add('hitPoints');
+  if (d.hitDice.trim() !== '' && !HIT_DICE_RE.test(d.hitDice.trim())) problems.add('hitDice');
   const perTurn = d.legendaryActionsPerTurn.trim();
   if (perTurn !== '') {
     const n = Number(perTurn);
-    if (!Number.isInteger(n) || n < 1 || n > 10) return false;
+    if (!Number.isInteger(n) || n < 1 || n > 10) problems.add('legendaryActionsPerTurn');
   }
   for (const key of ABILITY_KEYS) {
     const v = Number(d.abilities[key]);
-    if (!Number.isInteger(v) || v < 1 || v > 30) return false;
+    if (!Number.isInteger(v) || v < 1 || v > 30) problems.add(`ability:${key}`);
   }
-  return true;
+  return problems;
+}
+/** Le noyau parse-t-il ? — aucun problème. */
+export function monsterDraftValid(d: MonsterDraft): boolean {
+  return monsterDraftProblems(d).size === 0;
 }
 /** PV moyens dérivés des dés (« 10d8+20 » → 65) — chip mono, même règle que
  *  la colonne PV du bestiaire SRD. */

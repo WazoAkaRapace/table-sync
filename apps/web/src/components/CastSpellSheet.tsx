@@ -241,7 +241,7 @@ export default function CastSpellSheet({
       onClick={onClose}
     >
       <div
-        className="card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-4 sheet-enter bg-raised max-h-[88vh] overflow-y-auto overscroll-contain"
+        className="card overlay-sheet w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-4 sheet-enter max-h-[88vh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -407,7 +407,7 @@ export default function CastSpellSheet({
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-sm transition-colors ${
                     isFree
                       ? selected
-                        ? 'bg-gold-500 text-white border-gold-600'
+                        ? 'bg-gold-500 text-on-gold border-gold-600'
                         : 'bg-gold-50 text-gold-800 border-gold-300 hover:border-gold-500'
                       : selected
                         ? 'bg-blood-600 text-white border-blood-700'
@@ -421,13 +421,13 @@ export default function CastSpellSheet({
                         {t('cast.gratuit.manifestation')}
                         {freeCast?.label === 'at-will' ? (
                           <span
-                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-white' : 'text-gold-600'}`}
+                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-on-gold' : 'text-gold-700'}`}
                           >
                             {t('sorts.a.volonte')}
                           </span>
                         ) : (
                           <span
-                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-gold-200' : 'text-gold-700'}`}
+                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-on-gold' : 'text-gold-700'}`}
                           >
                             {freeCast?.label === 'arcanum'
                               ? t('cast.arcanum.mystique')
@@ -444,14 +444,14 @@ export default function CastSpellSheet({
                         {t('cast.niveau.level', { level: opt.level })}
                         {isUpcast && (
                           <span
-                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-gold-300' : 'text-blood-500'}`}
+                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-night-100' : 'text-blood-500'}`}
                           >
                             {t('cast.superieur')}
                           </span>
                         )}
                         {isPact && (
                           <span
-                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-gold-300' : 'text-gold-600'}`}
+                            className={`text-[10px] font-semibold uppercase ${selected ? 'text-night-100' : 'text-gold-600'}`}
                             title={t('cast.emplacement.de.magie.de.pacte.recharge')}
                           >
                             {t('cast.pacte')}

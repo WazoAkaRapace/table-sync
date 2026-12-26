@@ -38,6 +38,7 @@ import {
   monsterDamageTraitEn,
   monsterSaveEn,
   monsterSkillEn,
+  type MonsterAbilityKey,
   normalizeMonsterTypeFr,
   RARITY_LABELS_EN,
   RARITY_LABELS_FR,
@@ -84,10 +85,14 @@ export const featureCategoryLabel = (c: FeatureCategory) =>
 export const toolCategoryLabel = (c: ToolCategory) =>
   both(TOOL_CATEGORY_LABELS_FR, TOOL_CATEGORY_LABELS_EN)[c];
 
-/** Conditions : la valeur stockée est FR — index parallèle pour l'EN. */
+/** Conditions : la valeur stockée est FR — index parallèle pour l'EN. La
+ *  lecture ignore la casse : le formulaire monstre stocke « charmé »
+ *  minuscule, le catalogue des fiches « Charmé ». */
 export function conditionLabel(frValue: string): string {
   if (!en()) return frValue;
-  const i = (DND_CONDITIONS_FR as readonly string[]).indexOf(frValue);
+  const i = (DND_CONDITIONS_FR as readonly string[]).findIndex(
+    (c) => c.toLowerCase() === frValue.trim().toLowerCase(),
+  );
   return i >= 0 ? (DND_CONDITIONS_EN[i] ?? frValue) : frValue;
 }
 
@@ -118,6 +123,15 @@ export function monsterTypeLabel(type: string): string {
   return MONSTER_TYPE_LABELS_EN[base] ?? base;
 }
 
+/**
+ * Type de monstre dans une ligne de méta de liste (« humanoïde · Moyen ») :
+ * le FR garde sa minuscule d'ordonnancement, l'EN suit la casse des libellés
+ * du moteur — et les valeurs exotiques passent intactes dans les deux langues.
+ */
+export function monsterTypeMetaLabel(type: string): string {
+  return en() ? monsterTypeLabel(type) : type.toLowerCase();
+}
+
 // ---------- Bestiaire : vocabulaire moteur (valeurs stockées FR) ----------
 
 export const monsterAlignment = (fr: string) => (en() ? monsterAlignmentEn(fr) : fr);
@@ -126,6 +140,27 @@ export const monsterDamageTrait = (fr: string) => (en() ? monsterDamageTraitEn(f
 export const monsterSkill = (name: string) => (en() ? monsterSkillEn(name) : name);
 export const monsterSave = (fr: string) => (en() ? monsterSaveEn(fr) : fr);
 export const monsterArmorDesc = (fr: string) => (en() ? monsterArmorDescEn(fr) : fr);
+
+// ---------- Formulaire monstre personnalisé (codes courts FR stockés) ----------
+
+/** Code court d'une caractéristique de monstre → clé partagée de l'abréviation. */
+const MONSTER_ABILITY_KEYS: Record<MonsterAbilityKey, AbilityKey> = {
+  for: 'strength',
+  dex: 'dexterity',
+  con: 'constitution',
+  int: 'intelligence',
+  sag: 'wisdom',
+  cha: 'charisma',
+};
+
+/** Abréviation affichée d'une caractéristique (« SAG » en FR, « WIS » en EN) :
+ *  le libellé visible des six champs suit la langue, le code stocké reste FR. */
+export const monsterAbilityShort = (k: MonsterAbilityKey) => abilityShort(MONSTER_ABILITY_KEYS[k]);
+
+/** Clef interpolée dans l'aria du champ caractéristique : le FR garde le code
+ *  brut minuscule (« Caractéristique sag » — contrat i18n inchangé), l'EN porte
+ *  l'abréviation anglaise. */
+export const monsterAbilityAria = (k: MonsterAbilityKey) => (en() ? monsterAbilityShort(k) : k);
 
 // Catalogues SRD (classes, espèces, historiques) — clés FR, affichage EN.
 import {

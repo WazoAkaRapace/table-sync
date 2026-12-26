@@ -651,8 +651,8 @@ function CharactersTab({
               )}
               {c.currentHp <= 0 && (
                 <span className="text-red-700 font-medium">
-                  <Glyph name="water" className="text-blood" /> {c.deathSaveSuccesses}/3{' '}
-                  <Glyph name="check" /> · {c.deathSaveFailures}/3 <Glyph name="close" />
+                  <Glyph name="water" /> {c.deathSaveSuccesses}/3 <Glyph name="check" /> ·{' '}
+                  {c.deathSaveFailures}/3 <Glyph name="close" />
                 </span>
               )}
             </div>

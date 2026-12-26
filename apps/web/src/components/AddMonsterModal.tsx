@@ -11,7 +11,7 @@ import { formatCR } from '@table-sync/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
-import { monsterSizeLabel } from '../i18n/labels';
+import { monsterSizeLabel, monsterTypeLabel } from '../i18n/labels';
 import { Glyph } from './Glyph';
 import MaskNameToggle from './MaskNameToggle';
 import SidePick from './SidePick';
@@ -139,14 +139,16 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
                     <span>
                       <Glyph name="heart" /> {m.hitPoints}
                     </span>
-                    <span>FP {formatCR(m.challengeRating)}</span>
+                    <span>
+                      {t('bestiaire.fp.court')} {formatCR(m.challengeRating)}
+                    </span>
                   </span>
                 </div>
                 <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-ink-400">
                   {m.origin === 'custom' && (
                     <TableBadge label={t('bestiaire.monstre.de.la.table')} />
                   )}
-                  <span className="min-w-0 truncate">{m.type}</span>
+                  <span className="min-w-0 truncate">{monsterTypeLabel(m.type)}</span>
                 </div>
               </button>
             ))}
@@ -164,7 +166,10 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
           <div className="card p-4 bg-parchment-50">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="section-title truncate">{selected.name}</h3>
+                {/* Le nom du monstre se replie, il ne se coupe pas : c'est ce
+                    que le MD vient de choisir, et un bloc de stats porte des
+                    noms longs. */}
+                <h3 className="section-title break-words">{selected.name}</h3>
                 {/* Pilule or sur la ligne de méta — à côté du titre elle
                     l'écrasait de la même façon que dans les résultats. */}
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-500">
@@ -172,25 +177,27 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
                     <TableBadge label={t('bestiaire.monstre.de.la.table')} />
                   )}
                   <span className="min-w-0">
-                    {selected.type} · {monsterSizeLabel(selected.size)} · CR{' '}
-                    {formatCR(selected.challengeRating)}
+                    {monsterTypeLabel(selected.type)} · {monsterSizeLabel(selected.size)} ·{' '}
+                    {t('bestiaire.fp.court')} {formatCR(selected.challengeRating)}
                   </span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="shrink-0 whitespace-nowrap text-ink-400 hover:text-ink-700 text-sm"
+                className="shrink-0 min-h-11 inline-flex items-center whitespace-nowrap text-ink-400 hover:text-ink-700 text-sm"
               >
                 {t('ajmonstre.retour')}
               </button>
             </div>
             <div className="flex gap-4 mt-3 text-sm">
+              {/* Les libellés courts du pupitre (« CA » / « PV », « AC » / « HP ») :
+                  en dur, ils restaient français dans l'interface anglaise. */}
               <span className="px-2 py-1 rounded bg-blood-50 text-blood-500">
-                <Glyph name="shield" /> CA {selected.armorClass}
+                <Glyph name="shield" /> {t('md.ca')} {selected.armorClass}
               </span>
               <span className="px-2 py-1 rounded bg-red-50 text-red-700">
-                <Glyph name="heart" /> PV {selected.hitPoints}
+                <Glyph name="heart" /> {t('md.pv')} {selected.hitPoints}
               </span>
             </div>
           </div>
@@ -214,7 +221,7 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
             <label className="label" htmlFor="monster-count">
               {t('ajmonstre.quantite.groupe')}
             </label>
-            <div className="mt-1.5 flex items-center gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <StepButton
                 onClick={() => setCount(Math.max(1, count - 1))}
                 disabled={count <= 1}
@@ -222,14 +229,19 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
               >
                 −
               </StepButton>
-              <NumberField
-                id="monster-count"
-                min={1}
-                max={50}
-                value={count}
-                onChange={setCount}
-                className="input w-20 text-center"
-              />
+              {/* `.input` pose sa largeur HORS couches : `w-20` sur le champ ne
+                  prenait jamais, il s'étirait jusqu'à la phrase — qui se coupait
+                  en deux lignes. Le fourreau fixe la mesure. */}
+              <span className="block w-20 shrink-0">
+                <NumberField
+                  id="monster-count"
+                  min={1}
+                  max={50}
+                  value={count}
+                  onChange={setCount}
+                  className="input text-center"
+                />
+              </span>
               <StepButton
                 onClick={() => setCount(Math.min(50, count + 1))}
                 disabled={count >= 50}
@@ -237,7 +249,7 @@ export default function AddMonsterModal({ open, onClose, onAdd, partyId }: Props
               >
                 +
               </StepButton>
-              <span className="text-sm text-ink-400 ml-2">
+              <span className="text-sm text-ink-400 ml-2 whitespace-nowrap">
                 {t('ajmonstre.groupe.de.monstres', { count })}
               </span>
             </div>

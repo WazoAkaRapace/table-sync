@@ -1032,20 +1032,21 @@ export function Modal({
     >
       <div
         ref={modalRef}
-        className="modal-enter card w-full break-words sm:max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-b-none sm:rounded-b-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        className="modal-enter card overlay-sheet w-full break-words sm:max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-b-none sm:rounded-b-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="section-title min-w-0 flex-1 truncate" title={title}>
-            {title}
-          </h2>
+          {/* Le titre se replie, il ne se coupe pas : « Nouveau monstre
+              personnalisé » finissait en points de suspension sur un téléphone. */}
+          <h2 className="section-title min-w-0 flex-1 break-words">{title}</h2>
+          {/* 44 px de cible : le glyphe seul avec son remplissage faisait 40. */}
           <button
             type="button"
             onClick={onClose}
-            className="btn-ghost shrink-0 text-ink-500 p-1"
+            className="btn-ghost shrink-0 text-ink-500 p-1 min-h-11 min-w-11"
             aria-label={t('common.close')}
           >
             <Glyph name="close" />
@@ -1105,7 +1106,7 @@ export function BottomSheet({
     >
       <div
         ref={sheetRef}
-        className={`sheet-enter card w-full ${size === 'md' ? 'max-w-md' : 'max-w-6xl'} max-h-[88vh] rounded-b-none flex flex-col pb-[env(safe-area-inset-bottom)]`}
+        className={`sheet-enter card overlay-sheet w-full ${size === 'md' ? 'max-w-md' : 'max-w-6xl'} max-h-[88vh] rounded-b-none flex flex-col pb-[env(safe-area-inset-bottom)]`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

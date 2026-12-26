@@ -47,7 +47,7 @@ export const CHARACTER_TABS: {
   {
     key: 'survival',
     label: 'onglet.survie',
-    icon: <Glyph name="water" className="text-blood" />,
+    icon: <Glyph name="water" />,
     primary: true,
     short: 'onglet.survie',
   },
