@@ -28,23 +28,15 @@ export async function chronicleRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Querystring: { refresh?: string } }>,
       reply: FastifyReply,
     ) => {
-      const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
-      if (ctx === null) return;
-      const { userId, partyId, link } = ctx;
       const gate = await gmaFreshRows({
         req,
         reply,
-        partyId,
-        userId,
-        link,
         cached: cachedSessions,
         sync: syncSessions,
-        fetchedAt: link.sessions_fetched_at ?? null,
+        fetchedAtKey: 'sessions_fetched_at',
       });
       if (gate.failed) return;
-      const { rows } = gate;
-      const stale = gate.stale;
-      const fetchedAt = gate.fetchedAt;
+      const { rows, stale, fetchedAt } = gate;
       return reply.send({
         sessions: rows.map((r: any) => ({
           id: r.session_id,

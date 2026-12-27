@@ -142,23 +142,15 @@ export async function entityRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Querystring: { refresh?: string } }>,
       reply: FastifyReply,
     ) => {
-      const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
-      if (ctx === null) return;
-      const { userId, partyId, link } = ctx;
       const gate = await gmaFreshRows({
         req,
         reply,
-        partyId,
-        userId,
-        link,
         cached: cachedEntities,
         sync: syncEntities,
-        fetchedAt: link.entities_fetched_at ?? null,
+        fetchedAtKey: 'entities_fetched_at',
       });
       if (gate.failed) return;
-      const { rows } = gate;
-      const stale = gate.stale;
-      const fetchedAt = gate.fetchedAt;
+      const { userId, partyId, link, rows, stale, fetchedAt } = gate;
 
       // « Vu en séance » leans on the sessions cache (ordinals) — make sure it
       // exists even when nobody ever opened the chronicle. Best-effort: an

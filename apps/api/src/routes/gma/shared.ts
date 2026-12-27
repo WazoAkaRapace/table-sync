@@ -149,16 +149,9 @@ export function requireGmaMemberLink(
   reply: FastifyReply,
   partyIdRaw: string,
 ): GmaMemberLink | null {
-  const userId = requireUser(req, reply);
-  if (userId === null) return null;
-  const partyId = Number(partyIdRaw);
-  if (!isPartyMember(partyId, userId)) {
-    reply.code(403).send({
-      error: apiMsg(req, 'not a member'),
-      message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
-    });
-    return null;
-  }
+  const member = requireGmaPartyMember(req, reply, partyIdRaw);
+  if (member === null) return null;
+  const { userId, partyId } = member;
   const link = getPartyLink(partyId);
   if (!link) {
     reply.code(404).send({
@@ -369,24 +362,35 @@ export function requireGmaPartyMember(
  *  cache est vide (échec irréparable). Renvoie failed=true après réponse
  *  envoyée — l'appelant fait `return`. */
 export async function gmaFreshRows<TRow extends Record<string, any>>(opts: {
-  req: FastifyRequest<{ Querystring: { refresh?: string } }>;
+  req: FastifyRequest<{ Params: { partyId: string }; Querystring: { refresh?: string } }>;
   reply: FastifyReply;
-  partyId: number;
-  userId: number;
-  link: any;
   /** Le cache local de la ressource (lecture pure). */
   cached: (partyId: number) => TRow[];
   /** La sync GMA : renvoie le nouveau marqueur de fraîcheur. */
   sync: (partyId: number, link: any, key: string) => Promise<string>;
-  /** Le marqueur courant (link.X_fetched_at ?? null). */
-  fetchedAt: string | null;
-}): Promise<{ rows: TRow[]; stale: boolean; fetchedAt: string | null; failed: boolean }> {
-  let rows = opts.cached(opts.partyId);
-  const wantRefresh = opts.req.query?.refresh === '1' && isPartyGM(opts.partyId, opts.userId);
+  /** La colonne fetched_at du lien pour cette ressource. */
+  fetchedAtKey: 'sessions_fetched_at' | 'entities_fetched_at';
+}): Promise<
+  | { failed: true }
+  | {
+      failed: false;
+      userId: number;
+      partyId: number;
+      link: any;
+      rows: TRow[];
+      stale: boolean;
+      fetchedAt: string | null;
+    }
+> {
+  const member = requireGmaMemberLink(opts.req, opts.reply, opts.req.params.partyId);
+  if (member === null) return { failed: true };
+  const { userId, partyId, link } = member;
+  let rows = opts.cached(partyId);
+  const wantRefresh = opts.req.query?.refresh === '1' && isPartyGM(partyId, userId);
   let stale = false;
-  let fetchedAt = opts.fetchedAt;
+  let fetchedAt: string | null = link[opts.fetchedAtKey] ?? null;
   if (!isFresh(fetchedAt) || wantRefresh) {
-    const key = resolveLinkKey(opts.link);
+    const key = resolveLinkKey(link);
     if (!key) {
       // Expired/missing key: we can't vouch for freshness anymore — serve
       // whatever cache we have, flagged (even an empty list: « fresh empty »
@@ -394,17 +398,17 @@ export async function gmaFreshRows<TRow extends Record<string, any>>(opts: {
       stale = true;
     } else {
       try {
-        fetchedAt = await opts.sync(opts.partyId, opts.link, key);
-        rows = opts.cached(opts.partyId);
+        fetchedAt = await opts.sync(partyId, link, key);
+        rows = opts.cached(partyId);
       } catch (err) {
         if (rows.length === 0) {
           const { status, message } = gmaErrorToResponse(err);
           opts.reply.code(status).send({ error: apiMsg(opts.req, 'gma'), message });
-          return { rows, stale, fetchedAt, failed: true };
+          return { failed: true };
         }
         stale = true; // stale-on-error: keep the table reading
       }
     }
   }
-  return { rows, stale, fetchedAt, failed: false };
+  return { failed: false, userId, partyId, link, rows, stale, fetchedAt };
 }
