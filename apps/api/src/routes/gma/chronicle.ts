@@ -17,7 +17,7 @@ import {
   syncRecaps,
   syncSessions,
 } from './cache.ts';
-import { isFresh, requireGmaMemberLink, resolveLinkKey } from './shared.ts';
+import { gmaFreshRows, isFresh, requireGmaMemberLink, resolveLinkKey } from './shared.ts';
 
 export async function chronicleRoutes(app: FastifyInstance) {
   // =================== Chronicle (sessions + recaps, cache-first) ===================
@@ -31,32 +31,22 @@ export async function chronicleRoutes(app: FastifyInstance) {
       const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
       if (ctx === null) return;
       const { userId, partyId, link } = ctx;
-      let rows = cachedSessions(partyId);
-      const wantRefresh = req.query?.refresh === '1' && isPartyGM(partyId, userId);
-      let stale = false;
-      let fetchedAt: string | null = link.sessions_fetched_at ?? null;
-      if (!isFresh(fetchedAt) || wantRefresh) {
-        const key = resolveLinkKey(link);
-        if (!key) {
-          // Expired/missing key: we can't vouch for freshness anymore — serve
-          // whatever cache we have, flagged (even an empty list: "fresh empty"
-          // would be a lie).
-          stale = true;
-        } else {
-          try {
-            fetchedAt = await syncSessions(partyId, link, key);
-            rows = cachedSessions(partyId);
-          } catch (err) {
-            if (rows.length === 0) {
-              const { status, message } = gmaErrorToResponse(err);
-              return reply.code(status).send({ error: apiMsg(req, 'gma'), message });
-            }
-            stale = true; // stale-on-error: keep the table reading
-          }
-        }
-      }
+      const gate = await gmaFreshRows({
+        req,
+        reply,
+        partyId,
+        userId,
+        link,
+        cached: cachedSessions,
+        sync: syncSessions,
+        fetchedAt: link.sessions_fetched_at ?? null,
+      });
+      if (gate.failed) return;
+      const { rows } = gate;
+      const stale = gate.stale;
+      const fetchedAt = gate.fetchedAt;
       return reply.send({
-        sessions: rows.map((r) => ({
+        sessions: rows.map((r: any) => ({
           id: r.session_id,
           title: r.title,
           playedAt: r.played_at ?? null,

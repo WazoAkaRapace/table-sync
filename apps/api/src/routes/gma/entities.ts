@@ -14,9 +14,8 @@ import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
 import { cols } from '../../db/projections.ts';
 import { gmaEntityDiscards, gmaEntitySessions, gmaNpcLinks, npcs, users } from '../../db/schema.ts';
-import { gmaErrorToResponse } from '../../gma/client.ts';
 import { bus } from '../../sync/bus.ts';
-import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
+import { isPartyGM } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
 import { mapNpc } from '../npcs.ts';
 import {
@@ -31,13 +30,15 @@ import {
 import {
   appendedDescription,
   emitGma,
-  resolveLinkKey,
   getPartyLink,
+  gmaFreshRows,
   isFresh,
   mayEditNpcContent,
-  npcVisibleToUser,
   nowIso,
+  npcVisibleToUser,
   requireGmaMemberLink,
+  requireGmaPartyMember,
+  resolveLinkKey,
 } from './shared.ts';
 
 /**
@@ -144,27 +145,20 @@ export async function entityRoutes(app: FastifyInstance) {
       const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
       if (ctx === null) return;
       const { userId, partyId, link } = ctx;
-      let rows = cachedEntities(partyId);
-      const wantRefresh = req.query?.refresh === '1' && isPartyGM(partyId, userId);
-      let stale = false;
-      let fetchedAt: string | null = link.entities_fetched_at ?? null;
-      if (!isFresh(fetchedAt) || wantRefresh) {
-        const key = resolveLinkKey(link);
-        if (!key) {
-          stale = true; // expired/missing key — can't vouch for freshness
-        } else {
-          try {
-            fetchedAt = await syncEntities(partyId, link, key);
-            rows = cachedEntities(partyId);
-          } catch (err) {
-            if (rows.length === 0) {
-              const { status, message } = gmaErrorToResponse(err);
-              return reply.code(status).send({ error: apiMsg(req, 'gma'), message });
-            }
-            stale = true; // stale-on-error: the rail keeps working
-          }
-        }
-      }
+      const gate = await gmaFreshRows({
+        req,
+        reply,
+        partyId,
+        userId,
+        link,
+        cached: cachedEntities,
+        sync: syncEntities,
+        fetchedAt: link.entities_fetched_at ?? null,
+      });
+      if (gate.failed) return;
+      const { rows } = gate;
+      const stale = gate.stale;
+      const fetchedAt = gate.fetchedAt;
 
       // « Vu en séance » leans on the sessions cache (ordinals) — make sure it
       // exists even when nobody ever opened the chronicle. Best-effort: an
@@ -230,9 +224,9 @@ export async function entityRoutes(app: FastifyInstance) {
         ).map((d) => d.entityId),
       );
       const entities = rows
-        .filter((e) => !e.type || !NON_NPC_ENTITY_TYPES.has(e.type))
-        .filter((e) => !hiddenEntityIds.has(e.entity_id))
-        .map((e) => {
+        .filter((e: any) => !e.type || !NON_NPC_ENTITY_TYPES.has(e.type))
+        .filter((e: any) => !hiddenEntityIds.has(e.entity_id))
+        .map((e: any) => {
           const l = visibleLinks.get(e.entity_id) ?? null;
           const sessions = (appearances.get(e.entity_id) ?? [])
             .filter((sid) => ordinalById.has(sid))
@@ -470,15 +464,9 @@ export async function entityRoutes(app: FastifyInstance) {
       }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId)) {
-        return reply.code(403).send({
-          error: apiMsg(req, 'not a member'),
-          message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
-        });
-      }
+      const ctxM = requireGmaPartyMember(req, reply, req.params.partyId);
+      if (ctxM === null) return;
+      const { userId, partyId } = ctxM;
       const partyLink = getPartyLink(partyId);
       const drizzle = getDrizzle();
       const linkRow = getLinkedNpcRow(req, reply, drizzle, partyId, req.params.entityId);
@@ -549,15 +537,9 @@ export async function entityRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string; entityId: string } }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId)) {
-        return reply.code(403).send({
-          error: apiMsg(req, 'not a member'),
-          message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
-        });
-      }
+      const ctxM = requireGmaPartyMember(req, reply, req.params.partyId);
+      if (ctxM === null) return;
+      const { userId, partyId } = ctxM;
       const drizzle = getDrizzle();
       const linkRow = getLinkedNpcRow(req, reply, drizzle, partyId, req.params.entityId);
       if (linkRow === null) return;
