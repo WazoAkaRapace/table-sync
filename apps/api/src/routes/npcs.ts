@@ -16,7 +16,7 @@ import { getDrizzle } from '../db/drizzle.ts';
 import { cols } from '../db/projections.ts';
 import { npcs, users } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
+import { isPartyGM, isPartyMember, partyMemberCtx, requireUser } from './lib/membership.ts';
 import { sendCachedJson } from './httpCache.ts';
 import { apiMsg } from './messages.ts';
 
@@ -76,11 +76,9 @@ export async function npcRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/npcs',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const gm = isPartyGM(partyId, userId);
       const drizzle = getDrizzle();
@@ -118,11 +116,9 @@ export async function npcRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Body: CreateNpcPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
       const gm = isPartyGM(partyId, userId);
 
       const body = req.body || ({} as CreateNpcPayload);

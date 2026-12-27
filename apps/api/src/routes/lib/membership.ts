@@ -141,3 +141,20 @@ export function denyUnlessCustomOfGM(
   }
   return true;
 }
+
+/** Préambule « route de groupe » : requireUser + :partyId + garde membre
+ *  (403 « not a member », libellé épinglé par les tests). Renvoie null après
+ *  réponse envoyée — l'appelant fait `return`. */
+export function partyMemberCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+): { userId: number; partyId: number } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const partyId = Number((req.params as any).partyId);
+  if (!isPartyMember(partyId, userId)) {
+    reply.code(403).send({ error: apiMsg(req, 'not a member') });
+    return null;
+  }
+  return { userId, partyId };
+}

@@ -21,7 +21,7 @@ import { emitInfusionChange, mirrorInfusionAc } from '../lib/infusions.ts';
 import { releaseAllInfusionsOf } from '../lib/infusion-endings.ts';
 import { mapCharacter, mapCharacterSummary } from '../lib/mappers.ts';
 import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access.ts';
-import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
+import { isPartyGM, partyMemberCtx } from '../lib/membership.ts';
 import { sendCachedJson } from '../httpCache.ts';
 // Imports hérités du monolithe (R4_LEGACY, shrink-only) : extraction routes/lib en phase 4b.
 import { loadInventoryView } from '../inventory/index.ts';
@@ -40,11 +40,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Body: CreateCharacterPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const body = req.body || ({} as CreateCharacterPayload);
       if (!body.name?.trim())
@@ -135,11 +133,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/characters',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const rows = getDrizzle()
         .select(CHARACTER_WITH_OWNER)
@@ -167,11 +163,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/roster-overview',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const drizzle = getDrizzle();
       const chars = drizzle
