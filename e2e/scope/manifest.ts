@@ -443,7 +443,7 @@ export const MANIFEST: Manifest = {
     'apps/web/src/pages/CharacterCreatePage-steps.tsx',
     'apps/web/src/pages/CharacterCreatePage.tsx',
     'apps/web/src/pages/CharacterNotesTab.tsx',
-    'apps/web/src/pages/CharacterSkillsTab-parts.tsx',
+    'apps/web/src/pages/CharacterSkillsTab-mastery.tsx',
     'apps/web/src/pages/CharacterSkillsTab.tsx',
     'apps/web/src/pages/ChroniclePage.tsx',
     'apps/web/src/pages/RegisterPage.tsx',

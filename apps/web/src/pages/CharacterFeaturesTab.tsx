@@ -31,7 +31,7 @@ import { featureCategoryLabel } from '../i18n/labels';
 import { useOwnEchoGuard, useResyncOnReconnect, useSyncEvent } from '../sync';
 import { CatalogCard } from './CharacterCatalogCard';
 import { TEMPLATE_VAR_KEYS, featName, useEnFeatureNames } from './CharacterFeaturesTab-lib';
-import { FeatureCard } from './CharacterFeaturesTab-parts';
+import { FeatureCard } from './CharacterFeaturesTab-card';
 import { type CatalogPick } from './character/CatalogPicks';
 
 interface Props {

@@ -13,7 +13,6 @@ import {
   type Annotation,
   type PendingTextPos,
   type Tool,
-  type View,
   noteBackdrop,
   noteDrawAnchor,
   STAMP_SIZE_MAX,
@@ -23,7 +22,8 @@ import {
   TEXT_SIZE_MAX,
   TEXT_SIZE_MIN,
   textFontSize,
-} from './ItemImageViewer-parts';
+} from './ItemImageViewer-annotations';
+import { type View } from './ItemImageViewer-camera';
 
 export function ViewerChrome({
   name,

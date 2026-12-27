@@ -35,18 +35,14 @@ import { STAMPS, type StampKey } from './stamps';
 import {
   type Annotation,
   type Tool,
-  type View,
-  commitDraftNoteImpl,
-  saveComposite,
+  DEFAULT_STAMP_SIZE,
+  DEFAULT_TEXT_SIZE,
   STROKE_COLORS,
   STROKE_WIDTHS,
-  DEFAULT_TEXT_SIZE,
-  DEFAULT_STAMP_SIZE,
-  useViewerKeyboard,
-  useViewerWheel,
-  VIEW_1X,
-} from './ItemImageViewer-parts';
-import { useViewerGestures } from './ItemImageViewer-parts3';
+} from './ItemImageViewer-annotations';
+import { type View, VIEW_1X } from './ItemImageViewer-camera';
+import { commitDraftNoteImpl, saveComposite } from './ItemImageViewer-persist';
+import { useViewerGestures, useViewerKeyboard, useViewerWheel } from './ItemImageViewer-gestures';
 import {
   AnnotationToolbar,
   GestureHints,
@@ -55,7 +51,7 @@ import {
   StampOverlays,
   ViewerChrome,
   ViewerImageArea,
-} from './ItemImageViewer-parts2';
+} from './ItemImageViewer-overlays';
 
 // ---------- Vignette en châssis (panneau déplié) ----------
 

@@ -2,7 +2,7 @@
  * Carnet du MD — logique pure de la page (déplacement verbatim depuis
  * DmNotebookPage.tsx) : onglets, types partagés (props des onglets), ordre
  * de lecture du registre des quêtes et pastilles d'état. Aucun JSX, aucune
- * dépendance réseau — partagé par la page et DmNotebookPage-parts.tsx.
+ * dépendance réseau — partagé par la page et DmNotebookPage-calendar-quests.tsx.
  */
 
 import type { CampaignPayload, DmQuestStatus } from '@table-sync/shared';
