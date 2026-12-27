@@ -2,9 +2,6 @@
   "files": {
     "apps/api/src/routes/auth.ts": {
       "lines": 805
-    },
-    "apps/web/src/pages/CharacterFeaturesTab.tsx": {
-      "lines": 780
     }
   }
 }
