@@ -128,6 +128,25 @@ function emitAndReloadNpc(
     .get();
 }
 
+/** Préambule « entité GMA par id » : lien membre + résolution de l'entité.
+ *  Renvoie null après réponse envoyée — l'appelant fait `return`. */
+async function linkedEntityCtx(
+  req: FastifyRequest<{ Params: { partyId: string; entityId: string } }>,
+  reply: FastifyReply,
+): Promise<{
+  userId: number;
+  partyId: number;
+  link: any;
+  entity: any;
+} | null> {
+  const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
+  if (ctx === null) return null;
+  const { userId, partyId, link } = ctx;
+  const entity = await resolveEntityOr404(req, reply, partyId, link, req.params.entityId);
+  if (entity === null) return null;
+  return { userId, partyId, link, entity };
+}
+
 export async function entityRoutes(app: FastifyInstance) {
   // =================== Entities (« PNJ repérés » — member-facing rail) ===================
   //
@@ -272,11 +291,9 @@ export async function entityRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string; entityId: string } }>,
       reply: FastifyReply,
     ) => {
-      const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
-      if (ctx === null) return;
-      const { userId, partyId, link } = ctx;
-      const entity = await resolveEntityOr404(req, reply, partyId, link, req.params.entityId);
-      if (entity === null) return;
+      const ctxE = await linkedEntityCtx(req, reply);
+      if (ctxE === null) return;
+      const { userId, partyId, entity } = ctxE;
       const blocked = alreadyLinkedReply(req, reply, entity.entity_id);
       if (blocked) return blocked;
 
@@ -340,11 +357,9 @@ export async function entityRoutes(app: FastifyInstance) {
       }>,
       reply: FastifyReply,
     ) => {
-      const ctx = requireGmaMemberLink(req, reply, req.params.partyId);
-      if (ctx === null) return;
-      const { userId, partyId, link } = ctx;
-      const entity = await resolveEntityOr404(req, reply, partyId, link, req.params.entityId);
-      if (entity === null) return;
+      const ctxE = await linkedEntityCtx(req, reply);
+      if (ctxE === null) return;
+      const { userId, partyId, entity } = ctxE;
       const npcId = Number(req.body?.npcId);
       const npc = Number.isInteger(npcId)
         ? (getDrizzle()

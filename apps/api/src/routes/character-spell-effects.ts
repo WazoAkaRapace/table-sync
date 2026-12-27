@@ -180,6 +180,24 @@ function mapSpellEffect(row: any, lang: AppLang) {
   };
 }
 
+/** La projection commune des lignes d'effet (liste GET + retour POST) —
+ *  chaque appelant spread et ajoute ses champs propres (spell_name_en,
+ *  target_character_id…). */
+const EFFECT_ROW_COLUMNS = {
+  id: characterSpellEffects.id,
+  character_id: characterSpellEffects.characterId,
+  caster_character_id: characterSpellEffects.casterCharacterId,
+  target_label: characterSpellEffects.targetLabel,
+  spell_id: characterSpellEffects.spellId,
+  effect_kind: characterSpellEffects.effectKind,
+  ac_value: characterSpellEffects.acValue,
+  tied_to_concentration: characterSpellEffects.tiedToConcentration,
+  expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
+  active: characterSpellEffects.active,
+  created_at: characterSpellEffects.createdAt,
+  spell_name: spells.name,
+  spell_name_fr: spells.nameFr,
+};
 export async function characterSpellEffectRoutes(app: FastifyInstance) {
   // ---------- Active spell effects (joined with the spell name) ----------
   app.get(
@@ -194,19 +212,7 @@ export async function characterSpellEffectRoutes(app: FastifyInstance) {
       // ligne pour l'UI. Une ligne self-castée est 'bearer' (le cas dominant).
       const rows = drizzle
         .select({
-          id: characterSpellEffects.id,
-          character_id: characterSpellEffects.characterId,
-          caster_character_id: characterSpellEffects.casterCharacterId,
-          target_label: characterSpellEffects.targetLabel,
-          spell_id: characterSpellEffects.spellId,
-          effect_kind: characterSpellEffects.effectKind,
-          ac_value: characterSpellEffects.acValue,
-          tied_to_concentration: characterSpellEffects.tiedToConcentration,
-          expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
-          active: characterSpellEffects.active,
-          created_at: characterSpellEffects.createdAt,
-          spell_name: spells.name,
-          spell_name_fr: spells.nameFr,
+          ...EFFECT_ROW_COLUMNS,
           spell_name_en: spells.name,
           spell_srd_index: spells.srdIndex,
           // v2 : le porteur EFFECTIF de la ligne quand il diffère du lanceur
@@ -368,19 +374,7 @@ export async function characterSpellEffectRoutes(app: FastifyInstance) {
 
       const row = drizzle
         .select({
-          id: characterSpellEffects.id,
-          character_id: characterSpellEffects.characterId,
-          caster_character_id: characterSpellEffects.casterCharacterId,
-          target_label: characterSpellEffects.targetLabel,
-          spell_id: characterSpellEffects.spellId,
-          effect_kind: characterSpellEffects.effectKind,
-          ac_value: characterSpellEffects.acValue,
-          tied_to_concentration: characterSpellEffects.tiedToConcentration,
-          expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
-          active: characterSpellEffects.active,
-          created_at: characterSpellEffects.createdAt,
-          spell_name: spells.name,
-          spell_name_fr: spells.nameFr,
+          ...EFFECT_ROW_COLUMNS,
           spell_srd_index: spells.srdIndex,
           target_character_id: characterSpellEffects.characterId,
         })
