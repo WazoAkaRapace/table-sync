@@ -9,9 +9,6 @@
     "apps/web/src/components/GmaAssistantTab.tsx": {
       "lines": 817
     },
-    "apps/web/src/components/ItemImageViewer.tsx": {
-      "lines": 1619
-    },
     "apps/web/src/pages/CharacterCreatePage.tsx": {
       "lines": 957
     },
