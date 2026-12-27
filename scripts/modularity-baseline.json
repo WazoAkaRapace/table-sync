@@ -10,7 +10,7 @@
       "lines": 817
     },
     "apps/web/src/components/ItemImageViewer.tsx": {
-      "lines": 1619
+      "lines": 1618
     },
     "apps/web/src/pages/CharacterCreatePage.tsx": {
       "lines": 957
@@ -19,7 +19,7 @@
       "lines": 780
     },
     "apps/web/src/pages/CharacterInventoryPage.tsx": {
-      "lines": 1905
+      "lines": 1898
     },
     "apps/web/src/pages/CharacterSkillsTab.tsx": {
       "lines": 861
@@ -28,10 +28,7 @@
       "lines": 1947
     },
     "apps/web/src/pages/CombatPage.tsx": {
-      "lines": 1895
-    },
-    "apps/web/src/pages/DmNotebookPage.tsx": {
-      "lines": 1017
+      "lines": 1894
     },
     "apps/web/src/pages/GmDashboardPage.tsx": {
       "lines": 1000
