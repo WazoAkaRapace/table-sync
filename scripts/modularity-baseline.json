@@ -1,8 +1,5 @@
 {
   "files": {
-    "apps/web/src/components/ItemImageViewer.tsx": {
-      "lines": 1619
-    },
     "apps/web/src/components/CharacterStateBand.tsx": {
       "lines": 1206
     },
