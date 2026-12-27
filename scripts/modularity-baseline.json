@@ -18,9 +18,6 @@
     "apps/web/src/pages/CharacterFeaturesTab.tsx": {
       "lines": 780
     },
-    "apps/web/src/pages/CharacterInventoryPage.tsx": {
-      "lines": 1905
-    },
     "apps/web/src/pages/CharacterSkillsTab.tsx": {
       "lines": 861
     },

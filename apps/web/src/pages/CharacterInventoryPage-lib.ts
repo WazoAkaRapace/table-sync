@@ -1,7 +1,22 @@
 // déplacement pur depuis CharacterInventoryPage.tsx (ratchet R1)
-import type { InventoryEntry, ItemCategory } from '@table-sync/shared';
+import type { EncounterDetail, InventoryEntry, ItemCategory } from '@table-sync/shared';
 import { lazy } from 'react';
 import { TUTORIAL_SCRIPTS } from '../tutorial/scripts';
+
+// Mobile combat: the dock hub doubles as the combat indicator
+export type HubCombat = {
+  encounterId: number;
+  partyId: number;
+  status: string;
+  round: number;
+  needsInitiative: boolean;
+  isMyTurn: boolean;
+  currentCombatantName: string | null;
+  myCombatantId: number | null;
+  initiativeBonus: number;
+  /** Rencontre complète — le rail d'initiative y lit l'ordre. */
+  detail: EncounterDetail;
+};
 
 export const CATALOG_PAGE_SIZE = 30;
 
