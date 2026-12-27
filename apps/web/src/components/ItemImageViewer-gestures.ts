@@ -1,7 +1,6 @@
-// déplacement pur depuis ItemImageViewer.tsx (ratchet R1) — le moteur
-// d'interaction de la visionneuse : bookkeeping de pointeurs (pan, pince,
-// traits, notes, tampons), aides de projection et les cinq gestionnaires
-// du plateau plein écran, exposés par useViewerGestures.
+// Visionneuse d'objets — moteur d'interaction : bookkeeping de pointeurs
+// (pan, pince, traits, notes, tampons), aides de projection, gestionnaires
+// du plateau plein écran et interactions clavier/molette.
 
 import {
   type Dispatch,
@@ -14,20 +13,23 @@ import {
 } from 'react';
 import type { TFunction } from 'i18next';
 import {
-  type Annotation,
-  type PendingTextPos,
-  type StrokeAnnotation,
-  type Tool,
   type View,
   anchorPinchImpl,
   applyPinchImpl,
   clampPanImpl,
   DOUBLE_TAP_ZOOM,
+  zoomToImpl,
+} from './ItemImageViewer-camera';
+import {
+  type Annotation,
+  type PendingTextPos,
+  type StrokeAnnotation,
+  type Tool,
   isAnnotationUI,
   noteIdFromTarget,
   stampIdFromTarget,
-  zoomToImpl,
-} from './ItemImageViewer-parts';
+} from './ItemImageViewer-annotations';
+import { useBodyScrollLock } from './ui';
 import type { StampKey } from './stamps';
 
 /** Dépendances du moteur d'interaction — refs et états du composant
@@ -597,4 +599,101 @@ export function useViewerGestures({
     liveImageRect,
     projectToScreen,
   };
+}
+
+interface ViewerKeyboardDeps {
+  previousFocus: RefObject<HTMLElement | null>;
+  closeBtnRef: RefObject<HTMLButtonElement | null>;
+  pendingTextRef: RefObject<PendingTextPos | null>;
+  discardRef: RefObject<boolean>;
+  setDiscardConfirm: Dispatch<SetStateAction<boolean>>;
+  requestCloseRef: RefObject<() => void>;
+  rootRef: RefObject<HTMLDivElement | null>;
+}
+
+export function useViewerKeyboard({
+  previousFocus,
+  closeBtnRef,
+  pendingTextRef,
+  discardRef,
+  setDiscardConfirm,
+  requestCloseRef,
+  rootRef,
+}: ViewerKeyboardDeps): void {
+  useBodyScrollLock(true);
+  useEffect(() => {
+    previousFocus.current = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        // Saisie de texte ouverte : Échap l'annule (onKeyDown du champ), pas la vue.
+        if (pendingTextRef.current) return;
+        if (discardRef.current) {
+          setDiscardConfirm(false);
+          return;
+        }
+        requestCloseRef.current();
+      } else if (e.key === 'Tab') {
+        // Le chrome de la visionneuse est le seul focusable : on y boucle.
+        e.preventDefault();
+        const focusables = rootRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input',
+        );
+        if (!focusables || focusables.length === 0) {
+          closeBtnRef.current?.focus();
+          return;
+        }
+        const index = Array.prototype.indexOf.call(focusables, document.activeElement);
+        const next = e.shiftKey
+          ? focusables[(index - 1 + focusables.length) % focusables.length]
+          : focusables[(index + 1) % focusables.length];
+        next.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey, true);
+    return () => {
+      document.removeEventListener('keydown', handleKey, true);
+      previousFocus.current?.focus();
+    };
+  }, [
+    previousFocus,
+    closeBtnRef,
+    pendingTextRef,
+    discardRef,
+    setDiscardConfirm,
+    requestCloseRef,
+    rootRef,
+  ]);
+}
+
+// Desktop : molette = zoom continu (non-passif pour preventDefault).
+// zoomTo vit dans un ref : le listener se bind une fois, sans closure périmée.
+// En mode dessin/écrire, le zoom est FIGÉ au niveau courant : on dessine sur
+// une zone stable, l'échelle ne glisse pas sous le doigt.
+/** Dépendances de la molette — les refs du moteur d'interaction. */
+interface ViewerWheelDeps {
+  rootRef: RefObject<HTMLDivElement | null>;
+  toolRef: RefObject<Tool>;
+  zoomToRef: RefObject<(target: number, px: number, py: number) => void>;
+  viewRef: RefObject<View>;
+}
+
+export function useViewerWheel({ rootRef, toolRef, zoomToRef, viewRef }: ViewerWheelDeps): void {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (toolRef.current !== 'navigate') return; // zoom figé en édition
+      zoomToRef.current(viewRef.current.scale * factor(e.deltaY), e.clientX, e.clientY);
+    };
+    root.addEventListener('wheel', onWheel, { passive: false });
+    return () => root.removeEventListener('wheel', onWheel);
+  }, [rootRef, toolRef, zoomToRef, viewRef]);
+}
+
+/** Facteur de zoom continu par cran de molette (isolé pour le listener unique). */
+export function factor(deltaY: number): number {
+  return Math.exp(-deltaY * 0.0015);
 }

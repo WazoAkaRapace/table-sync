@@ -59,7 +59,7 @@ import {
   saveProficiency,
   skillBreakdownSegments,
 } from './CharacterSkillsTab-lib';
-import { ArmorMasteryCard, WeaponMasteryCard } from './CharacterSkillsTab-parts';
+import { ArmorMasteryCard, WeaponMasteryCard } from './CharacterSkillsTab-mastery';
 
 export default function CharacterSkillsTab({ character, charId, onSaved, onError }: Props) {
   const { t } = useTranslation();

@@ -38,7 +38,7 @@ import NpcPage from './NpcPage';
 import { Glyph } from '../components/Glyph';
 import { TABS } from './DmNotebookPage-lib';
 import type { NotebookTab, SetCampaign, TabProps } from './DmNotebookPage-lib';
-import { CalendarTab, QuestsTab } from './DmNotebookPage-parts';
+import { CalendarTab, QuestsTab } from './DmNotebookPage-calendar-quests';
 
 // ---------- La page ----------
 
