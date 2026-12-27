@@ -35,9 +35,6 @@
     },
     "apps/web/src/pages/PartyPage.tsx": {
       "lines": 721
-    },
-    "apps/web/src/pages/character/SurvivalPanel.tsx": {
-      "lines": 1822
     }
   }
 }
