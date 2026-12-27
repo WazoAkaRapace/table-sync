@@ -215,6 +215,35 @@ function withArmorBaseDefaults(armor: ArmorFields): ArmorFields {
   };
 }
 
+/** Préambule « objet custom par id » (PATCH/DELETE MD) : requireUser + fetch
+ *  + 404 « item not found » + garde source custom (403 propre au verbe).
+ *  Renvoie null après réponse envoyée — l'appelant fait `return`. */
+function customItemCtx(
+  req: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+  forbiddenMsg: 'can only modify custom items' | 'can only delete custom items',
+): {
+  userId: number;
+  itemId: number;
+  item: any;
+  drizzle: ReturnType<typeof getDrizzle>;
+} | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const drizzle = getDrizzle();
+  const itemId = Number(req.params.id);
+  const item = drizzle.select(cols(items)).from(items).where(eq(items.id, itemId)).get() as any;
+  if (!item) {
+    reply.code(404).send({ error: apiMsg(req, 'item not found') });
+    return null;
+  }
+  if (item.source !== 'custom') {
+    reply.code(403).send({ error: apiMsg(req, forbiddenMsg) });
+    return null;
+  }
+  return { userId, itemId, item, drizzle };
+}
+
 export async function itemRoutes(app: FastifyInstance) {
   // ---------- Search catalog ----------
   app.get(
@@ -454,14 +483,9 @@ export async function itemRoutes(app: FastifyInstance) {
     '/items/:id',
     { onRequest: [(app as any).authenticate], schema: { body: UpdateItemBody } },
     async (req: FastifyRequest<{ Params: { id: string }; Body: any }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const itemId = Number(req.params.id);
-      const item = drizzle.select(cols(items)).from(items).where(eq(items.id, itemId)).get() as any;
-      if (!item) return reply.code(404).send({ error: apiMsg(req, 'item not found') });
-      if (item.source !== 'custom')
-        return reply.code(403).send({ error: apiMsg(req, 'can only modify custom items') });
+      const ctxI = customItemCtx(req, reply, 'can only modify custom items');
+      if (ctxI === null) return;
+      const { userId, itemId, item, drizzle } = ctxI;
 
       // Check GM access
       if (!isPartyGM(item.party_id, userId)) {
@@ -603,14 +627,9 @@ export async function itemRoutes(app: FastifyInstance) {
     '/items/:id',
     { onRequest: [(app as any).authenticate] },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const itemId = Number(req.params.id);
-      const item = drizzle.select(cols(items)).from(items).where(eq(items.id, itemId)).get() as any;
-      if (!item) return reply.code(404).send({ error: apiMsg(req, 'item not found') });
-      if (item.source !== 'custom')
-        return reply.code(403).send({ error: apiMsg(req, 'can only delete custom items') });
+      const ctxI = customItemCtx(req, reply, 'can only delete custom items');
+      if (ctxI === null) return;
+      const { userId, itemId, item, drizzle } = ctxI;
 
       // Check GM access
       if (!isPartyGM(item.party_id, userId)) {
