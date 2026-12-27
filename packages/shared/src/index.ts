@@ -3836,6 +3836,20 @@ const SPELL_DAMAGE_TYPE_FR: Record<string, string> = {
 };
 
 /**
+ * Plus haute clé numérique d'une table niveau→valeur (tables de dégâts ou de
+ * soins SRD) à ou sous `wanted`, jamais sous la plus basse entrée de la table.
+ * Renvoie la clé en string pour l'indexation, null si la table est vide —
+ * sélecteur partagé de spellDamageAtLevel / spellHealingAtLevel.
+ */
+function bestLevelTableKey(table: Record<string, string>, wanted: number): string | null {
+  const keys = Object.keys(table)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const best = [...keys].reverse().find((k) => k <= Math.max(wanted, keys[0]));
+  return best !== undefined ? String(best) : null;
+}
+
+/**
  * Damage a spell deals at the chosen slot level (slotted spells) or the
  * character's level (cantrips), from damageJson's damage_at_slot_level /
  * damage_at_character_level tables. Picks the highest known key at or
@@ -3856,12 +3870,9 @@ export function spellDamageAtLevel(
     const table = spell.level === 0 ? dmg.damage_at_character_level : dmg.damage_at_slot_level;
     if (!table) return { dice: null, typeFr: null, typeEn: null, addsModifier: false };
     const wanted = spell.level === 0 ? charLevel : slotLevel;
-    const keys = Object.keys(table)
-      .map(Number)
-      .sort((a, b) => a - b);
-    const best = [...keys].reverse().find((k) => k <= Math.max(wanted, keys[0]));
+    const bestKey = bestLevelTableKey(table, wanted);
     const typeEn = dmg.damage_type?.index ?? '';
-    const raw = best !== undefined ? (table[String(best)] ?? null) : null;
+    const raw = bestKey !== null ? (table[bestKey] ?? null) : null;
     // « 1d8 + MOD » (Arme spirituelle) : le mod d'incantation du lanceur
     // s'ajoute aux dégâts — le placeholder ne doit JAMAIS fuiter vers l'UI.
     const addsModifier = raw !== null && /\s*\+\s*MOD$/i.test(raw);
@@ -3937,12 +3948,9 @@ export function spellHealingAtLevel(
     const table = spell.level === 0 ? heal.heal_at_character_level : heal.heal_at_slot_level;
     if (!table) return { dice: null, addsModifier: false };
     const wanted = spell.level === 0 ? charLevel : slotLevel;
-    const keys = Object.keys(table)
-      .map(Number)
-      .sort((a, b) => a - b);
-    const best = [...keys].reverse().find((k) => k <= Math.max(wanted, keys[0]));
+    const bestKey = bestLevelTableKey(table, wanted);
     return {
-      dice: best !== undefined ? (table[String(best)] ?? null) : null,
+      dice: bestKey !== null ? (table[bestKey] ?? null) : null,
       addsModifier: heal.heal_adds_modifier === true,
     };
   } catch {
