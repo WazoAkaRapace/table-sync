@@ -18,6 +18,7 @@ import type {
 import bcrypt from 'bcryptjs';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { getUserRowOr404 } from './lib/membership.ts';
 import {
   emailError,
   issueEmailVerification,
@@ -72,17 +73,6 @@ interface AuthBody {
   password: string;
   displayName?: string;
   email?: string;
-}
-
-/** L'utilisateur authentifié chargé (projection cols) — 404 « utilisateur
- *  introuvable » sinon. Renvoie null après réponse envoyée. */
-function getUserRowOr404(req: FastifyRequest, reply: FastifyReply, userId: number): any | null {
-  const row = getDrizzle().select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-  if (!row) {
-    reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
-    return null;
-  }
-  return row;
 }
 
 export async function authRoutes(app: FastifyInstance) {
@@ -699,7 +689,6 @@ export async function authRoutes(app: FastifyInstance) {
           .send({ error: apiMsg(req, 'les e-mails sont désactivés sur ce serveur') });
       }
 
-      const drizzle = getDrizzle();
       const row = getUserRowOr404(req, reply, userId);
       if (!row) return;
 
@@ -709,7 +698,7 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       // Cooldown silencieux d'une minute (même convention que forgot/reset).
-      const recent = drizzle
+      const recent = getDrizzle()
         .select({ id: emailVerificationTokens.id })
         .from(emailVerificationTokens)
         .where(
@@ -726,7 +715,7 @@ export async function authRoutes(app: FastifyInstance) {
       if (recent) return reply.send({ ok: true });
 
       issueEmailVerification(
-        drizzle,
+        getDrizzle(),
         userId,
         row.display_name,
         target,

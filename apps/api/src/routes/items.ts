@@ -14,6 +14,7 @@ import {
   resolveItemBases,
 } from '@table-sync/shared';
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { itemVisibleCtx } from './lib/item-visibility.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb, getItemImagesDir } from '../db/index.ts';
@@ -247,25 +248,6 @@ function customItemCtx(
 /** L'objet visible par l'appelant : fetch + 404 « item not found » + la règle
  *  de visibilité partagée (custom → membres du groupe propriétaire, SRD →
  *  party_id NULL = public). Renvoie null après réponse envoyée. */
-export function itemVisibleCtx(
-  req: FastifyRequest,
-  reply: FastifyReply,
-  itemId: number,
-  userId: number,
-): any | null {
-  const row = getDrizzle().select(cols(items)).from(items).where(eq(items.id, itemId)).get() as any;
-  if (!row) {
-    reply.code(404).send({ error: apiMsg(req, 'item not found') });
-    return null;
-  }
-  // Custom items are only visible to members of the owning party (SRD items have party_id NULL).
-  if (row.party_id != null && !isPartyMember(row.party_id, userId)) {
-    reply.code(403).send({ error: apiMsg(req, 'not a member') });
-    return null;
-  }
-  return row;
-}
-
 export async function itemRoutes(app: FastifyInstance) {
   // ---------- Search catalog ----------
   app.get(

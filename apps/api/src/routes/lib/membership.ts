@@ -7,8 +7,9 @@ import { randomInt } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
-import { partyMembers } from '../../db/schema.ts';
+import { partyMembers, users } from '../../db/schema.ts';
 import { apiMsg } from '../messages.ts';
+import { cols } from '../../db/projections.ts';
 
 /** Get the authenticated user id from the JWT-decoded payload. */
 export function getUserId(req: FastifyRequest): number | null {
@@ -157,4 +158,20 @@ export function partyMemberCtx(
     return null;
   }
   return { userId, partyId };
+}
+
+/** L'utilisateur authentifié chargé (projection cols) — 404 « utilisateur
+ *  introuvable » sinon. Renvoie null après réponse envoyée — l'appelant fait
+ *  `return`. */
+export function getUserRowOr404(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  userId: number,
+): any | null {
+  const row = getDrizzle().select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
+  if (!row) {
+    reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+    return null;
+  }
+  return row;
 }

@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import type { MultipartFile } from '@fastify/multipart';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
-import { itemVisibleCtx } from './items.ts';
+import { itemVisibleCtx } from './lib/item-visibility.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb, getItemImagesDir } from '../db/index.ts';
