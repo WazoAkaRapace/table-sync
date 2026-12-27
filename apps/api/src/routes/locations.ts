@@ -5,7 +5,7 @@
 
 import type { CreateStorageLocationPayload } from '@table-sync/shared';
 import { and, eq, sql } from 'drizzle-orm';
-import { requireCharacterAccess } from './lib/access.ts';
+import { requireCharacterAccess, requireCharacterVisible } from './lib/access.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb } from '../db/index.ts';
@@ -65,12 +65,9 @@ export async function locationRoutes(app: FastifyInstance) {
   app.get(
     '/characters/:id/locations',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
-        access: 'member-visible',
-      });
-      if (!access) return;
-      const { char } = access;
-      const drizzle = getDrizzle();
+      const ctxV = requireCharacterVisible(req, reply, Number(req.params.id));
+      if (ctxV === null) return;
+      const { char, drizzle } = ctxV;
 
       // Ensure carried exists
       ensureCarriedLocation(char.id);

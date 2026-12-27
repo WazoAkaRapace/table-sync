@@ -19,7 +19,11 @@ import { cols } from '../db/projections.ts';
 import { characterClasses, characterSpells, characters, spells } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
 import { mapCharacterSpell } from './lib/mappers.ts';
-import { checkCharacterAccess, requireCharacterAccess } from './lib/access.ts';
+import {
+  checkCharacterAccess,
+  requireCharacterAccess,
+  requireCharacterVisible,
+} from './lib/access.ts';
 import { requireUser } from './lib/membership.ts';
 import { sendCachedJson } from './httpCache.ts';
 import { type AppLang, langFromReq } from './lang.ts';
@@ -150,12 +154,9 @@ export async function characterSpellRoutes(app: FastifyInstance) {
   app.get(
     '/characters/:id/spells',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
-        access: 'member-visible',
-      });
-      if (!access) return;
-      const { char } = access;
-      const drizzle = getDrizzle();
+      const ctxV = requireCharacterVisible(req, reply, Number(req.params.id));
+      if (ctxV === null) return;
+      const { char, drizzle } = ctxV;
 
       const rows = drizzle
         .select(LINK_WITH_SPELL)

@@ -28,7 +28,12 @@ import { getDb } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { characterSpellEffects, characters, spells } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { checkCharacterAccess, getCharacterById, requireCharacterAccess } from './lib/access.ts';
+import {
+  checkCharacterAccess,
+  getCharacterById,
+  requireCharacterAccess,
+  requireCharacterVisible,
+} from './lib/access.ts';
 import { requireUser } from './lib/membership.ts';
 import { type AppLang, langFromReq } from './lang.ts';
 import { apiMsg } from './messages.ts';
@@ -180,12 +185,9 @@ export async function characterSpellEffectRoutes(app: FastifyInstance) {
   app.get(
     '/characters/:id/spell-effects',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
-        access: 'member-visible',
-      });
-      if (!access) return;
-      const { char } = access;
-      const drizzle = getDrizzle();
+      const ctxV = requireCharacterVisible(req, reply, Number(req.params.id));
+      if (ctxV === null) return;
+      const { char, drizzle } = ctxV;
       const lang = langFromReq(req);
       // v2 : les effets PORTÉS par :id (SA CA) plus les effets CASTÉS par
       // :id vers autrui / « Autre » (les chips du lanceur) — role sur chaque
