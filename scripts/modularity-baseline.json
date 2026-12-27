@@ -1,8 +1,5 @@
 {
   "files": {
-    "apps/web/src/components/CharacterStateBand.tsx": {
-      "lines": 1206
-    },
     "apps/web/src/components/GmaAssistantTab.tsx": {
       "lines": 817
     },
