@@ -71,6 +71,28 @@ function getNpcWithCreator(drizzle: ReturnType<typeof getDrizzle>, npcId: number
     .get();
 }
 
+/** Préambule « NPC par id » (PATCH/DELETE) : requireUser + fetch + 404 « NPC
+ *  not found ». Renvoie null après réponse envoyée — l'appelant fait
+ *  `return`. */
+function npcCtx(
+  req: FastifyRequest<{ Params: { npcId: string } }>,
+  reply: FastifyReply,
+): { userId: number; npc: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const drizzle = getDrizzle();
+  const npc = drizzle
+    .select(cols(npcs))
+    .from(npcs)
+    .where(eq(npcs.id, Number(req.params.npcId)))
+    .get() as any;
+  if (!npc) {
+    reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+    return null;
+  }
+  return { userId, npc, drizzle };
+}
+
 export async function npcRoutes(app: FastifyInstance) {
   // ---------- List NPCs visible to the requesting user ----------
   app.get(
@@ -172,15 +194,9 @@ export async function npcRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { npcId: string }; Body: PatchNpcPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const npc = drizzle
-        .select(cols(npcs))
-        .from(npcs)
-        .where(eq(npcs.id, Number(req.params.npcId)))
-        .get() as any;
-      if (!npc) return reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+      const ctxP = npcCtx(req, reply);
+      if (ctxP === null) return;
+      const { userId, npc, drizzle } = ctxP;
 
       const gm = isPartyGM(npc.party_id, userId);
       // The sharing flags are the owner's alone — the GM keeps full control
@@ -245,15 +261,9 @@ export async function npcRoutes(app: FastifyInstance) {
   app.delete(
     '/npcs/:npcId',
     async (req: FastifyRequest<{ Params: { npcId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const npc = drizzle
-        .select(cols(npcs))
-        .from(npcs)
-        .where(eq(npcs.id, Number(req.params.npcId)))
-        .get() as any;
-      if (!npc) return reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+      const ctxP = npcCtx(req, reply);
+      if (ctxP === null) return;
+      const { userId, npc, drizzle } = ctxP;
 
       const gm = isPartyGM(npc.party_id, userId);
       if (npc.created_by !== userId && !gm) {
