@@ -79,6 +79,40 @@ function guardNoteEditor(
   return true;
 }
 
+/** Préambule partagé des routes « /characters/:id/notes* » : requireUser +
+ *  personnage + régime d'accès — lecture (membre du groupe, cachée = 404)
+ *  ou écriture (garde éditeur). Les libellés 403/404 restent ceux de ce
+ *  fichier. Renvoie null après réponse envoyée — l'appelant fait `return`. */
+function noteCharCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  mode: 'read' | 'edit',
+): { userId: number; charId: number; drizzle: ReturnType<typeof getDrizzle>; char: any } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const charId = Number((req.params as any).id);
+  const drizzle = getDrizzle();
+  const char = getCharacter(drizzle, charId);
+  if (!char) {
+    reply.code(404).send({ error: apiMsg(req, 'Character not found') });
+    return null;
+  }
+  if (mode === 'read') {
+    // Hidden character: 404 for everyone but its owner and the GM
+    if (!isPartyMember(char.party_id, userId)) {
+      reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+      return null;
+    }
+    if (!characterVisibleTo(char, userId)) {
+      reply.code(404).send({ error: apiMsg(req, 'Character not found') });
+      return null;
+    }
+  } else if (!guardNoteEditor(req, reply, char, userId)) {
+    return null;
+  }
+  return { userId, charId, drizzle, char };
+}
+
 /** Porte « note par id » (PATCH/DELETE /character-notes/:noteId) : 404 « Note
  *  not found », puis la garde éditeur sur la fiche porteuse. Renvoie null
  *  après avoir envoyé la réponse — l'appelant fait `return`. */
@@ -99,17 +133,9 @@ function getNoteForEditor(
 
 export async function characterNoteRoutes(app: FastifyInstance) {
   app.get('/characters/:id/notes', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const drizzle = getDrizzle();
-    const char = getCharacter(drizzle, charId);
-    if (!char) return reply.code(404).send({ error: apiMsg(req, 'Character not found') });
-    if (!isPartyMember(char.party_id, userId))
-      return reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
-    // Hidden character: 404 for everyone but its owner and the GM
-    if (!characterVisibleTo(char, userId))
-      return reply.code(404).send({ error: apiMsg(req, 'Character not found') });
+    const ctx = noteCharCtx(req, reply, 'read');
+    if (!ctx) return;
+    const { charId, drizzle } = ctx;
 
     const rows = drizzle
       .select(cols(characterNotes))
@@ -121,13 +147,9 @@ export async function characterNoteRoutes(app: FastifyInstance) {
   });
 
   app.post('/characters/:id/notes', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const drizzle = getDrizzle();
-    const char = getCharacter(drizzle, charId);
-    if (!char) return reply.code(404).send({ error: apiMsg(req, 'Character not found') });
-    if (!guardNoteEditor(req, reply, char, userId)) return;
+    const ctx = noteCharCtx(req, reply, 'edit');
+    if (!ctx) return;
+    const { userId, charId, drizzle, char } = ctx;
 
     const body = req.body as CreateCharacterNotePayload;
     const title = body?.title?.trim();
@@ -164,13 +186,26 @@ export async function characterNoteRoutes(app: FastifyInstance) {
     return reply.code(201).send({ note });
   });
 
-  app.patch('/character-notes/:noteId', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
+  /** Préambule « note par id » éditeur (PATCH/DELETE) : requireUser + la note
+   *  + la garde éditeur. Renvoie null après réponse envoyée — l'appelant fait
+   *  `return`. */
+  function noteEditorCtx(
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): { userId: number; noteId: number; note: any; char: any } | null {
+    const userId = requireUser(req, reply);
+    if (userId === null) return null;
     const noteId = Number((req.params as any).noteId);
     const pair = getNoteForEditor(req, reply, noteId, userId);
-    if (pair === null) return;
+    if (pair === null) return null;
     const { note, char } = pair;
+    return { userId, noteId, note, char };
+  }
+
+  app.patch('/character-notes/:noteId', async (req, reply) => {
+    const ctx = noteEditorCtx(req, reply);
+    if (ctx === null) return;
+    const { userId, noteId, note, char } = ctx;
 
     const body = req.body as PatchCharacterNotePayload;
     const values: Record<string, unknown> = {};
@@ -205,13 +240,9 @@ export async function characterNoteRoutes(app: FastifyInstance) {
   // sort_order = index in one transaction. updatedAt stays untouched — moving
   // a card is not editing its content.
   app.patch('/characters/:id/notes/order', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const drizzle = getDrizzle();
-    const char = getCharacter(drizzle, charId);
-    if (!char) return reply.code(404).send({ error: apiMsg(req, 'Character not found') });
-    if (!guardNoteEditor(req, reply, char, userId)) return;
+    const ctx = noteCharCtx(req, reply, 'edit');
+    if (!ctx) return;
+    const { userId, charId, drizzle, char } = ctx;
 
     const body = req.body as ReorderPayload;
     const order = [
@@ -258,12 +289,9 @@ export async function characterNoteRoutes(app: FastifyInstance) {
   });
 
   app.delete('/character-notes/:noteId', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
-    const noteId = Number((req.params as any).noteId);
-    const pair = getNoteForEditor(req, reply, noteId, userId);
-    if (pair === null) return;
-    const { note, char } = pair;
+    const ctx = noteEditorCtx(req, reply);
+    if (ctx === null) return;
+    const { userId, noteId, note, char } = ctx;
 
     getDrizzle().delete(characterNotes).where(eq(characterNotes.id, noteId)).run();
     bus.emitChange({

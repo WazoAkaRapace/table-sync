@@ -138,3 +138,15 @@ export function requireCharacterAccess(
   if (!checkCharacterAccess(req, reply, char, userId, mode)) return null;
   return { char, userId };
 }
+
+/** Préambule « lecture » (listes) : accès member-visible, la route n'a besoin
+ *  que de la fiche. Renvoie null après réponse envoyée — l'appelant fait
+ *  `return`. */
+export function requireCharacterVisible(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  charId: number,
+): { char: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const access = requireCharacterAccess(req, reply, charId, { access: 'member-visible' });
+  return access ? { char: access.char, drizzle: getDrizzle() } : null;
+}

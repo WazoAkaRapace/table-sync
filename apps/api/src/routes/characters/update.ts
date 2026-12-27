@@ -16,7 +16,7 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
-import { characters, characterSpellEffects, combatants, encounters } from '../../db/schema.ts';
+import { characters, combatants, encounters } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import {
   attachCharacterClasses,
@@ -29,7 +29,8 @@ import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access
 // Import hérité du monolithe (R4_LEGACY, shrink-only) : miroir CA des effets de sort.
 import { activeAcEffectsOf, mirrorAcToCombatants } from '../character-spell-effects.ts';
 import { apiMsg } from '../messages.ts';
-import { activePlayerCombatants } from './sheet.ts';
+import { activePlayerCombatants } from '../lib/combatants.ts';
+import { dropConcentration } from '../lib/concentration.ts';
 import { applyLegacyClassFields } from './classes.ts';
 
 export async function characterUpdateRoutes(app: FastifyInstance) {
@@ -455,29 +456,7 @@ export async function characterUpdateRoutes(app: FastifyInstance) {
         // effets castés par un autre (ils survivent), et les lignes qu'il a
         // castées sur autrui / « Autre » tombent aussi.
         if (values.concentrating === 0) {
-          const dropped = drizzle
-            .select({ characterId: characterSpellEffects.characterId })
-            .from(characterSpellEffects)
-            .where(
-              and(
-                eq(characterSpellEffects.casterCharacterId, char.id),
-                eq(characterSpellEffects.tiedToConcentration, 1),
-                eq(characterSpellEffects.active, 1),
-              ),
-            )
-            .all() as any[];
-          drizzle
-            .update(characterSpellEffects)
-            .set({ active: 0 })
-            .where(
-              and(
-                eq(characterSpellEffects.casterCharacterId, char.id),
-                eq(characterSpellEffects.tiedToConcentration, 1),
-                eq(characterSpellEffects.active, 1),
-              ),
-            )
-            .run();
-          concentrationDroppedBearers = [...new Set(dropped.map((r) => r.characterId))];
+          concentrationDroppedBearers = dropConcentration(drizzle, char.id);
         }
 
         // --- CA : toute écriture qui en change les entrées (rupture de

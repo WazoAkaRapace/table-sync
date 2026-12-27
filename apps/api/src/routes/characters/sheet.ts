@@ -5,18 +5,12 @@
 
 import type { CreateCharacterPayload } from '@table-sync/shared';
 import { abilityModifier, computeAC, raceSpeedMeters } from '@table-sync/shared';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
 import { cols } from '../../db/projections.ts';
-import {
-  characters,
-  combatants,
-  encounters,
-  parties as partiesTable,
-  users,
-} from '../../db/schema.ts';
+import { characters, parties as partiesTable, users } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import {
   attachCharacterClasses,
@@ -27,7 +21,7 @@ import { emitInfusionChange, mirrorInfusionAc } from '../lib/infusions.ts';
 import { releaseAllInfusionsOf } from '../lib/infusion-endings.ts';
 import { mapCharacter, mapCharacterSummary } from '../lib/mappers.ts';
 import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access.ts';
-import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
+import { isPartyGM, partyMemberCtx } from '../lib/membership.ts';
 import { sendCachedJson } from '../httpCache.ts';
 // Imports hérités du monolithe (R4_LEGACY, shrink-only) : extraction routes/lib en phase 4b.
 import { loadInventoryView } from '../inventory/index.ts';
@@ -38,23 +32,6 @@ import { apiMsg } from '../messages.ts';
 /** characters.* + the owner's display_name (JOIN users) — the mappers' shape. */
 const CHARACTER_WITH_OWNER = { ...cols(characters), owner_name: users.displayName };
 
-/** The character's player combatants in non-ended encounters (newest first). */
-export function activePlayerCombatants(characterId: number): any[] {
-  return getDrizzle()
-    .select(cols(combatants))
-    .from(combatants)
-    .innerJoin(encounters, eq(combatants.encounterId, encounters.id))
-    .where(
-      and(
-        eq(combatants.characterId, characterId),
-        eq(combatants.type, 'player'),
-        ne(encounters.status, 'ended'),
-      ),
-    )
-    .orderBy(desc(encounters.createdAt), desc(combatants.id))
-    .all() as any[];
-}
-
 export async function characterSheetRoutes(app: FastifyInstance) {
   // ---------- Create character in a party ----------
   app.post(
@@ -63,11 +40,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Body: CreateCharacterPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const body = req.body || ({} as CreateCharacterPayload);
       if (!body.name?.trim())
@@ -158,11 +133,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/characters',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const rows = getDrizzle()
         .select(CHARACTER_WITH_OWNER)
@@ -190,11 +163,9 @@ export async function characterSheetRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/roster-overview',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const drizzle = getDrizzle();
       const chars = drizzle

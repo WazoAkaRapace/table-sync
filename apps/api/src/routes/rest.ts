@@ -22,12 +22,12 @@ import {
   characterClasses,
   characterFeatures,
   characters,
-  characterSpellEffects,
   combatants,
   encounters,
 } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
 import { attachCharacterClasses } from './lib/character-classes.ts';
+import { dropConcentration } from './lib/concentration.ts';
 import { mirrorConditionsToCombatants } from './lib/conditions.ts';
 import { mapCharacter } from './lib/mappers.ts';
 import { requireCharacterAccess } from './lib/access.ts';
@@ -170,29 +170,7 @@ export async function restRoutes(app: FastifyInstance) {
         // les lignes qu'il a castées sur autrui / « Autre » tombent aussi.
         let droppedBearers: number[] = [];
         if (values.concentrating === 0) {
-          const dropped = drizzle
-            .select({ characterId: characterSpellEffects.characterId })
-            .from(characterSpellEffects)
-            .where(
-              and(
-                eq(characterSpellEffects.casterCharacterId, char.id),
-                eq(characterSpellEffects.tiedToConcentration, 1),
-                eq(characterSpellEffects.active, 1),
-              ),
-            )
-            .all() as any[];
-          drizzle
-            .update(characterSpellEffects)
-            .set({ active: 0 })
-            .where(
-              and(
-                eq(characterSpellEffects.casterCharacterId, char.id),
-                eq(characterSpellEffects.tiedToConcentration, 1),
-                eq(characterSpellEffects.active, 1),
-              ),
-            )
-            .run();
-          droppedBearers = [...new Set(dropped.map((r) => r.characterId))];
+          droppedBearers = dropConcentration(drizzle, char.id);
           // La CA des combatants suit la chute des effets concentrés — pour
           // CHAQUE porteur fiche touché (la cible peut être en initiative).
           for (const bearerId of droppedBearers) {

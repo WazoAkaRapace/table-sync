@@ -33,7 +33,11 @@ import { characterFeatures, characters } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
 import { attachCharacterClasses } from './lib/character-classes.ts';
 import { mapCharacter, mapFeature } from './lib/mappers.ts';
-import { checkCharacterAccess, requireCharacterAccess } from './lib/access.ts';
+import {
+  checkCharacterAccess,
+  requireCharacterAccess,
+  requireCharacterVisible,
+} from './lib/access.ts';
 import {
   announceReleasedInfusions,
   endKnownInfusion,
@@ -139,12 +143,9 @@ export async function characterFeatureRoutes(app: FastifyInstance) {
   app.get(
     '/characters/:id/features',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
-        access: 'member-visible',
-      });
-      if (!access) return;
-      const { char } = access;
-      const drizzle = getDrizzle();
+      const ctxV = requireCharacterVisible(req, reply, Number(req.params.id));
+      if (ctxV === null) return;
+      const { char, drizzle } = ctxV;
 
       const rows = drizzle
         .select(cols(characterFeatures))

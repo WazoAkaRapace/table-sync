@@ -28,7 +28,12 @@ import { getDb } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { characterSpellEffects, characters, spells } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { checkCharacterAccess, getCharacterById, requireCharacterAccess } from './lib/access.ts';
+import {
+  checkCharacterAccess,
+  getCharacterById,
+  requireCharacterAccess,
+  requireCharacterVisible,
+} from './lib/access.ts';
 import { requireUser } from './lib/membership.ts';
 import { type AppLang, langFromReq } from './lang.ts';
 import { apiMsg } from './messages.ts';
@@ -175,36 +180,39 @@ function mapSpellEffect(row: any, lang: AppLang) {
   };
 }
 
+/** La projection commune des lignes d'effet (liste GET + retour POST) —
+ *  chaque appelant spread et ajoute ses champs propres (spell_name_en,
+ *  target_character_id…). */
+const EFFECT_ROW_COLUMNS = {
+  id: characterSpellEffects.id,
+  character_id: characterSpellEffects.characterId,
+  caster_character_id: characterSpellEffects.casterCharacterId,
+  target_label: characterSpellEffects.targetLabel,
+  spell_id: characterSpellEffects.spellId,
+  effect_kind: characterSpellEffects.effectKind,
+  ac_value: characterSpellEffects.acValue,
+  tied_to_concentration: characterSpellEffects.tiedToConcentration,
+  expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
+  active: characterSpellEffects.active,
+  created_at: characterSpellEffects.createdAt,
+  spell_name: spells.name,
+  spell_name_fr: spells.nameFr,
+};
 export async function characterSpellEffectRoutes(app: FastifyInstance) {
   // ---------- Active spell effects (joined with the spell name) ----------
   app.get(
     '/characters/:id/spell-effects',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
-        access: 'member-visible',
-      });
-      if (!access) return;
-      const { char } = access;
-      const drizzle = getDrizzle();
+      const ctxV = requireCharacterVisible(req, reply, Number(req.params.id));
+      if (ctxV === null) return;
+      const { char, drizzle } = ctxV;
       const lang = langFromReq(req);
       // v2 : les effets PORTÉS par :id (SA CA) plus les effets CASTÉS par
       // :id vers autrui / « Autre » (les chips du lanceur) — role sur chaque
       // ligne pour l'UI. Une ligne self-castée est 'bearer' (le cas dominant).
       const rows = drizzle
         .select({
-          id: characterSpellEffects.id,
-          character_id: characterSpellEffects.characterId,
-          caster_character_id: characterSpellEffects.casterCharacterId,
-          target_label: characterSpellEffects.targetLabel,
-          spell_id: characterSpellEffects.spellId,
-          effect_kind: characterSpellEffects.effectKind,
-          ac_value: characterSpellEffects.acValue,
-          tied_to_concentration: characterSpellEffects.tiedToConcentration,
-          expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
-          active: characterSpellEffects.active,
-          created_at: characterSpellEffects.createdAt,
-          spell_name: spells.name,
-          spell_name_fr: spells.nameFr,
+          ...EFFECT_ROW_COLUMNS,
           spell_name_en: spells.name,
           spell_srd_index: spells.srdIndex,
           // v2 : le porteur EFFECTIF de la ligne quand il diffère du lanceur
@@ -366,19 +374,7 @@ export async function characterSpellEffectRoutes(app: FastifyInstance) {
 
       const row = drizzle
         .select({
-          id: characterSpellEffects.id,
-          character_id: characterSpellEffects.characterId,
-          caster_character_id: characterSpellEffects.casterCharacterId,
-          target_label: characterSpellEffects.targetLabel,
-          spell_id: characterSpellEffects.spellId,
-          effect_kind: characterSpellEffects.effectKind,
-          ac_value: characterSpellEffects.acValue,
-          tied_to_concentration: characterSpellEffects.tiedToConcentration,
-          expires_on_turn_end: characterSpellEffects.expiresOnTurnEnd,
-          active: characterSpellEffects.active,
-          created_at: characterSpellEffects.createdAt,
-          spell_name: spells.name,
-          spell_name_fr: spells.nameFr,
+          ...EFFECT_ROW_COLUMNS,
           spell_srd_index: spells.srdIndex,
           target_character_id: characterSpellEffects.characterId,
         })

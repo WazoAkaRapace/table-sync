@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import type { MultipartFile } from '@fastify/multipart';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { itemVisibleCtx } from './lib/item-visibility.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb, getItemImagesDir } from '../db/index.ts';
@@ -92,12 +93,8 @@ export async function itemImageRoutes(app: FastifyInstance) {
         return reply.code(401).send({ error: apiMsg(req, 'unauthorized') });
       }
 
-      const row = getItem(Number(req.params.id));
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'item not found') });
-      // Same visibility rule as GET /items/:id: custom items stay in-party.
-      if (row.party_id != null && !isPartyMember(row.party_id, userId)) {
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
-      }
+      const row = itemVisibleCtx(req, reply, Number(req.params.id), userId);
+      if (!row) return;
       if (!row.image_url) return reply.code(404).send({ error: apiMsg(req, 'no image') });
       const filePath = join(getItemImagesDir(), String(row.image_url));
       if (!existsSync(filePath)) return reply.code(404).send({ error: apiMsg(req, 'no image') });

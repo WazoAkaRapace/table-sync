@@ -18,6 +18,7 @@ import type {
 import bcrypt from 'bcryptjs';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { getUserRowOr404 } from './lib/membership.ts';
 import {
   emailError,
   issueEmailVerification,
@@ -208,8 +209,8 @@ export async function authRoutes(app: FastifyInstance) {
       const body = req.body || {};
 
       const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       const values: {
         displayName?: string;
@@ -389,8 +390,8 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       if (!bcrypt.compareSync(currentPassword, row.password_hash)) {
         return reply.code(400).send({ error: apiMsg(req, 'mot de passe actuel incorrect') });
@@ -688,9 +689,8 @@ export async function authRoutes(app: FastifyInstance) {
           .send({ error: apiMsg(req, 'les e-mails sont désactivés sur ce serveur') });
       }
 
-      const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       const target = row.pending_email ?? row.email;
       if (!target || (row.email_verified_at && !row.pending_email)) {
@@ -698,7 +698,7 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       // Cooldown silencieux d'une minute (même convention que forgot/reset).
-      const recent = drizzle
+      const recent = getDrizzle()
         .select({ id: emailVerificationTokens.id })
         .from(emailVerificationTokens)
         .where(
@@ -715,7 +715,7 @@ export async function authRoutes(app: FastifyInstance) {
       if (recent) return reply.send({ ok: true });
 
       issueEmailVerification(
-        drizzle,
+        getDrizzle(),
         userId,
         row.display_name,
         target,
