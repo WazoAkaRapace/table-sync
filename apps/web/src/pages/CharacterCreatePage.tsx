@@ -22,138 +22,27 @@ import {
   classSkillChoices,
   computeAC,
   DND_ABILITIES,
-  DND_BACKGROUNDS,
-  DND_CLASSES,
-  DND_LANGUAGES,
-  DND_RACES,
-  DND_SKILLS,
   findClass,
-  formatModifier,
   proficiencyBonus,
-  raceSpeedMeters,
   STANDARD_ARRAY,
 } from '@table-sync/shared';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../api';
-import { NumberField, RegisterHead } from '../components/ui';
-import {
-  abilityLabel,
-  abilityShort,
-  backgroundInfo,
-  classInfo,
-  classNameLabel,
-  languageLabel,
-  raceInfo,
-  skillInfoLabel,
-} from '../i18n/labels';
+import { RegisterHead } from '../components/ui';
 import { Glyph } from '../components/Glyph';
-import type { ReactNode } from 'react';
-
+import { CUSTOM, DEFAULT_SCORES, RECAP, STEPS } from './CharacterCreatePage-lib';
+import { StepHeader } from './CharacterCreatePage-parts';
+import { RecapStep } from './CharacterCreatePage-recap';
 import {
-  CUSTOM,
-  DEFAULT_SCORES,
-  RECAP,
-  STEPS,
-  classSummary,
-  weaponSummary,
-} from './CharacterCreatePage-lib';
-
-/** The dotted run between a register label and its trailing value. */
-function DotLeader() {
-  return (
-    <span
-      aria-hidden="true"
-      className="mx-2 min-w-6 flex-1 self-center border-b border-dotted border-parchment-300"
-    />
-  );
-}
-
-/** Step heading — the register's numeral grammar (TocHeader dialect). */
-function StepHeader({ numeral, title }: { numeral: ReactNode; title: string }) {
-  return (
-    <div className="pb-3">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="w-8 shrink-0 text-right font-display text-base text-ink-300"
-        >
-          {numeral}
-        </span>
-        <h2 className="section-title">{title}</h2>
-        <span
-          aria-hidden="true"
-          className="min-w-4 flex-1 self-center border-b border-parchment-200"
-        />
-      </div>
-    </div>
-  );
-}
-
-/** A register option row: inked with ● when chosen, teaching line beneath. */
-function OptionRow({
-  selected,
-  title,
-  meta,
-  sub,
-  onChoose,
-  indent = false,
-}: {
-  selected: boolean;
-  title: string;
-  meta?: string;
-  /** Ligne secondaire (résumé mécanique sous la description). */
-  sub?: string;
-  onChoose: () => void;
-  indent?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onChoose}
-      aria-pressed={selected}
-      className={`w-full min-h-[3.25rem] rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-        indent ? 'ml-6 w-[calc(100%-1.5rem)]' : ''
-      } ${
-        selected
-          ? 'border-blood-300 bg-blood-50'
-          : 'border-parchment-200 bg-parchment-50 hover:border-parchment-300'
-      }`}
-    >
-      <span className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className={`w-3 shrink-0 text-xs text-blood-500 ${selected ? '' : 'invisible'}`}
-        >
-          ●
-        </span>
-        <span className="min-w-0 flex-1 text-sm font-medium text-ink-800">{title}</span>
-      </span>
-      {meta && <span className="mt-0.5 block pl-5 text-xs leading-snug text-ink-400">{meta}</span>}
-      {sub && (
-        <span className="mt-0.5 block pl-5 text-[11px] leading-snug text-ink-400/80 italic">
-          {sub}
-        </span>
-      )}
-    </button>
-  );
-}
-
-/** Récap hero tile: one derived number with its teaching decomposition. */
-function StatTile({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="rounded-xl border border-parchment-200 bg-parchment-50 px-2 py-3 text-center">
-      <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-400">
-        {label}
-      </span>
-      <span className="mt-0.5 block font-display text-2xl font-bold tabular-nums text-ink-900">
-        {value}
-      </span>
-      <span className="mt-1 block text-[11px] leading-tight text-ink-400">{note}</span>
-    </div>
-  );
-}
+  AbilitiesStep,
+  BackgroundStep,
+  ClassStep,
+  IdentityStep,
+  SkillsStep,
+  SpeciesStep,
+} from './CharacterCreatePage-steps';
 
 export default function CharacterCreatePage() {
   const { t } = useTranslation();
@@ -361,560 +250,105 @@ export default function CharacterCreatePage() {
 
         {/* I — Identité */}
         {step === 0 && (
-          <div className="card space-y-4 p-4 sm:p-5">
-            <div>
-              <label className="label" htmlFor="create-name">
-                {t('create.nom')}
-              </label>
-              <input
-                id="create-name"
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('create.ex.nom')}
-                maxLength={60}
-                autoComplete="off"
-              />
-            </div>
-            <div className="max-w-40">
-              <label className="label" htmlFor="create-level">
-                {t('create.niveau')}
-              </label>
-              <NumberField
-                id="create-level"
-                className="input"
-                value={level}
-                min={1}
-                max={20}
-                onChange={setLevel}
-              />
-            </div>
-            <label
-              htmlFor="create-hidden"
-              className="flex items-start gap-2.5 rounded-xl border border-parchment-200 p-3 cursor-pointer select-none"
-            >
-              <input
-                id="create-hidden"
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 accent-blood-600"
-                checked={secret}
-                onChange={(e) => setSecret(e.target.checked)}
-              />
-              <span className="text-sm font-medium text-ink-700">
-                {t('create.personnage.secret')}
-                <span className="mt-0.5 block text-xs font-normal text-ink-400">
-                  {t('create.prepare.le.a.l.abri.des')}
-                </span>
-              </span>
-            </label>
-          </div>
+          <IdentityStep
+            t={t}
+            name={name}
+            setName={setName}
+            level={level}
+            setLevel={setLevel}
+            secret={secret}
+            setSecret={setSecret}
+          />
         )}
 
         {/* II — Classe */}
         {step === 1 && (
-          <div className="space-y-2">
-            {DND_CLASSES.map((c) => (
-              <OptionRow
-                key={c.name}
-                selected={classChoice === c.name}
-                title={classInfo(c.name).name}
-                meta={classInfo(c.name).description}
-                sub={classSummary(t, c)}
-                onChoose={() => {
-                  setClassChoice(c.name);
-                  setSkills([]); // lists differ per class
-                }}
-              />
-            ))}
-            <OptionRow
-              selected={classChoice === CUSTOM}
-              title={t('create.autre')}
-              meta={t('create.classe.maison.meta')}
-              onChoose={() => setClassChoice(CUSTOM)}
-            />
-            {classChoice === CUSTOM && (
-              <div className="pl-6">
-                <label htmlFor="create-custom-class" className="label">
-                  {t('create.classe')}
-                </label>
-                <input
-                  id="create-custom-class"
-                  className="input"
-                  value={customClass}
-                  onChange={(e) => setCustomClass(e.target.value)}
-                  placeholder={t('create.ma.classe.maison')}
-                  maxLength={40}
-                />
-              </div>
-            )}
-          </div>
+          <ClassStep
+            t={t}
+            classChoice={classChoice}
+            setClassChoice={setClassChoice}
+            customClass={customClass}
+            setCustomClass={setCustomClass}
+            setSkills={setSkills}
+          />
         )}
 
         {/* III — Espèce */}
         {step === 2 && (
-          <div className="space-y-2">
-            {DND_RACES.map((r) => (
-              <div key={r.name} className="space-y-2">
-                <OptionRow
-                  selected={raceChoice === r.name}
-                  title={raceInfo(r.name).name}
-                  meta={raceInfo(r.name).description ?? r.description}
-                  onChoose={() => {
-                    setRaceChoice(r.name);
-                    setSubraceChoice(null);
-                  }}
-                />
-                {raceChoice === r.name &&
-                  r.subraces.map((sub) => (
-                    <OptionRow
-                      key={sub.name}
-                      indent
-                      selected={subraceChoice === sub.name}
-                      title={raceInfo(sub.name).name}
-                      meta={raceInfo(sub.name).description ?? sub.description}
-                      onChoose={() => setSubraceChoice(sub.name)}
-                    />
-                  ))}
-              </div>
-            ))}
-            <OptionRow
-              selected={raceChoice === CUSTOM}
-              title={t('create.autre')}
-              meta={t('create.espece.maison.meta')}
-              onChoose={() => setRaceChoice(CUSTOM)}
-            />
-            {raceChoice === CUSTOM && (
-              <div className="pl-6">
-                <label htmlFor="create-custom-race" className="label">
-                  {t('create.espece')}
-                </label>
-                <input
-                  id="create-custom-race"
-                  className="input"
-                  value={customRace}
-                  onChange={(e) => setCustomRace(e.target.value)}
-                  placeholder={t('create.mon.espece.maison')}
-                  maxLength={40}
-                />
-              </div>
-            )}
-            <p className="pt-1 text-xs text-ink-400">
-              {t('create.les.traits.cites.sont.un.rappel')}
-            </p>
-          </div>
+          <SpeciesStep
+            t={t}
+            raceChoice={raceChoice}
+            setRaceChoice={setRaceChoice}
+            subraceChoice={subraceChoice}
+            setSubraceChoice={setSubraceChoice}
+            customRace={customRace}
+            setCustomRace={setCustomRace}
+          />
         )}
 
         {/* IV — Historique */}
         {step === 3 && (
-          <div className="space-y-2">
-            {DND_BACKGROUNDS.map((b) => (
-              <OptionRow
-                key={b.name}
-                selected={bgChoice === b.name}
-                title={backgroundInfo(b.name).name}
-                meta={backgroundInfo(b.name).description}
-                onChoose={() => setBgChoice(b.name)}
-              />
-            ))}
-            <OptionRow
-              selected={bgChoice === CUSTOM}
-              title={t('create.autre')}
-              meta={t('create.historique.maison.meta')}
-              onChoose={() => setBgChoice(CUSTOM)}
-            />
-            {bgChoice === CUSTOM && (
-              <div className="pl-6">
-                <label htmlFor="create-custom-background" className="label">
-                  {t('create.step.historique')}
-                </label>
-                <input
-                  id="create-custom-background"
-                  className="input"
-                  value={customBackground}
-                  onChange={(e) => setCustomBackground(e.target.value)}
-                  placeholder={t('create.mon.historique.maison')}
-                  maxLength={40}
-                />
-              </div>
-            )}
-            <p className="pt-1 text-xs text-ink-400">
-              {t('create.l.historique.offre.aussi.deux.competences')}
-            </p>
-          </div>
+          <BackgroundStep
+            t={t}
+            bgChoice={bgChoice}
+            setBgChoice={setBgChoice}
+            customBackground={customBackground}
+            setCustomBackground={setCustomBackground}
+          />
         )}
 
         {/* V — Caractéristiques */}
         {step === 4 && (
-          <div className="space-y-4">
-            <div className="flex rounded-xl border border-parchment-200 bg-parchment-50 p-1">
-              {[
-                { id: false, label: t('create.tableau.standard') },
-                { id: true, label: t('create.saisie.libre') },
-              ].map((mode) => (
-                <button
-                  type="button"
-                  key={String(mode.id)}
-                  aria-pressed={freeMode === mode.id}
-                  onClick={() => setFreeMode(mode.id)}
-                  className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    freeMode === mode.id
-                      ? 'bg-blood-600 text-white'
-                      : 'text-ink-600 hover:bg-parchment-100'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-
-            {freeMode ? (
-              <div className="card grid grid-cols-2 gap-3 p-4 sm:p-5">
-                {DND_ABILITIES.map((abi) => (
-                  <div key={abi.key}>
-                    <label className="label" htmlFor={`create-score-${abi.key}`}>
-                      {abilityLabel(abi.key)}
-                    </label>
-                    <NumberField
-                      id={`create-score-${abi.key}`}
-                      className="input"
-                      min={1}
-                      max={30}
-                      value={freeScores[abi.key]}
-                      onChange={(n) => setFreeScores({ ...freeScores, [abi.key]: n })}
-                    />
-                  </div>
-                ))}
-                <p className="col-span-2 text-xs text-ink-400">
-                  {t('create.pose.les.valeurs.annoncees.a.ta')}
-                </p>
-              </div>
-            ) : (
-              <div className="card space-y-4 p-4 sm:p-5">
-                <div>
-                  <p className="label">{t('create.tableau.standard.a.repartir')}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {pool.length === 0 && (
-                      <span className="text-sm text-ink-400 inline-flex items-center gap-1">
-                        {t('create.tout.est.pose')} <Glyph name="check" />
-                      </span>
-                    )}
-                    {pool.map((v) => (
-                      <button
-                        type="button"
-                        key={v}
-                        onClick={() => setPickedValue(v)}
-                        aria-pressed={pickedValue === v}
-                        className={`min-h-[2.75rem] rounded-full border px-4 py-1.5 font-bold tabular-nums transition-colors ${
-                          pickedValue === v
-                            ? 'border-blood-500 bg-blood-600 text-white'
-                            : 'border-parchment-300 bg-parchment-50 text-ink-700 hover:border-blood-400'
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-xs text-ink-400">
-                    {t('create.touche.une.valeur.puis.la.caracteristique')}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  {DND_ABILITIES.map((abi) => {
-                    const value = assigned[abi.key];
-                    return (
-                      <button
-                        type="button"
-                        key={abi.key}
-                        onClick={() => assignTo(abi.key)}
-                        disabled={pickedValue == null}
-                        aria-label={`${abilityLabel(abi.key)} (${abilityShort(abi.key)}) — ${
-                          value != null
-                            ? `${value}, ${formatModifier(abilityModifier(value))}`
-                            : t('create.poser.ici')
-                        }`}
-                        className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60 ${
-                          value != null
-                            ? 'border-blood-300 bg-blood-50'
-                            : 'border-dashed border-parchment-300 bg-parchment-50 hover:border-blood-400'
-                        }`}
-                      >
-                        <span className="min-w-0 flex-1 text-sm font-medium text-ink-800">
-                          {abilityLabel(abi.key)}
-                          <span className="ml-1.5 text-xs font-normal text-ink-400">
-                            {abilityShort(abi.key)}
-                          </span>
-                        </span>
-                        {value != null ? (
-                          <>
-                            <span className="font-display text-lg font-bold tabular-nums text-ink-900">
-                              {value}
-                            </span>
-                            <span className="w-8 text-right text-sm tabular-nums text-ink-500">
-                              {formatModifier(abilityModifier(value))}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-sm text-ink-300">
-                            {t('create.poser.ici.tirets')}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    className="btn-ghost text-sm text-ink-500"
-                    onClick={resetScores}
-                  >
-                    {t('create.reinitialiser')}
-                  </button>
-                </div>
-                {!abilitiesComplete && (
-                  <p className="text-xs text-ink-400">
-                    {t('create.pose.les.6.scores.pour.continuer')}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          <AbilitiesStep
+            t={t}
+            freeMode={freeMode}
+            setFreeMode={setFreeMode}
+            freeScores={freeScores}
+            setFreeScores={setFreeScores}
+            pool={pool}
+            pickedValue={pickedValue}
+            setPickedValue={setPickedValue}
+            assigned={assigned}
+            assignTo={assignTo}
+            resetScores={resetScores}
+            abilitiesComplete={abilitiesComplete}
+          />
         )}
 
         {/* VI — Maîtrises */}
         {step === 5 && (
-          <div className="space-y-4">
-            <div className="card space-y-3 p-4 sm:p-5">
-              <h3 className="section-title text-base">
-                {t('create.competences.n.au.choix', { count: skillChoice.count })}
-                <span className="ml-2 font-body text-sm font-normal tabular-nums text-ink-400">
-                  {skills.length}/{skillChoice.count}
-                </span>
-              </h3>
-              <p className="text-xs text-ink-400">
-                {skillChoice.anySkill
-                  ? t('create.cette.classe.choisit.librement')
-                  : t('create.parmi.la.liste.de.la.classe')}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {(skillChoice.anySkill ? DND_SKILLS.map((s) => s.key) : skillChoice.skills).map(
-                  (key) => {
-                    const label = skillInfoLabel(
-                      DND_SKILLS.find((s) => s.key === key) ?? { key, label: key },
-                    );
-                    const on = skills.includes(key);
-                    const full = skills.length >= skillChoice.count;
-                    return (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => toggleSkill(key)}
-                        aria-pressed={on}
-                        aria-disabled={!on && full}
-                        className={`min-h-[2.5rem] rounded-full border px-3 py-1.5 text-sm transition-colors ${
-                          on
-                            ? 'border-blood-300 bg-blood-50 text-ink-700'
-                            : full
-                              ? 'border-parchment-200 bg-parchment-100 text-ink-300'
-                              : 'border-parchment-200 bg-parchment-50 text-ink-500 hover:border-blood-400'
-                        }`}
-                      >
-                        {on && <span className="mr-1 text-xs text-blood-500">●</span>}
-                        {label}
-                      </button>
-                    );
-                  },
-                )}
-              </div>
-              {skills.length >= skillChoice.count && (
-                <p className="text-xs text-ink-400">
-                  {t('create.plafond.atteint.touche.une.competence.pour')}
-                </p>
-              )}
-            </div>
-
-            <div className="card space-y-3 p-4 sm:p-5">
-              <h3 className="section-title text-base">{t('create.langues')}</h3>
-              <p className="text-xs text-ink-400">{t('create.ajoute.celles.que.t.offrent.ton')}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[...DND_LANGUAGES, ...customLangs].map((lang) => {
-                  const on = langs.includes(lang);
-                  return (
-                    <button
-                      type="button"
-                      key={lang}
-                      onClick={() => toggleLang(lang)}
-                      aria-pressed={on}
-                      className={`min-h-[2.5rem] rounded-full border px-3 py-1.5 text-sm transition-colors ${
-                        on
-                          ? 'border-blood-300 bg-blood-50 text-ink-700'
-                          : 'border-parchment-200 bg-parchment-50 text-ink-500 hover:border-blood-400'
-                      }`}
-                    >
-                      {on && <span className="mr-1 text-xs text-blood-500">●</span>}
-                      {languageLabel(lang)}
-                    </button>
-                  );
-                })}
-              </div>
-              <form onSubmit={addCustomLang} className="flex gap-2">
-                <label htmlFor="create-new-language" className="sr-only">
-                  {t('create.nouvelle.langue')}
-                </label>
-                <input
-                  id="create-new-language"
-                  value={newLang}
-                  onChange={(e) => setNewLang(e.target.value)}
-                  placeholder={t('create.autre.langue')}
-                  maxLength={40}
-                  className="flex-1 rounded-lg border border-parchment-200 bg-parchment-50 px-3 py-2 text-sm text-ink-700 placeholder:text-ink-400"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg border border-parchment-200 bg-parchment-100 px-3 py-2 text-sm font-medium text-ink-600 hover:border-parchment-300"
-                >
-                  {t('create.ajouter')}
-                </button>
-              </form>
-            </div>
-          </div>
+          <SkillsStep
+            t={t}
+            skillChoice={skillChoice}
+            skills={skills}
+            toggleSkill={toggleSkill}
+            langs={langs}
+            toggleLang={toggleLang}
+            customLangs={customLangs}
+            addCustomLang={addCustomLang}
+            newLang={newLang}
+            setNewLang={setNewLang}
+          />
         )}
 
         {/* ✒ — Récapitulatif : l'entrée prête à s'encrer */}
         {step === RECAP && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              <StatTile
-                label={t('create.pv.max')}
-                value={String(maxHp)}
-                note={
-                  level > 1
-                    ? t('create.pv.note.multi', { level, hitDie })
-                    : t('create.pv.note.one', {
-                        hitDie,
-                        mod: formatModifier(abilityModifier(scores.constitution)),
-                      })
-                }
-              />
-              <StatTile label={t('create.ca')} value={String(acr.ac)} note={acr.source} />
-              <StatTile
-                label={t('create.vitesse')}
-                value={`${raceSpeedMeters(effectiveRace) ?? 9} m`}
-                note={
-                  raceSpeedMeters(effectiveRace) !== null
-                    ? t('create.vitesse.espece')
-                    : t('create.vitesse.note')
-                }
-              />
-            </div>
-
-            <div className="card space-y-2 p-4 sm:p-5">
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-ink-700">{t('create.classe')}</span>
-                <DotLeader />
-                <span className="text-sm text-ink-800">
-                  {effectiveClass
-                    ? `${classNameLabel(effectiveClass)} ${level}`
-                    : t('create.sans.classe')}
-                </span>
-              </div>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-ink-700">{t('create.espece')}</span>
-                <DotLeader />
-                <span className="text-sm text-ink-800">
-                  {effectiveRace ? raceInfo(effectiveRace).name : '—'}
-                </span>
-              </div>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-ink-700">
-                  {t('create.step.historique')}
-                </span>
-                <DotLeader />
-                <span className="text-sm text-ink-800">
-                  {effectiveBackground ? backgroundInfo(effectiveBackground).name : '—'}
-                </span>
-              </div>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-ink-700">{t('create.sauvegardes')}</span>
-                <DotLeader />
-                <span className="flex flex-wrap justify-end gap-1.5">
-                  {DND_ABILITIES.map((abi) => {
-                    const prof = cls?.savingThrows.includes(abi.key) ?? false;
-                    const total = abilityModifier(scores[abi.key]) + (prof ? profBonus : 0);
-                    return (
-                      <span
-                        key={abi.key}
-                        className={`rounded-md border px-1.5 py-0.5 text-xs tabular-nums ${
-                          prof
-                            ? 'border-blood-300 bg-blood-50 text-ink-700'
-                            : 'border-parchment-200 bg-parchment-50 text-ink-400'
-                        }`}
-                      >
-                        {prof && <span className="mr-0.5 text-[10px] text-blood-500">●</span>}
-                        {abilityShort(abi.key)} {formatModifier(total)}
-                      </span>
-                    );
-                  })}
-                </span>
-              </div>
-              <div className="flex items-center">
-                <span className="text-sm font-medium text-ink-700">{t('create.armes')}</span>
-                <DotLeader />
-                <span className="text-right text-sm text-ink-800">
-                  {weaponSummary(t, effectiveClass || null)}
-                </span>
-              </div>
-              {skills.length > 0 && (
-                <div className="flex items-center">
-                  <span className="shrink-0 text-sm font-medium text-ink-700">
-                    {t('create.competences')}
-                  </span>
-                  <DotLeader />
-                  <span className="flex flex-wrap justify-end gap-1.5">
-                    {skills.map((key) => (
-                      <span
-                        key={key}
-                        className="rounded-md border border-parchment-200 bg-parchment-50 px-1.5 py-0.5 text-xs text-ink-700"
-                      >
-                        {skillInfoLabel(
-                          DND_SKILLS.find((s) => s.key === key) ?? { key, label: key },
-                        )}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center">
-                <span className="shrink-0 text-sm font-medium text-ink-700">
-                  {t('create.langues')}
-                </span>
-                <DotLeader />
-                <span className="flex flex-wrap justify-end gap-1.5">
-                  {langs.length === 0 ? (
-                    <span className="text-sm text-ink-400">{t('create.aucune')}</span>
-                  ) : (
-                    langs.map((lang) => (
-                      <span
-                        key={lang}
-                        className="rounded-md border border-parchment-200 bg-parchment-50 px-1.5 py-0.5 text-xs text-ink-700"
-                      >
-                        {languageLabel(lang)}
-                      </span>
-                    ))
-                  )}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-center text-xs text-ink-400">
-              {t('create.l.equipement.et.les.sorts.t')}
-            </p>
-            {createError && (
-              <p role="alert" className="text-center text-sm text-red-700">
-                {createError}
-              </p>
-            )}
-          </div>
+          <RecapStep
+            t={t}
+            level={level}
+            hitDie={hitDie}
+            maxHp={maxHp}
+            scores={scores}
+            acr={acr}
+            effectiveClass={effectiveClass}
+            effectiveRace={effectiveRace}
+            effectiveBackground={effectiveBackground}
+            cls={cls}
+            profBonus={profBonus}
+            skills={skills}
+            langs={langs}
+            createError={createError}
+          />
         )}
       </div>
 

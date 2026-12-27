@@ -12,9 +12,6 @@
     "apps/web/src/components/ItemImageViewer.tsx": {
       "lines": 1619
     },
-    "apps/web/src/pages/CharacterCreatePage.tsx": {
-      "lines": 957
-    },
     "apps/web/src/pages/CharacterFeaturesTab.tsx": {
       "lines": 780
     },
