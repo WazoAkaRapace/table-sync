@@ -401,4 +401,97 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
     await expect(page.getByRole('listitem').filter({ hasText: MONSTER_NAME })).toHaveCount(0);
     expect(created.slug.startsWith('custom-')).toBe(true);
   });
+
+  gmTest(
+    'le bloc de stats d’un monstre sans modificateur ne porte aucun « 0 »',
+    async ({ page }) => {
+      // Régression (captures 38–39, 2026-12) : un monstre ENREGISTRÉ sans
+      // vulnérabilité, résistance ni immunité revient du serveur avec ses quatre
+      // listes PRÉSENTES mais vides — et le bloc de stats rendait un « 0 »
+      // littéral entre l'en-tête et les capacités (un `length ||` nu : React
+      // rend le nombre 0, contrairement à false / null / undefined). L'aperçu du
+      // formulaire ne le montrait pas : lui vide ces listes en null.
+      const BARE_NAME = 'Sentinelle de pierre muette';
+      const auth = { authorization: `Bearer ${seed().gm.token}` };
+      const create = await fetch(`${API_BASE}/api/parties/${seed().partyId}/monsters`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...auth },
+        body: JSON.stringify({
+          nameFr: BARE_NAME,
+          armorClass: 16,
+          hitPoints: 30,
+          challengeRating: 0,
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!create.ok) throw new Error(`création « ${BARE_NAME} » → ${create.status}`);
+      const slug = ((await create.json()) as { monster: { slug: string } }).monster.slug;
+      // Le monstre existe : TOUT ce qui suit vit sous le nettoyage — une reprise
+      // (retries) ne laisse jamais de doublon derrière elle, et le slug vient de
+      // la réponse plutôt que d'une recherche par nom.
+      let encId: number | undefined;
+      let deleted: Response | undefined;
+      try {
+        // État servi : la condition du bug — quatre listes vides, jamais null.
+        const served = await fetch(`${API_BASE}/api/monsters/${slug}`, {
+          headers: auth,
+          signal: AbortSignal.timeout(5000),
+        });
+        expect(served.ok).toBe(true);
+        const bare = (await served.json()).monster;
+        expect(bare.damageVulnerabilities).toEqual([]);
+        expect(bare.damageResistances).toEqual([]);
+        expect(bare.damageImmunities).toEqual([]);
+        expect(bare.conditionImmunities).toEqual([]);
+
+        // Sa propre rencontre (jamais la seedée), le monstre seul sur le banc.
+        encId = await createEncounter('Sanctuaire muet', seed().gm.token);
+        const add = await fetch(`${API_BASE}/api/encounters/${encId}/combatants/monster`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...auth },
+          body: JSON.stringify({ monsterSlug: slug, count: 1 }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!add.ok) throw new Error(`ajout en rencontre → ${add.status}`);
+
+        await page.goto(`/party/${seed().partyId}/combat?enc=${encId}`);
+        // Seul dans sa rencontre : nom nu dans le rail.
+        await page
+          .getByRole('button', { name: new RegExp(`^${BARE_NAME},`) })
+          .first()
+          .click();
+        await page.getByRole('button', { name: 'Stats' }).first().click();
+        await expect(page.getByText('Monstre de la table').first()).toBeVisible();
+        // Le corps du bloc de stats ne porte AUCUN nœud texte direct : tout y
+        // vit dans un élément enfant. (null = repère introuvable : le test rate
+        // fort plutôt que de passer à vide.)
+        const bareText = await page
+          .getByText('Puissance', { exact: true })
+          .first()
+          .evaluate((label) => {
+            const body = label.closest('div.space-y-4');
+            if (!body) return null;
+            return [...body.childNodes].some(
+              (n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '',
+            );
+          });
+        expect(bareText).toBe(false);
+      } finally {
+        // La spec relâche ce qu'elle a dressé : rencontre close (si elle a pu
+        // naître), monstre retiré — chacun tenté quoi qu'il arrive de l'autre.
+        try {
+          if (encId !== undefined) {
+            await patchEncounter(encId, { status: 'ended' }, seed().gm.token);
+          }
+        } finally {
+          deleted = await fetch(`${API_BASE}/api/monsters/${slug}`, {
+            method: 'DELETE',
+            headers: auth,
+            signal: AbortSignal.timeout(5000),
+          });
+        }
+      }
+      if (!deleted?.ok) throw new Error(`suppression « ${BARE_NAME} » → ${deleted?.status}`);
+    },
+  );
 });
