@@ -26,9 +26,6 @@
     },
     "apps/web/src/pages/CharacterFeaturesTab.tsx": {
       "lines": 780
-    },
-    "apps/web/src/pages/PartyPage.tsx": {
-      "lines": 721
     }
   }
 }
