@@ -435,10 +435,15 @@ export const MANIFEST: Manifest = {
    */
   knownUncovered: [
     'apps/api/src/routes/character-notes.ts',
+    'apps/web/src/components/GmaAssistantTab-parts.tsx',
     'apps/web/src/components/GmaAssistantTab.tsx',
     'apps/web/src/pages/CharacterCreatePage-lib.ts',
+    'apps/web/src/pages/CharacterCreatePage-parts.tsx',
+    'apps/web/src/pages/CharacterCreatePage-recap.tsx',
+    'apps/web/src/pages/CharacterCreatePage-steps.tsx',
     'apps/web/src/pages/CharacterCreatePage.tsx',
     'apps/web/src/pages/CharacterNotesTab.tsx',
+    'apps/web/src/pages/CharacterSkillsTab-parts.tsx',
     'apps/web/src/pages/CharacterSkillsTab.tsx',
     'apps/web/src/pages/ChroniclePage.tsx',
     'apps/web/src/pages/RegisterPage.tsx',
