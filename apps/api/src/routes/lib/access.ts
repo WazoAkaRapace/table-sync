@@ -71,7 +71,15 @@ export function getInventoryEditor(
 
 /** Régime d'accès exigé par la route (voir l'en-tête du module). */
 export type CharacterAccessMode =
-  | { access: 'member-visible' }
+  | {
+      access: 'member-visible';
+      /** 403 hors groupe — défaut « not a member » ; notes/correspondance
+       *  épinglent « Not a party member » (clé apiMsg distincte). */
+      notMemberMsg?: string;
+      /** 404 fiche cachée — défaut « character not found » (variante
+       *  majuscule « Character not found » épinglée ailleurs). */
+      notFoundMsg?: string;
+    }
   | {
       access: 'owner-or-gm';
       /** Message apiMsg du 403 quand l'appelant n'est ni owner ni MD. */
@@ -94,11 +102,11 @@ export function checkCharacterAccess(
 ): boolean {
   if (mode.access === 'member-visible') {
     if (!isPartyMember(char.party_id, userId)) {
-      reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      reply.code(403).send({ error: apiMsg(req, mode.notMemberMsg ?? 'not a member') });
       return false;
     }
     if (!characterVisibleTo(char, userId)) {
-      reply.code(404).send({ error: apiMsg(req, 'character not found') });
+      reply.code(404).send({ error: apiMsg(req, mode.notFoundMsg ?? 'character not found') });
       return false;
     }
     return true;
