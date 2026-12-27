@@ -21,9 +21,6 @@
     "apps/web/src/pages/CharacterInventoryPage.tsx": {
       "lines": 1905
     },
-    "apps/web/src/pages/CharacterSkillsTab.tsx": {
-      "lines": 861
-    },
     "apps/web/src/pages/CharacterSpellsTab.tsx": {
       "lines": 1947
     },
