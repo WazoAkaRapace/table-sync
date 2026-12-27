@@ -1154,7 +1154,10 @@ async function ensureCustomContent(c: ShotCtx): Promise<void> {
           },
         ],
         senses: S('perception passive 14', 'passive Perception 14'),
-        languages: ['commun'],
+        // Chaîne, comme le formulaire (monsterDraft) — le schéma TypeBox de la
+        // route n'accepte qu'une string nullable (un tableau → 400 masqué en
+        // « nom du monstre requis ») ; validateMonsterFields la découpe.
+        languages: 'commun',
       },
     );
     monster = created;
@@ -1602,14 +1605,15 @@ const SHOTS: { file: string; run: (c: ShotCtx) => Promise<void> }[] = [
       );
       await settle(page, 600);
       // Focus sur l'ogre via le rail d'initiative, puis bloc de stats amarré.
-      // Les monstres sont numérotés même seuls : le bouton s'appelle « Ogre 1 ».
+      // Un monstre SEUL porte son nom nu — le numéro n'existe que pour
+      // distinguer des frères (numberedCombatantLabels) : le bouton du rail
+      // s'appelle « Ogre, initiative 8, … ».
       await page
-        .getByRole('button', { name: /^Ogre 1,/ })
+        .getByRole('button', { name: /^Ogre,/ })
         .first()
         .click();
-      // La scène affiche un <h2> au nom du combattant focalisé — le rail le
-      // numérote « Ogre 1 » mais la scène titre un monstre seul « Ogre ». Le
-      // nom accessible du h2 embarque aussi le bouton « 👁 Masquer le nom »
+      // La scène affiche un <h2> au nom du combattant focalisé. Le nom
+      // accessible du h2 embarque aussi le bouton « 👁 Masquer le nom »
       // (GM + monstre) : on ancre sur le préfixe, jamais sur l'exactitude.
       await page.getByRole('heading', { name: /^Ogre/ }).waitFor({ timeout: 10_000 });
       await page.getByRole('button', { name: /Stats/ }).first().click();
@@ -1891,8 +1895,9 @@ const SHOTS: { file: string; run: (c: ShotCtx) => Promise<void> }[] = [
         );
         await settle(page, 600);
         await page.getByText(S('Tour suivant', 'Next turn')).first().waitFor({ timeout: 10_000 });
+        // Monstre seul : nom nu dans le rail (« Ogre, initiative 8, … »).
         await page
-          .getByRole('button', { name: /^Ogre 1,/ })
+          .getByRole('button', { name: /^Ogre,/ })
           .first()
           .click();
         // La scène titre l'ogre d'un <h2> dont le nom accessible embarque le
@@ -2350,11 +2355,12 @@ const SHOTS: { file: string; run: (c: ShotCtx) => Promise<void> }[] = [
         );
         await settle(page, 600);
         await page.getByText(S('Tour suivant', 'Next turn')).first().waitFor({ timeout: 10_000 });
-        // Le rail numérote même une créature seule : « Rôdeur batiri à
-        // plumes 1 » — ancre sur le préfixe, jamais sur l'exactitude.
+        // Créature SEULE dans sa rencontre : nom nu dans le rail (« Rôdeur
+        // batiri à plumes, initiative 13, … ») — ancre sur le préfixe, jamais
+        // sur l'exactitude.
         await page
           .getByRole('button', {
-            name: new RegExp(`^${CUSTOM_MONSTER_NAME} 1,`),
+            name: new RegExp(`^${CUSTOM_MONSTER_NAME},`),
           })
           .first()
           .click();
