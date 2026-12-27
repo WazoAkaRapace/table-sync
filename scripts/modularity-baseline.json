@@ -33,9 +33,6 @@
     "apps/web/src/pages/DmNotebookPage.tsx": {
       "lines": 1017
     },
-    "apps/web/src/pages/GmDashboardPage.tsx": {
-      "lines": 1000
-    },
     "apps/web/src/pages/NpcPage.tsx": {
       "lines": 1995
     },
