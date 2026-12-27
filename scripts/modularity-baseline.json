@@ -9,9 +9,6 @@
     "apps/web/src/components/CharacterStateBand.tsx": {
       "lines": 1206
     },
-    "apps/web/src/pages/CharacterSkillsTab.tsx": {
-      "lines": 861
-    },
     "apps/web/src/components/GmaAssistantTab.tsx": {
       "lines": 817
     },
