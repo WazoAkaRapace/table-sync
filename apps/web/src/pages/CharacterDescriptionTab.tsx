@@ -39,6 +39,50 @@ interface Props {
 }
 
 // Fields that are simple text inputs
+/** Le bloc de champs en brouillon partagé des panneaux Apparence et
+ *  Personnalité — même grammaire : label, valeur draft, commit au blur ;
+ *  `multiline` passe de l'input au textarea. */
+function DraftFields({
+  fields,
+  drafts,
+  setDrafts,
+  commitField,
+  multiline = false,
+}: {
+  fields: Array<{ key: keyof Character; labelKey: string; placeholderKey?: string }>;
+  drafts: Partial<Record<keyof Character, string>>;
+  setDrafts: (
+    fn: (d: Partial<Record<keyof Character, string>>) => Partial<Record<keyof Character, string>>,
+  ) => void;
+  commitField: (key: keyof Character) => void;
+  multiline?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {fields.map((f) => (
+        <label key={f.key} className="block">
+          <span className="label">{t(f.labelKey)}</span>
+          {(() => {
+            const draftProps = {
+              value: drafts[f.key] ?? '',
+              placeholder: f.placeholderKey ? t(f.placeholderKey) : undefined,
+              onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                setDrafts((d) => ({ ...d, [f.key]: e.target.value })),
+              onBlur: () => commitField(f.key),
+            };
+            return multiline ? (
+              <textarea {...draftProps} className="input min-h-[60px] resize-y" />
+            ) : (
+              <input {...draftProps} type="text" className="input" />
+            );
+          })()}
+        </label>
+      ))}
+    </>
+  );
+}
+
 const PHYSICAL_FIELDS: Array<{ key: keyof Character; labelKey: string; placeholderKey?: string }> =
   [
     { key: 'alignment', labelKey: 'desc.alignement', placeholderKey: 'desc.alignement.ph' },
@@ -539,19 +583,12 @@ export default function CharacterDescriptionTab({ character, charId, onSaved, on
 
         {/* Physical attributes grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {PHYSICAL_FIELDS.map((f) => (
-            <label key={f.key} className="block">
-              <span className="label">{t(f.labelKey)}</span>
-              <input
-                type="text"
-                className="input"
-                value={drafts[f.key] ?? ''}
-                placeholder={f.placeholderKey ? t(f.placeholderKey) : undefined}
-                onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))}
-                onBlur={() => commitField(f.key)}
-              />
-            </label>
-          ))}
+          <DraftFields
+            fields={PHYSICAL_FIELDS}
+            drafts={drafts}
+            setDrafts={setDrafts}
+            commitField={commitField}
+          />
         </div>
 
         {/* Appearance textarea */}
@@ -570,18 +607,13 @@ export default function CharacterDescriptionTab({ character, charId, onSaved, on
       {/* Personality */}
       <Panel title={t('desc.personnalite')}>
         <div className="space-y-3">
-          {PERSONALITY_FIELDS.map((f) => (
-            <label key={f.key} className="block">
-              <span className="label">{t(f.labelKey)}</span>
-              <textarea
-                className="input min-h-[60px] resize-y"
-                value={drafts[f.key] ?? ''}
-                placeholder={f.placeholderKey ? t(f.placeholderKey) : undefined}
-                onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))}
-                onBlur={() => commitField(f.key)}
-              />
-            </label>
-          ))}
+          <DraftFields
+            multiline
+            fields={PERSONALITY_FIELDS}
+            drafts={drafts}
+            setDrafts={setDrafts}
+            commitField={commitField}
+          />
         </div>
       </Panel>
 

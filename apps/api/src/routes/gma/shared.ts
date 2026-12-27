@@ -10,7 +10,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
 import { cols } from '../../db/projections.ts';
 import { characters, partyGmaLinks, userGmaLinks, users } from '../../db/schema.ts';
-import { decryptSecret, GmaError, gmaCacheTtlMs } from '../../gma/client.ts';
+import { decryptSecret, GmaError, gmaCacheTtlMs, gmaErrorToResponse } from '../../gma/client.ts';
 import { bus } from '../../sync/bus.ts';
 import { attachCharacterClasses } from '../lib/character-classes.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
@@ -149,16 +149,9 @@ export function requireGmaMemberLink(
   reply: FastifyReply,
   partyIdRaw: string,
 ): GmaMemberLink | null {
-  const userId = requireUser(req, reply);
-  if (userId === null) return null;
-  const partyId = Number(partyIdRaw);
-  if (!isPartyMember(partyId, userId)) {
-    reply.code(403).send({
-      error: apiMsg(req, 'not a member'),
-      message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
-    });
-    return null;
-  }
+  const member = requireGmaPartyMember(req, reply, partyIdRaw);
+  if (member === null) return null;
+  const { userId, partyId } = member;
   const link = getPartyLink(partyId);
   if (!link) {
     reply.code(404).send({
@@ -340,4 +333,82 @@ export function mayEditNpcContent(npc: any, userId: number, gm: boolean): boolea
 export function appendedDescription(current: string | null, gmaText: string): string {
   const own = String(current ?? '').trim();
   return own ? `${own}\n\n${gmaText}` : gmaText;
+}
+
+/** Préambule « membre du groupe » des routes GMA hors lien (import direct de
+ *  PNJ, déliaison) : 401 implicite + 403 à DEUX champs (error + message FR).
+ *  Renvoie null après réponse envoyée — l'appelant fait `return`. */
+export function requireGmaPartyMember(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  partyIdRaw: string,
+): { userId: number; partyId: number } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const partyId = Number(partyIdRaw);
+  if (!isPartyMember(partyId, userId)) {
+    reply.code(403).send({
+      error: apiMsg(req, 'not a member'),
+      message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
+    });
+    return null;
+  }
+  return { userId, partyId };
+}
+
+/** La porte cache-first des ressources GMA (chronique, entités) : lit le
+ *  cache, juge la fraîcheur (ou rafraîchit sur demande MD), sync via la clé
+ *  du lien, dégrade en stale-on-error — et répond « gma » SEULEMENT si le
+ *  cache est vide (échec irréparable). Renvoie failed=true après réponse
+ *  envoyée — l'appelant fait `return`. */
+export async function gmaFreshRows<TRow extends Record<string, any>>(opts: {
+  req: FastifyRequest<{ Params: { partyId: string }; Querystring: { refresh?: string } }>;
+  reply: FastifyReply;
+  /** Le cache local de la ressource (lecture pure). */
+  cached: (partyId: number) => TRow[];
+  /** La sync GMA : renvoie le nouveau marqueur de fraîcheur. */
+  sync: (partyId: number, link: any, key: string) => Promise<string>;
+  /** La colonne fetched_at du lien pour cette ressource. */
+  fetchedAtKey: 'sessions_fetched_at' | 'entities_fetched_at';
+}): Promise<
+  | { failed: true }
+  | {
+      failed: false;
+      userId: number;
+      partyId: number;
+      link: any;
+      rows: TRow[];
+      stale: boolean;
+      fetchedAt: string | null;
+    }
+> {
+  const member = requireGmaMemberLink(opts.req, opts.reply, opts.req.params.partyId);
+  if (member === null) return { failed: true };
+  const { userId, partyId, link } = member;
+  let rows = opts.cached(partyId);
+  const wantRefresh = opts.req.query?.refresh === '1' && isPartyGM(partyId, userId);
+  let stale = false;
+  let fetchedAt: string | null = link[opts.fetchedAtKey] ?? null;
+  if (!isFresh(fetchedAt) || wantRefresh) {
+    const key = resolveLinkKey(link);
+    if (!key) {
+      // Expired/missing key: we can't vouch for freshness anymore — serve
+      // whatever cache we have, flagged (even an empty list: « fresh empty »
+      // would be a lie).
+      stale = true;
+    } else {
+      try {
+        fetchedAt = await opts.sync(partyId, link, key);
+        rows = opts.cached(partyId);
+      } catch (err) {
+        if (rows.length === 0) {
+          const { status, message } = gmaErrorToResponse(err);
+          opts.reply.code(status).send({ error: apiMsg(opts.req, 'gma'), message });
+          return { failed: true };
+        }
+        stale = true; // stale-on-error: keep the table reading
+      }
+    }
+  }
+  return { failed: false, userId, partyId, link, rows, stale, fetchedAt };
 }

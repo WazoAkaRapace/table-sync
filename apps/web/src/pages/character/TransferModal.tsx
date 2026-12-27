@@ -2,9 +2,9 @@ import type { InventoryEntry, StorageLocation } from '@table-sync/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
-import { EmptyState, LoadingSpinner, Modal, NumberField } from '../../components/ui';
+import { Modal, NumberField } from '../../components/ui';
+import { RecipientField, TransferGate } from '../../components/RecipientPicker';
 import { usePartyRecipients } from '../../usePartyRecipients';
-import { Glyph } from '../../components/Glyph';
 
 // ---------- Transfer modal ----------
 
@@ -70,35 +70,16 @@ export function TransferModal({
       onClose={onClose}
       title={t('transfert.transferer.itemname', { itemName: itemName })}
     >
-      {loadingParty ? (
-        <LoadingSpinner label={t('transfert.chargement.du.groupe')} />
-      ) : others.length === 0 ? (
-        <EmptyState
-          icon={<Glyph name="user" />}
-          title={t('transfert.aucun.autre.personnage')}
-          hint={t('transfert.aucun.destinataire.dans.ce.groupe')}
-        />
+      {loadingParty || others.length === 0 ? (
+        <TransferGate loadingParty={loadingParty} others={others} />
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="label" htmlFor="give-target">
-              Destinataire
-            </label>
-            <select
-              id="give-target"
-              className="input"
-              value={targetId ?? ''}
-              onChange={(e) => setTargetId(e.target.value === '' ? null : Number(e.target.value))}
-              required
-            >
-              <option value="">— Choisir —</option>
-              {others.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.ownerName})
-                </option>
-              ))}
-            </select>
-          </div>
+          <RecipientField
+            selectId="give-target"
+            others={others}
+            value={targetId}
+            onChange={setTargetId}
+          />
           <div>
             <label className="label" htmlFor="give-qty">
               {t('transfert.quantite.max', { maxQty })}
@@ -183,38 +164,19 @@ export function ContainerTransferModal({
       onClose={onClose}
       title={t('transfert.conteneur.transferer.itemname', { itemName: location.name })}
     >
-      {loadingParty ? (
-        <LoadingSpinner label={t('transfert.chargement.du.groupe')} />
-      ) : others.length === 0 ? (
-        <EmptyState
-          icon={<Glyph name="user" />}
-          title={t('transfert.aucun.autre.personnage')}
-          hint={t('transfert.aucun.destinataire.dans.ce.groupe')}
-        />
+      {loadingParty || others.length === 0 ? (
+        <TransferGate loadingParty={loadingParty} others={others} />
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <p className="text-sm text-ink-500">
             {t('transfert.conteneur.contenu', { count: contentCount })}
           </p>
-          <div>
-            <label className="label" htmlFor="give-container-target">
-              {t('transfert.destinataire')}
-            </label>
-            <select
-              id="give-container-target"
-              className="input"
-              value={targetId ?? ''}
-              onChange={(e) => setTargetId(e.target.value === '' ? null : Number(e.target.value))}
-              required
-            >
-              <option value="">— {t('transfert.choisir')} —</option>
-              {others.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.ownerName})
-                </option>
-              ))}
-            </select>
-          </div>
+          <RecipientField
+            selectId="give-container-target"
+            others={others}
+            value={targetId}
+            onChange={setTargetId}
+          />
           <button type="submit" disabled={!targetId || submitting} className="btn-primary w-full">
             {submitting ? t('transfert.transfert') : t('transfert.transferer')}
           </button>

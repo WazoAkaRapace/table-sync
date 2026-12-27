@@ -55,6 +55,36 @@ function requirePartyGM(partyId: number, req: FastifyRequest, reply: FastifyRepl
   return userId;
 }
 
+/** La ligne parties du ctx de route — 404 « party not found » sinon.
+ *  Renvoie null après réponse envoyée — l'appelant fait `return`. */
+function getPartyOr404(req: FastifyRequest, reply: FastifyReply, partyId: number): any {
+  const party = getDrizzle()
+    .select(cols(parties))
+    .from(parties)
+    .where(eq(parties.id, partyId))
+    .get() as any;
+  if (!party) reply.code(404).send({ error: apiMsg(req, 'party not found') });
+  return party;
+}
+
+/** Préambule des routes GM « :id/members/:userId » et « :id/bans/:userId » :
+ *  les deux ids de chemin + le garde GM. Renvoie null après réponse envoyée. */
+function gmTargetCtx(
+  req: FastifyRequest<{ Params: { id: string; userId: string } }>,
+  reply: FastifyReply,
+): {
+  partyId: number;
+  targetId: number;
+  userId: number;
+  drizzle: ReturnType<typeof getDrizzle>;
+} | null {
+  const partyId = Number(req.params.id);
+  const targetId = Number(req.params.userId);
+  const userId = requirePartyGM(partyId, req, reply);
+  if (userId === null) return null;
+  return { partyId, targetId, userId, drizzle: getDrizzle() };
+}
+
 export async function partyRoutes(app: FastifyInstance) {
   // ---------- List my parties ----------
   app.get('/parties', async (req: FastifyRequest, reply: FastifyReply) => {
@@ -170,13 +200,9 @@ export async function partyRoutes(app: FastifyInstance) {
       if (ctx === null) return;
       const { userId, partyId } = ctx;
 
+      const party = getPartyOr404(req, reply, partyId);
+      if (!party) return;
       const drizzle = getDrizzle();
-      const party = drizzle
-        .select(cols(parties))
-        .from(parties)
-        .where(eq(parties.id, partyId))
-        .get() as any;
-      if (!party) return reply.code(404).send({ error: apiMsg(req, 'party not found') });
 
       const members = drizzle
         .select({
@@ -339,12 +365,9 @@ export async function partyRoutes(app: FastifyInstance) {
     '/parties/:id/members/:userId',
     { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string; userId: string } }>, reply) => {
-      const partyId = Number(req.params.id);
-      const targetId = Number(req.params.userId);
-      const userId = requirePartyGM(partyId, req, reply);
-      if (userId === null) return;
-
-      const drizzle = getDrizzle();
+      const ctxG = gmTargetCtx(req, reply);
+      if (ctxG === null) return;
+      const { partyId, targetId, userId, drizzle } = ctxG;
       const target = getPartyTarget(req, reply, drizzle, partyId, targetId, 'cannot remove the GM');
       if (target === null) return;
 
@@ -411,12 +434,9 @@ export async function partyRoutes(app: FastifyInstance) {
     '/parties/:id/bans/:userId',
     { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string; userId: string } }>, reply) => {
-      const partyId = Number(req.params.id);
-      const targetId = Number(req.params.userId);
-      const userId = requirePartyGM(partyId, req, reply);
-      if (userId === null) return;
-
-      const drizzle = getDrizzle();
+      const ctxG = gmTargetCtx(req, reply);
+      if (ctxG === null) return;
+      const { partyId, targetId, userId, drizzle } = ctxG;
       const info = drizzle
         .delete(partyBans)
         .where(and(eq(partyBans.partyId, partyId), eq(partyBans.userId, targetId)))
@@ -514,13 +534,9 @@ export async function partyRoutes(app: FastifyInstance) {
       if (userId === null) return;
       const partyId = Number(req.params.id);
 
+      const party = getPartyOr404(req, reply, partyId);
+      if (!party) return;
       const drizzle = getDrizzle();
-      const party = drizzle
-        .select(cols(parties))
-        .from(parties)
-        .where(eq(parties.id, partyId))
-        .get() as any;
-      if (!party) return reply.code(404).send({ error: apiMsg(req, 'party not found') });
       if (!isPartyGM(partyId, userId))
         return reply.code(403).send({ error: apiMsg(req, 'GM only') });
 

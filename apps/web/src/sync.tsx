@@ -176,6 +176,20 @@ export function SyncProvider({ user, children }: { user: User | null; children: 
   // de `connect`, qui le référence à son tour).
   const reconnectRef = useRef<() => void>(() => {});
 
+  // Backoff + JITTER (×0,5–1,5) partagé des deux reprises (onclose WS, boot
+  // sans réseau) : après un restart serveur, toute la table ne doit pas
+  // frapper la poignée de main WS dans la même seconde.
+  const scheduleReconnect = useCallback(() => {
+    if (reconnectDelay.current < 10000) {
+      reconnectDelay.current = Math.min(reconnectDelay.current * 2, 10000);
+    }
+    const delay = reconnectDelay.current * (0.5 + Math.random());
+    setRetryAt(Date.now() + delay);
+    reconnectTimeout.current = setTimeout(() => {
+      reconnectRef.current();
+    }, delay);
+  }, [setRetryAt]);
+
   const dispatchToHandlers = useCallback((event: SyncEvent) => {
     for (const handler of handlersRef.current) {
       try {
@@ -300,23 +314,14 @@ export function SyncProvider({ user, children }: { user: User | null; children: 
         updateStatus('disconnected');
         wsRef.current = null;
         // Auto-reconnect with exponential backoff (1s → 2s → 4s → ... → 10s max)
-        // + JITTER (×0,5–1,5) : après un restart serveur, toute la table ne
-        // doit pas frapper la poignée de main WS dans la même seconde.
-        if (reconnectDelay.current < 10000) {
-          reconnectDelay.current = Math.min(reconnectDelay.current * 2, 10000);
-        }
-        const delay = reconnectDelay.current * (0.5 + Math.random());
-        setRetryAt(Date.now() + delay);
-        reconnectTimeout.current = setTimeout(() => {
-          reconnectRef.current();
-        }, delay);
+        scheduleReconnect();
       };
 
       ws.onerror = () => {
         // onclose will handle reconnect
       };
     },
-    [dispatchToHandlers, updateStatus, setRetryAt],
+    [dispatchToHandlers, updateStatus, setRetryAt, scheduleReconnect],
   );
 
   // (Re)connexion avec un jeton UTILISABLE : la poignée de main WS exige un
@@ -481,14 +486,7 @@ export function SyncProvider({ user, children }: { user: User | null; children: 
       if (connectedNow) return;
       void connectWithUsableToken().then((connected) => {
         if (connected || !localStorage.getItem('dnd-inv-user')) return;
-        if (reconnectDelay.current < 10000) {
-          reconnectDelay.current = Math.min(reconnectDelay.current * 2, 10000);
-        }
-        const delay = reconnectDelay.current * (0.5 + Math.random());
-        setRetryAt(Date.now() + delay);
-        reconnectTimeout.current = setTimeout(() => {
-          reconnectRef.current();
-        }, delay);
+        scheduleReconnect();
       });
     } else {
       if (wsRef.current) {
@@ -518,7 +516,14 @@ export function SyncProvider({ user, children }: { user: User | null; children: 
       }
       setRetryAt(null);
     };
-  }, [user, connectSyncIfUsable, connectWithUsableToken, updateStatus, setRetryAt]);
+  }, [
+    user,
+    connectSyncIfUsable,
+    connectWithUsableToken,
+    updateStatus,
+    setRetryAt,
+    scheduleReconnect,
+  ]);
 
   const subscribe = useCallback((handler: (event: SyncEvent) => void) => {
     handlersRef.current.add(handler);

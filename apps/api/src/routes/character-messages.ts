@@ -20,13 +20,14 @@ import type {
   UnreadMessages,
 } from '@table-sync/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { cols } from '../db/projections.ts';
 import { characterMessages, characters, partyMembers, users } from '../db/schema.ts';
 import { type PushPayload, type PushSendOptions, sendPushToUser } from '../push/send.ts';
 import { bus } from '../sync/bus.ts';
-import { characterVisibleTo, isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
+import { checkCharacterAccess } from './lib/access.ts';
+import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -170,13 +171,15 @@ function getThreadCharacter(
     reply.code(404).send({ error: apiMsg(req, 'Character not found') });
     return null;
   }
-  if (!isPartyMember(char.party_id, userId)) {
-    reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
-    return null;
-  }
-  // Hidden character: 404 for everyone but its owner and the GM
-  if (!characterVisibleTo(char, userId)) {
-    reply.code(404).send({ error: apiMsg(req, 'Character not found') });
+  // Membre + fiche visible — garde commune lib/access.ts (libellés « Not a
+  // party member » / « Character not found », épinglés par les tests).
+  if (
+    !checkCharacterAccess(req, reply, char, userId, {
+      access: 'member-visible',
+      notMemberMsg: 'Not a party member',
+      notFoundMsg: 'Character not found',
+    })
+  ) {
     return null;
   }
   // Secret: owner + GMs only — stricter than notes
@@ -187,16 +190,45 @@ function getThreadCharacter(
   return { char, drizzle };
 }
 
+/** Préambule partagé des routes du fil : requireUser + personnage du fil
+ *  (getThreadCharacter). Renvoie null après réponse envoyée — l'appelant
+ *  fait `return`. */
+/** Préambule « boîte de réception MD » : requireUser + garde membre
+ *  (« Not a party member », libellé propre à ce fichier). Renvoie null
+ *  après réponse envoyée — l'appelant fait `return`. */
+function inboxPartyCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+): { userId: number; partyId: number } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const partyId = Number((req.params as any).id);
+  if (!isPartyMember(partyId, userId)) {
+    reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    return null;
+  }
+  return { userId, partyId };
+}
+
+function threadCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+): { userId: number; charId: number; char: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const charId = Number((req.params as any).id);
+  const ctx = getThreadCharacter(req, reply, charId);
+  if (!ctx) return null;
+  return { userId, charId, ...ctx };
+}
+
 export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- The thread (owner + GMs) ----------
 
   app.get('/characters/:id/messages', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     const gmSet = new Set(getGMUserIds(drizzle, char.party_id));
     const rows = drizzle
@@ -224,12 +256,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   });
 
   app.post('/characters/:id/messages', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     const body = req.body as CreateMessagePayload;
     const text = body?.body?.trim();
@@ -271,12 +300,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
 
   // ---------- Mark the caller's side as read (idempotent) ----------
   app.post('/characters/:id/messages/read', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     // The caller's incoming side only: GM-sent for the owner, owner-sent for a GM
     const senderIsGM = char.owner_id === userId;
@@ -328,11 +354,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- GM inbox: one register entry per character thread ----------
 
   app.get('/parties/:id/message-threads', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const partyId = Number((req.params as any).id);
-    if (!isPartyMember(partyId, userId))
-      return reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    const ctxI = inboxPartyCtx(req, reply);
+    if (ctxI === null) return;
+    const { userId, partyId } = ctxI;
     if (!isPartyGM(partyId, userId)) return reply.code(403).send({ error: apiMsg(req, 'GM only') });
 
     const drizzle = getDrizzle();
@@ -395,11 +419,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- Caller-side unread counts (badges) ----------
 
   app.get('/parties/:id/messages/unread', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const partyId = Number((req.params as any).id);
-    if (!isPartyMember(partyId, userId))
-      return reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    const ctxI = inboxPartyCtx(req, reply);
+    if (ctxI === null) return;
+    const { userId, partyId } = ctxI;
 
     const drizzle = getDrizzle();
     const isGM = isPartyGM(partyId, userId);

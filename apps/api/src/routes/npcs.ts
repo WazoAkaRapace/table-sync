@@ -16,7 +16,8 @@ import { getDrizzle } from '../db/drizzle.ts';
 import { cols } from '../db/projections.ts';
 import { npcs, users } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
+import { isPartyGM, isPartyMember, partyMemberCtx, requireUser } from './lib/membership.ts';
+import { nextNpcSortOrder } from './lib/npc-order.ts';
 import { sendCachedJson } from './httpCache.ts';
 import { apiMsg } from './messages.ts';
 
@@ -71,16 +72,36 @@ function getNpcWithCreator(drizzle: ReturnType<typeof getDrizzle>, npcId: number
     .get();
 }
 
+/** Préambule « NPC par id » (PATCH/DELETE) : requireUser + fetch + 404 « NPC
+ *  not found ». Renvoie null après réponse envoyée — l'appelant fait
+ *  `return`. */
+function npcCtx(
+  req: FastifyRequest<{ Params: { npcId: string } }>,
+  reply: FastifyReply,
+): { userId: number; npc: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const drizzle = getDrizzle();
+  const npc = drizzle
+    .select(cols(npcs))
+    .from(npcs)
+    .where(eq(npcs.id, Number(req.params.npcId)))
+    .get() as any;
+  if (!npc) {
+    reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+    return null;
+  }
+  return { userId, npc, drizzle };
+}
+
 export async function npcRoutes(app: FastifyInstance) {
   // ---------- List NPCs visible to the requesting user ----------
   app.get(
     '/parties/:partyId/npcs',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
 
       const gm = isPartyGM(partyId, userId);
       const drizzle = getDrizzle();
@@ -118,11 +139,9 @@ export async function npcRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { partyId: string }; Body: CreateNpcPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
+      const ctx = partyMemberCtx(req, reply);
+      if (ctx === null) return;
+      const { userId, partyId } = ctx;
       const gm = isPartyGM(partyId, userId);
 
       const body = req.body || ({} as CreateNpcPayload);
@@ -130,14 +149,7 @@ export async function npcRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: apiMsg(req, 'name is required') });
 
       const drizzle = getDrizzle();
-      const maxOrder =
-        (
-          drizzle
-            .select({ m: sql<number | null>`max(${npcs.sortOrder})` })
-            .from(npcs)
-            .where(eq(npcs.partyId, partyId))
-            .get() as any
-        )?.m ?? 0;
+      const maxOrder = nextNpcSortOrder(drizzle, partyId);
 
       const { id } = drizzle
         .insert(npcs)
@@ -176,15 +188,9 @@ export async function npcRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { npcId: string }; Body: PatchNpcPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const npc = drizzle
-        .select(cols(npcs))
-        .from(npcs)
-        .where(eq(npcs.id, Number(req.params.npcId)))
-        .get() as any;
-      if (!npc) return reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+      const ctxP = npcCtx(req, reply);
+      if (ctxP === null) return;
+      const { userId, npc, drizzle } = ctxP;
 
       const gm = isPartyGM(npc.party_id, userId);
       // The sharing flags are the owner's alone — the GM keeps full control
@@ -249,15 +255,9 @@ export async function npcRoutes(app: FastifyInstance) {
   app.delete(
     '/npcs/:npcId',
     async (req: FastifyRequest<{ Params: { npcId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const npc = drizzle
-        .select(cols(npcs))
-        .from(npcs)
-        .where(eq(npcs.id, Number(req.params.npcId)))
-        .get() as any;
-      if (!npc) return reply.code(404).send({ error: apiMsg(req, 'NPC not found') });
+      const ctxP = npcCtx(req, reply);
+      if (ctxP === null) return;
+      const { userId, npc, drizzle } = ctxP;
 
       const gm = isPartyGM(npc.party_id, userId);
       if (npc.created_by !== userId && !gm) {

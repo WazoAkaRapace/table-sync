@@ -179,3 +179,21 @@ export function nextSort(
       .get() as any
   ).next;
 }
+
+/** Le patch de titre DM : valide « title is required » (≤ MAX_TITLE_LEN) et
+ *  pose values.title. Renvoie false après réponse 400 envoyée. */
+export function applyDmTitle(
+  body: { title?: unknown },
+  values: Record<string, unknown>,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): boolean {
+  if (body.title === undefined) return true;
+  const title = (body.title as string)?.trim();
+  if (!title || title.length > MAX_TITLE_LEN) {
+    reply.code(400).send({ error: apiMsg(req, 'title is required') });
+    return false;
+  }
+  values.title = title;
+  return true;
+}

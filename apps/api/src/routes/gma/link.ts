@@ -23,7 +23,7 @@ import {
 } from '../../db/schema.ts';
 import { gmaErrorToResponse, gmaListAll, gmaRequest } from '../../gma/client.ts';
 import { apiMsg } from '../messages.ts';
-import { isPartyMember, requireUser } from '../lib/membership.ts';
+import { requireUser } from '../lib/membership.ts';
 import {
   UUID_RE,
   decryptUserKey,
@@ -32,6 +32,7 @@ import {
   getUserKeyRow,
   requireGmaFreshKey,
   requireGmaLinked,
+  requireGmaPartyMember,
   requirePartyGM,
 } from './shared.ts';
 
@@ -41,15 +42,9 @@ export async function linkRoutes(app: FastifyInstance) {
   app.get(
     '/parties/:partyId/gma/link',
     async (req: FastifyRequest<{ Params: { partyId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const partyId = Number(req.params.partyId);
-      if (!isPartyMember(partyId, userId)) {
-        return reply.code(403).send({
-          error: apiMsg(req, 'not a member'),
-          message: apiMsg(req, 'Tu n’es pas membre de ce groupe.'),
-        });
-      }
+      const ctxM = requireGmaPartyMember(req, reply, req.params.partyId);
+      if (ctxM === null) return;
+      const { partyId } = ctxM;
       const link = getPartyLink(partyId);
       if (!link) return reply.send({ linked: false, campaign: null, accountOk: false });
       return reply.send({

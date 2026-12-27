@@ -14,7 +14,14 @@ import { dmQuests } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import { requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
-import { MAX_TITLE_LEN, getCampaignRowForGM, gmGuard, mapQuest, nextSort } from './shared.ts';
+import {
+  applyDmTitle,
+  getCampaignRowForGM,
+  gmGuard,
+  mapQuest,
+  MAX_TITLE_LEN,
+  nextSort,
+} from './shared.ts';
 
 export async function questsRoutes(app: FastifyInstance) {
   // ---------- Quests (lifecycle register) ----------
@@ -75,13 +82,7 @@ export async function questsRoutes(app: FastifyInstance) {
 
       const body = req.body || ({} as PatchDmQuestPayload);
       const values: Record<string, unknown> = {};
-      if (body.title !== undefined) {
-        const title = body.title?.trim();
-        if (!title || title.length > MAX_TITLE_LEN) {
-          return reply.code(400).send({ error: apiMsg(req, 'title is required') });
-        }
-        values.title = title;
-      }
+      if (!applyDmTitle(body, values, req, reply)) return;
       if (body.body !== undefined) {
         values.body = body.body === null ? null : String(body.body);
       }

@@ -31,18 +31,33 @@ import { apiMsg } from '../messages.ts';
 import { settleTurn, sortCombatants, type TurnPointer, type TurnSnapshot } from '../lib/turn.ts';
 import { mapCombatant, mapEncounter, notifyTurnPush } from './shared.ts';
 
+/** Préambule MD des routes de tour (next/prev) : rencontre chargée + garde
+ *  MD (« Réservé au MD »). Renvoie null après réponse envoyée — l'appelant
+ *  fait `return`. */
+function gmTurnCtx(
+  req: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+): { userId: number; enc: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const ctx = loadTurnEncounter(req, reply);
+  if (ctx === null) return null;
+  const { userId, enc } = ctx;
+  const drizzle = getDrizzle();
+  if (!isPartyGM(enc.partyId, userId)) {
+    reply.code(403).send({ error: apiMsg(req, 'Réservé au MD') });
+    return null;
+  }
+  return { userId, enc, drizzle };
+}
+
 export async function turnRoutes(app: FastifyInstance) {
   // ===== Next turn (GM only): advance turnIndex, handle round wrap + condition expiry =====
   app.post(
     '/encounters/:id/next-turn',
     { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const ctx = loadTurnEncounter(req, reply);
-      if (ctx === null) return;
-      const { userId, enc } = ctx;
-      const drizzle = getDrizzle();
-      if (!isPartyGM(enc.partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'Réservé au MD') });
+      const ctxG = gmTurnCtx(req, reply);
+      if (ctxG === null) return;
+      const { userId, enc, drizzle } = ctxG;
 
       // Une rencontre terminée n'avance plus (setup reste accepté : c'est le démarrage).
       if (enc.status === 'ended')
@@ -165,12 +180,9 @@ export async function turnRoutes(app: FastifyInstance) {
     '/encounters/:id/prev-turn',
     { schema: { body: NoBody } },
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const ctx = loadTurnEncounter(req, reply);
-      if (ctx === null) return;
-      const { userId, enc } = ctx;
-      const drizzle = getDrizzle();
-      if (!isPartyGM(enc.partyId, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'Réservé au MD') });
+      const ctxG = gmTurnCtx(req, reply);
+      if (ctxG === null) return;
+      const { userId, enc, drizzle } = ctxG;
       if (enc.status !== 'active')
         return reply.code(400).send({ error: apiMsg(req, 'Combat non actif') });
 

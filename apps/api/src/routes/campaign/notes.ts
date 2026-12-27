@@ -14,7 +14,14 @@ import { dmNotes } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import { requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
-import { MAX_TITLE_LEN, getCampaignRowForGM, gmGuard, mapNote, nextSort } from './shared.ts';
+import {
+  applyDmTitle,
+  getCampaignRowForGM,
+  gmGuard,
+  mapNote,
+  MAX_TITLE_LEN,
+  nextSort,
+} from './shared.ts';
 
 export async function notesRoutes(app: FastifyInstance) {
   // ---------- Notes (grammar of character notes, party-scoped) ----------
@@ -64,13 +71,7 @@ export async function notesRoutes(app: FastifyInstance) {
 
       const body = req.body || ({} as PatchDmNotePayload);
       const values: Record<string, unknown> = {};
-      if (body.title !== undefined) {
-        const title = body.title?.trim();
-        if (!title || title.length > MAX_TITLE_LEN) {
-          return reply.code(400).send({ error: apiMsg(req, 'title is required') });
-        }
-        values.title = title;
-      }
+      if (!applyDmTitle(body, values, req, reply)) return;
       if (body.content !== undefined) {
         values.content = body.content === null ? null : String(body.content);
       }
