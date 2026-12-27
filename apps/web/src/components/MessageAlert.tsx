@@ -7,10 +7,10 @@
  * que la ligne Agir au moment où le tour devient tien.
  */
 
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Glyph } from './Glyph';
+import { FloatingBanner } from './ui';
 
 export interface MessageAlertPayload {
   partyId: number;
@@ -39,12 +39,8 @@ export default function MessageAlert({
     );
   };
 
-  return createPortal(
-    <div
-      id="message-alert"
-      className="band-rise fixed top-[calc(var(--app-header-h)+env(safe-area-inset-top)+0.5rem)] left-1/2 z-50 w-[min(92vw,26rem)] -translate-x-1/2"
-      role="status"
-    >
+  return (
+    <FloatingBanner id="message-alert" role="status">
       <div className="rounded-xl border-2 border-ink-700 bg-parchment-50/95 p-3 shadow-xl backdrop-blur-sm">
         <div className="flex items-center gap-2.5">
           <span className="text-xl leading-none" aria-hidden="true">
@@ -69,7 +65,6 @@ export default function MessageAlert({
           {t('msgs.ouvrir')}
         </button>
       </div>
-    </div>,
-    document.body,
+    </FloatingBanner>
   );
 }

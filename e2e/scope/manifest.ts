@@ -235,6 +235,13 @@ export const MANIFEST: Manifest = {
       api: [COMBAT_API],
     },
 
+    // — Contrat overlay (kit components/ui) : feuille md + modale —
+    'overlay-system.spec.ts': {
+      sheet: ['pages/CharacterStatsTab.tsx', 'pages/CharacterSpellsTab.tsx'],
+      web: ['components/ui'],
+      api: ['characters/sheet.ts'],
+    },
+
     // — Inventaire, bourse, rangements, illustrations —
     'inventory.spec.ts': {
       sheet: [SHELL],

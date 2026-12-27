@@ -45,6 +45,7 @@
     "check:duplication": "tsx scripts/check-duplication.ts",
     "check:duplication:report": "tsx scripts/check-duplication.ts --report",
     "check:validation": "tsx scripts/check-validation.ts",
+    "check:ui-overlays": "tsx scripts/check-ui-overlays.ts",
     "typecheck:api": "tsc -p apps/api/tsconfig.typecheck.json"
   },
   "devDependencies": {

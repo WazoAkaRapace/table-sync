@@ -32,7 +32,7 @@ import { useTranslation } from 'react-i18next';
 import api, { itemImageUrl, useAccessJwt } from '../api';
 import { Glyph } from './Glyph';
 import { STAMPS, type StampKey, stampUrl } from './stamps';
-import { ConfirmButton } from './ui';
+import { ConfirmButton, useBodyScrollLock } from './ui';
 
 // ---------- Vignette en châssis (panneau déplié) ----------
 
@@ -448,12 +448,12 @@ export function ItemImageViewer({
     return { x: rect.left + nx * rect.width, y: rect.top + ny * rect.height };
   };
 
-  // Focus + scroll lock + Échap + piège Tab (chrome annotation focusable).
+  // Focus + scroll lock (hook partagé, empilable) + Échap + piège Tab
+  // (chrome annotation focusable).
+  useBodyScrollLock(true);
   useEffect(() => {
     previousFocus.current = document.activeElement as HTMLElement | null;
     closeBtnRef.current?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -484,7 +484,6 @@ export function ItemImageViewer({
     document.addEventListener('keydown', handleKey, true);
     return () => {
       document.removeEventListener('keydown', handleKey, true);
-      document.body.style.overflow = prevOverflow;
       previousFocus.current?.focus();
     };
   }, []);

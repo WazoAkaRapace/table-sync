@@ -12,12 +12,11 @@ import {
   spellSaveDC,
 } from '@table-sync/shared';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { damageType } from '../i18n/labels';
 import { defToEffect, effectModLabel, isTargetableAcSpell, previewAc } from '../spellEffects';
 import { Glyph } from './Glyph';
-import { Chip } from './ui';
+import { Chip, Modal } from './ui';
 import TargetPickerSheet, { type CastTarget } from './TargetPickerSheet';
 import type { CastSpellSheetProps } from './CastSpellSheet-parts';
 
@@ -158,19 +157,6 @@ export default function CastSpellSheet({
   const selectedMember =
     target.kind === 'character' ? (otherTargets.find((m) => m.id === target.id) ?? null) : null;
 
-  // Same dialog contract as BottomSheet: Escape closes, body scroll locks.
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = '';
-    };
-  }, [onClose]);
-
   const concConflict = spell.concentration && concentrating;
 
   // ---------- Annonce CA (effets de sort v1 + ciblage v2) ----------
@@ -235,19 +221,15 @@ export default function CastSpellSheet({
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="card overlay-sheet w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-4 sheet-enter max-h-[88vh] overflow-y-auto overscroll-contain"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('cast.lancer.spell.name', { spell_name: spell.name })}
-      >
-        <div className="flex items-start justify-between gap-2 mb-3">
+  return (
+    <>
+      {/* Fenêtre du contrat partagé (Modal du kit) : scrim fondu, placement
+          bas→centre, Échap + scroll-lock + focus trap portés par le kit. */}
+      <Modal
+        open
+        onClose={onClose}
+        title={t('cast.lancer.spell.name', { spell_name: spell.name })}
+        header={
           <div>
             <h3 className="section-title">
               <Glyph name="spark" /> {spell.name}
@@ -270,16 +252,8 @@ export default function CastSpellSheet({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-ink-400 hover:text-ink-700 text-lg leading-none px-1"
-            aria-label={t('cast.fermer')}
-          >
-            <Glyph name="close" />
-          </button>
-        </div>
-
+        }
+      >
         {concConflict && (
           <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 mb-3 text-sm text-amber-900">
             <p className="font-semibold">{t('cast.concentration.en.cours')}</p>
@@ -655,24 +629,24 @@ export default function CastSpellSheet({
             <span className="font-normal text-purple-500">{t('cast.sans.emplacement')}</span>
           </button>
         )}
+      </Modal>
 
-        {/* Picker de cible (v2) — BottomSheet portaled DEUXIÈME niveau :
-            « Moi » épinglé, membres non cachés, « Autre… » à nom libre. */}
-        {isTargetable && (
-          <TargetPickerSheet
-            open={pickerOpen}
-            onClose={() => setPickerOpen(false)}
-            spellName={spell.name}
-            selfName={character?.name ?? ''}
-            selfMeta={null}
-            selfPortraitUrl={character?.portraitUrl ?? null}
-            members={otherTargets}
-            selected={target}
-            onSelect={setTarget}
-          />
-        )}
-      </div>
-    </div>,
-    document.body,
+      {/* Picker de cible (v2) — BottomSheet portaled DEUXIÈME niveau :
+          « Moi » épinglé, membres non cachés, « Autre… » à nom libre.
+          Sibling du Modal : les deux portals s'empilent, le picker au-dessus. */}
+      {isTargetable && (
+        <TargetPickerSheet
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          spellName={spell.name}
+          selfName={character?.name ?? ''}
+          selfMeta={null}
+          selfPortraitUrl={character?.portraitUrl ?? null}
+          members={otherTargets}
+          selected={target}
+          onSelect={setTarget}
+        />
+      )}
+    </>
   );
 }

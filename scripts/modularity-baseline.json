@@ -1,22 +1,19 @@
 {
   "files": {
     "apps/api/src/routes/auth.ts": {
-      "lines": 806
+      "lines": 805
     },
     "apps/web/src/components/CharacterStateBand.tsx": {
-      "lines": 1236
+      "lines": 1206
     },
     "apps/web/src/components/GmaAssistantTab.tsx": {
       "lines": 817
     },
     "apps/web/src/components/ItemImageViewer.tsx": {
-      "lines": 1627
-    },
-    "apps/web/src/components/ui.tsx": {
-      "lines": 1156
+      "lines": 1619
     },
     "apps/web/src/pages/CharacterCreatePage.tsx": {
-      "lines": 985
+      "lines": 957
     },
     "apps/web/src/pages/CharacterFeaturesTab.tsx": {
       "lines": 780
@@ -25,28 +22,28 @@
       "lines": 1905
     },
     "apps/web/src/pages/CharacterSkillsTab.tsx": {
-      "lines": 882
+      "lines": 861
     },
     "apps/web/src/pages/CharacterSpellsTab.tsx": {
-      "lines": 1969
+      "lines": 1947
     },
     "apps/web/src/pages/CombatPage.tsx": {
-      "lines": 2046
+      "lines": 1895
     },
     "apps/web/src/pages/DmNotebookPage.tsx": {
-      "lines": 1115
+      "lines": 1017
     },
     "apps/web/src/pages/GmDashboardPage.tsx": {
-      "lines": 1426
+      "lines": 1000
     },
     "apps/web/src/pages/NpcPage.tsx": {
-      "lines": 2053
+      "lines": 1995
     },
     "apps/web/src/pages/PartyPage.tsx": {
-      "lines": 793
+      "lines": 721
     },
     "apps/web/src/pages/character/SurvivalPanel.tsx": {
-      "lines": 1999
+      "lines": 1822
     }
   }
 }

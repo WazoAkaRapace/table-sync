@@ -3,6 +3,19 @@
     "version": null,
     "sha": null,
     "date": "2026-12-26",
+    "title": "fenêtres d'un même tenant",
+    "items": [
+      "Toutes les fenêtres de l'app s'ouvrent désormais avec la même animation.",
+      "Sur grand écran, le bloc de stats d'un monstre se place au centre comme les autres fenêtres.",
+      "Les feuilles de détail (sorts, traits, portage) se centrent aussi sur grand écran.",
+      "L'alerte de concentration arrive maintenant avec la même entrée douce que les autres bannières.",
+      "L'intérieur d'une fenêtre capture la tabulation et la rend au départ à la fermeture."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-26",
     "title": "petits écrans et champs muets",
     "items": [
       "Le débordement d'un objet imprégné au nom long est corrigé.",

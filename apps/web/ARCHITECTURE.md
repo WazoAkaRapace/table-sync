@@ -28,7 +28,7 @@ apps/web/
 │   ├── utils.ts        toRoman, formatCreated, parseSqliteDate (toujours pour les dates !)
 │   ├── pages/          Une page par route (toutes lazy dans App.tsx)
 │   │   └── character/  Sous-composants de l'onglet Inventaire (lignes, bourse, transfert…)
-│   └── components/     Composants partagés (ui.tsx = le kit)
+│   └── components/     Composants partagés (ui/ = le kit)
 └── public/             manifest.json, sw.js, icônes, polices (assets/fonts/cinzel-var.woff2)
 ```
 
@@ -47,15 +47,29 @@ apps/web/
   trop volumineux pour rester dans le fichier page, trop lié à l'onglet
   pour être « partagé ».
 
-## Le kit partagé — `components/ui.tsx`
+## Le kit partagé — `components/ui/` (barrel : `components/ui`)
 
 Tout contrôle générique vit ici ; une page ne redéploie pas une variante
-locale avant d'avoir vérifié que le kit ne la couvre pas.
+locale avant d'avoir vérifié que le kit ne la couvre pas. Le dossier est
+organisé par famille : `overlay.tsx` (fenêtres), `display.tsx` (surfaces de
+lecture), `controls.tsx` (entrées et boutons), `feedback.tsx` (états, toasts),
+`skeletons.tsx` (fantômes), `banner.tsx` (bannières flottantes) ;
+`ui-parts.tsx` (pastilles d'objet) reste voisin, re-exporté par le barrel.
+
+**Le contrat overlay (gate `check:ui-overlays`)** — une primitive interne
+`Overlay` porte TOUTE la mécanique de fenêtre : portal `document.body`, scrim
+fondu (`modal-scrim`), panneau `.overlay-sheet` animé, Échap, scroll-lock
+empilable (`useBodyScrollLock`), focus trap, restore du focus, croix 44 px,
+placement mobile-bas → desktop. `Modal` et `BottomSheet` en sont les DEUX
+variantes publiques — une nouvelle surface d'overlay passe par l'une d'elles,
+jamais par un portal fait main :
 
 | Export | Rôle |
 |---|---|
-| `Modal` | dialogue centré/feuille, focus trap + Échap + restore focus |
-| `BottomSheet` | feuille mobile portaled (`size`, `mobileOnly`, `footer`) |
+| `Modal` | dialogue : carte du bas sur mobile, **centrée sur desktop** ; `header` pour un en-tête riche (la croix reste celle du kit) |
+| `BottomSheet` | feuille portaled (`size` md = centrée sur desktop comme `Modal`, lg = feuille de travail ancrée en bas ; `mobileOnly`, `footer`, `bodyClassName`, `header`) |
+| `FloatingBanner` | coquille des bannières sous l'en-tête (portal + `band-rise` + `z`/`role`) — concentration, courrier, PWA |
+| `useBodyScrollLock` | verrou de scroll empilable (restore l'état précédent à la fermeture) |
 | `Fab` | bouton d'action flottant `+` (`raised`, `dataTuto`) |
 | `HpBar` | barre de PV unifiée (paliers, PV temporaires, `size`, `showText`) |
 | `Chip` | pastille de stat teintée (`tone`, `soft`, `title`) |
@@ -67,6 +81,11 @@ locale avant d'avoir vérifié que le kit ne la couvre pas.
 | `TabButton` | onglet interne souligné sang |
 | `ConfirmButton` | suppression en deux temps (armé 4 s, `pulse-warn`) |
 | `Toast` / `ToastStack` | retours d'action `aria-live` |
+
+Familles hors kit déclarées dans `scripts/check-ui-overlays.ts` (shrink-only,
+avec leur raison) : la visionneuse d'images (`ItemImageViewer`, plein écran),
+le widget de combat (portale dans le slot d'en-tête de Nav), le scrim du dial
+du dock mobile.
 
 Les composants « de bande » (`CharacterStateBand`, `CombatWidget`) vivent
 dans leurs propres fichiers : gros, à un seul site d'usage chacun.
