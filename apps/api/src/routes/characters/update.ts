@@ -29,7 +29,7 @@ import { getCharacterWithOwnerById, requireCharacterAccess } from '../lib/access
 // Import hérité du monolithe (R4_LEGACY, shrink-only) : miroir CA des effets de sort.
 import { activeAcEffectsOf, mirrorAcToCombatants } from '../character-spell-effects.ts';
 import { apiMsg } from '../messages.ts';
-import { activePlayerCombatants } from './sheet.ts';
+import { activePlayerCombatants } from '../lib/combatants.ts';
 import { applyLegacyClassFields } from './classes.ts';
 
 export async function characterUpdateRoutes(app: FastifyInstance) {

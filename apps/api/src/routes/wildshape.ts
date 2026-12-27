@@ -16,7 +16,7 @@ import {
   wildShapeCanSwim,
   wildShapeMaxCR,
 } from '@table-sync/shared';
-import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb } from '../db/index.ts';
@@ -25,7 +25,6 @@ import {
   characterClasses,
   characters,
   combatants,
-  encounters,
   inventory,
   items,
   monsters,
@@ -33,6 +32,7 @@ import {
 import { bus } from '../sync/bus.ts';
 import { activeAcEffectsOf } from './character-spell-effects.ts';
 import { isPartyGM, requireUser } from './lib/membership.ts';
+import { activePlayerCombatants } from './lib/combatants.ts';
 import { langFromReq, pickLocalized } from './lang.ts';
 import { apiMsg } from './messages.ts';
 
@@ -103,26 +103,6 @@ function beastNameEn(row: BeastRow): string | null {
   } catch {
     return null;
   }
-}
-
-/** All of the character's combatants in non-ended encounters (newest first). */
-function findActiveCombatants(characterId: number): any[] {
-  return (
-    getDrizzle()
-      .select(cols(combatants))
-      .from(combatants)
-      .innerJoin(encounters, eq(combatants.encounterId, encounters.id))
-      .where(
-        and(
-          eq(combatants.characterId, characterId),
-          eq(combatants.type, 'player'),
-          ne(encounters.status, 'ended'),
-        ),
-      )
-      // newest encounter first, latest-added combatant first
-      .orderBy(desc(encounters.createdAt), desc(combatants.id))
-      .all() as any[]
-  );
 }
 
 /** Recompute the character's normal AC from equipped armor. */
@@ -381,7 +361,7 @@ export async function wildShapeRoutes(app: FastifyInstance) {
           .run();
 
         // The combat tracker combatants become the beast
-        for (const combatant of findActiveCombatants(char.id)) {
+        for (const combatant of activePlayerCombatants(char.id)) {
           drizzle
             .update(combatants)
             .set({
@@ -444,7 +424,7 @@ export async function wildShapeRoutes(app: FastifyInstance) {
           .run();
 
         // Combatants go back to the normal form
-        for (const combatant of findActiveCombatants(char.id)) {
+        for (const combatant of activePlayerCombatants(char.id)) {
           const ac = normalAC(char);
           drizzle
             .update(combatants)
