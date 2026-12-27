@@ -523,35 +523,18 @@ export default function CharacterInventoryPage() {
     [charId, queryClient, applyEntryChange],
   );
 
-  // Stepper: -1 / +1. At 0, enter confirm-delete state instead of silent delete.
-  const stepQuantity = async (entry: InventoryEntry, delta: number) => {
-    const next = entry.quantity + delta;
-    if (next <= 0) {
+  // Le corps commun du stepper et du champ direct : à 0 on entre en état
+  // « confirmer la suppression » (jamais de suppression silencieuse), sinon
+  // PATCH quantité + application WS + flash + toast d'erreur.
+  const applyQuantity = async (
+    entry: InventoryEntry,
+    qty: number,
+    errorKey: 'inv.erreur.de.mise.a.jour' | 'inv.erreur',
+  ) => {
+    if (qty <= 0) {
       // Enter confirm-delete state instead of silent deletion
       setConfirmDeleteId(entry.id);
       // Auto-revert after 4 seconds
-      if (confirmDeleteTimer.current) clearTimeout(confirmDeleteTimer.current);
-      confirmDeleteTimer.current = setTimeout(() => setConfirmDeleteId(null), 4000);
-      return;
-    }
-    await withBusy(entry.id, async () => {
-      try {
-        const res = await patchEntryMutation.mutateAsync({
-          id: entry.id,
-          patch: { quantity: next },
-        });
-        applyEntryChange({ entry: res.data.entry });
-        flashEntry(entry.id);
-      } catch (err) {
-        pushToast(apiError(err, t('inv.erreur.de.mise.a.jour')), 'error');
-      }
-    });
-  };
-
-  const setQuantity = async (entry: InventoryEntry, raw: number) => {
-    const qty = Math.max(0, Math.floor(Number.isFinite(raw) ? raw : 0));
-    if (qty <= 0) {
-      setConfirmDeleteId(entry.id);
       if (confirmDeleteTimer.current) clearTimeout(confirmDeleteTimer.current);
       confirmDeleteTimer.current = setTimeout(() => setConfirmDeleteId(null), 4000);
       return;
@@ -565,9 +548,19 @@ export default function CharacterInventoryPage() {
         applyEntryChange({ entry: res.data.entry });
         flashEntry(entry.id);
       } catch (err) {
-        pushToast(apiError(err, t('inv.erreur')), 'error');
+        pushToast(apiError(err, t(errorKey)), 'error');
       }
     });
+  };
+
+  // Stepper: -1 / +1.
+  const stepQuantity = async (entry: InventoryEntry, delta: number) => {
+    await applyQuantity(entry, entry.quantity + delta, 'inv.erreur.de.mise.a.jour');
+  };
+
+  const setQuantity = async (entry: InventoryEntry, raw: number) => {
+    const qty = Math.max(0, Math.floor(Number.isFinite(raw) ? raw : 0));
+    await applyQuantity(entry, qty, 'inv.erreur');
   };
 
   const confirmDelete = async (entry: InventoryEntry) => {

@@ -2,13 +2,13 @@ import { coinsTotalCp, EMPTY_COINS, spendCoins, type CoinAmounts } from '@table-
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
-import { EmptyState, LoadingSpinner, Modal } from '../../components/ui';
+import { Modal } from '../../components/ui';
+import { RecipientField, TransferGate } from '../../components/RecipientPicker';
 import { coinLabel } from '../../i18n/labels';
 import { usePartyRecipients } from '../../usePartyRecipients';
 import { COIN_FIELDS } from './CoinPurse';
 import { formatPlainCp, formatPurse } from './coinFormat';
 import { apiError, type CoinsState } from './types';
-import { Glyph } from '../../components/Glyph';
 import { CoinStepper } from './CoinStepper';
 
 // ---------- Donner à… (transfert de bourse entre personnages) ----------
@@ -106,35 +106,16 @@ export function CoinGiveModal({
 
   return (
     <Modal open={open} onClose={onClose} title={t('bourse.donner.titre')}>
-      {loadingParty ? (
-        <LoadingSpinner label={t('transfert.chargement.du.groupe')} />
-      ) : others.length === 0 ? (
-        <EmptyState
-          icon={<Glyph name="user" />}
-          title={t('transfert.aucun.autre.personnage')}
-          hint={t('transfert.aucun.destinataire.dans.ce.groupe')}
-        />
+      {loadingParty || others.length === 0 ? (
+        <TransferGate loadingParty={loadingParty} others={others} />
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="label" htmlFor="give-coins-target">
-              {t('transfert.destinataire')}
-            </label>
-            <select
-              id="give-coins-target"
-              className="input"
-              value={targetId ?? ''}
-              onChange={(e) => setTargetId(e.target.value === '' ? null : Number(e.target.value))}
-              required
-            >
-              <option value="">— {t('transfert.choisir')} —</option>
-              {others.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.ownerName})
-                </option>
-              ))}
-            </select>
-          </div>
+          <RecipientField
+            selectId="give-coins-target"
+            others={others}
+            value={targetId}
+            onChange={setTargetId}
+          />
 
           <div className="space-y-2">
             {COIN_FIELDS.map(({ key, unit, color }) => (

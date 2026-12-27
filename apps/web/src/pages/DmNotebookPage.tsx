@@ -33,8 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { renderMarkdown } from '../components/markdown';
-import { NoteCard } from '../components/NoteCard';
-import { SortableGrid } from '../components/SortableGrid';
+import { NoteGrid } from '../components/NoteGrid';
 import {
   ConfirmButton,
   EmptyState,
@@ -980,22 +979,15 @@ function NotesTab({ campaign, partyId, reload, onError, setCampaign }: TabProps)
           />
         </div>
       ) : (
-        <SortableGrid
-          ids={filtered.map((n) => n.id)}
+        <NoteGrid
+          notes={filtered}
           onReorder={reorder}
-          labelOf={(id) => filtered.find((n) => n.id === Number(id))?.title ?? ''}
-          className="grid gap-3 sm:grid-cols-2"
-        >
-          {filtered.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              showHandle={q === '' && filtered.length > 1}
-              onEdit={() => openEdit(note)}
-              onRemove={() => remove(note.id)}
-            />
-          ))}
-        </SortableGrid>
+          onEdit={openEdit}
+          onRemove={remove}
+          emptyTitle={t('notes.aucune.note')}
+          emptyHint={t('carnet.nt.vierge.hint')}
+          showHandle={q === '' && filtered.length > 1}
+        />
       )}
 
       {/* Add/Edit modal */}
