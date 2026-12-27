@@ -1,5 +1,16 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-27",
+    "title": "un éclatement lisible",
+    "items": [
+      "La visionneuse d'objets se découpe par domaine : annotations, caméra, gestes, enregistrement, surimpressions.",
+      "Les fichiers numérotés parts, parts2 et parts3 disparaissent au profit de noms de features.",
+      "Maîtrises, carte de trait et carnet du MJ : même renommage par domaine pour trois parts."
+    ]
+  },
+  {
     "version": "2026.12.27-4",
     "sha": "6886931f",
     "date": "2026-12-27",
