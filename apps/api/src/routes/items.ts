@@ -244,6 +244,28 @@ function customItemCtx(
   return { userId, itemId, item, drizzle };
 }
 
+/** L'objet visible par l'appelant : fetch + 404 « item not found » + la règle
+ *  de visibilité partagée (custom → membres du groupe propriétaire, SRD →
+ *  party_id NULL = public). Renvoie null après réponse envoyée. */
+export function itemVisibleCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  itemId: number,
+  userId: number,
+): any | null {
+  const row = getDrizzle().select(cols(items)).from(items).where(eq(items.id, itemId)).get() as any;
+  if (!row) {
+    reply.code(404).send({ error: apiMsg(req, 'item not found') });
+    return null;
+  }
+  // Custom items are only visible to members of the owning party (SRD items have party_id NULL).
+  if (row.party_id != null && !isPartyMember(row.party_id, userId)) {
+    reply.code(403).send({ error: apiMsg(req, 'not a member') });
+    return null;
+  }
+  return row;
+}
+
 export async function itemRoutes(app: FastifyInstance) {
   // ---------- Search catalog ----------
   app.get(
@@ -361,16 +383,8 @@ export async function itemRoutes(app: FastifyInstance) {
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
       const userId = requireUser(req, reply);
       if (userId === null) return;
-      const row = getDrizzle()
-        .select(cols(items))
-        .from(items)
-        .where(eq(items.id, Number(req.params.id)))
-        .get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'item not found') });
-      // Custom items are only visible to members of the owning party (SRD items have party_id NULL).
-      if (row.party_id != null && !isPartyMember(row.party_id, userId)) {
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
-      }
+      const row = itemVisibleCtx(req, reply, Number(req.params.id), userId);
+      if (!row) return;
       return reply.send({ item: mapItem(row, langFromReq(req)) });
     },
   );
