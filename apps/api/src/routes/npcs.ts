@@ -17,6 +17,7 @@ import { cols } from '../db/projections.ts';
 import { npcs, users } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
 import { isPartyGM, isPartyMember, partyMemberCtx, requireUser } from './lib/membership.ts';
+import { nextNpcSortOrder } from './lib/npc-order.ts';
 import { sendCachedJson } from './httpCache.ts';
 import { apiMsg } from './messages.ts';
 
@@ -148,14 +149,7 @@ export async function npcRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: apiMsg(req, 'name is required') });
 
       const drizzle = getDrizzle();
-      const maxOrder =
-        (
-          drizzle
-            .select({ m: sql<number | null>`max(${npcs.sortOrder})` })
-            .from(npcs)
-            .where(eq(npcs.partyId, partyId))
-            .get() as any
-        )?.m ?? 0;
+      const maxOrder = nextNpcSortOrder(drizzle, partyId);
 
       const { id } = drizzle
         .insert(npcs)

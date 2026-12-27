@@ -8,7 +8,7 @@
  */
 
 import type { GmaLinkEntityPayload, GmaPullEntityPayload } from '@table-sync/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../../db/drizzle.ts';
 import { getDb } from '../../db/index.ts';
@@ -16,6 +16,7 @@ import { cols } from '../../db/projections.ts';
 import { gmaEntityDiscards, gmaEntitySessions, gmaNpcLinks, npcs, users } from '../../db/schema.ts';
 import { bus } from '../../sync/bus.ts';
 import { isPartyGM } from '../lib/membership.ts';
+import { nextNpcSortOrder } from '../lib/npc-order.ts';
 import { apiMsg } from '../messages.ts';
 import { mapNpc } from '../npcs.ts';
 import {
@@ -285,14 +286,7 @@ export async function entityRoutes(app: FastifyInstance) {
       let npcId: number;
       try {
         npcId = getDb().transaction(() => {
-          const maxOrder =
-            (
-              drizzle
-                .select({ m: sql<number | null>`max(${npcs.sortOrder})` })
-                .from(npcs)
-                .where(eq(npcs.partyId, partyId))
-                .get() as any
-            )?.m ?? 0;
+          const maxOrder = nextNpcSortOrder(drizzle, partyId);
           const { id } = drizzle
             .insert(npcs)
             .values({
