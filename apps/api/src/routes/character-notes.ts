@@ -186,13 +186,26 @@ export async function characterNoteRoutes(app: FastifyInstance) {
     return reply.code(201).send({ note });
   });
 
-  app.patch('/character-notes/:noteId', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
+  /** Préambule « note par id » éditeur (PATCH/DELETE) : requireUser + la note
+   *  + la garde éditeur. Renvoie null après réponse envoyée — l'appelant fait
+   *  `return`. */
+  function noteEditorCtx(
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): { userId: number; noteId: number; note: any; char: any } | null {
+    const userId = requireUser(req, reply);
+    if (userId === null) return null;
     const noteId = Number((req.params as any).noteId);
     const pair = getNoteForEditor(req, reply, noteId, userId);
-    if (pair === null) return;
+    if (pair === null) return null;
     const { note, char } = pair;
+    return { userId, noteId, note, char };
+  }
+
+  app.patch('/character-notes/:noteId', async (req, reply) => {
+    const ctx = noteEditorCtx(req, reply);
+    if (ctx === null) return;
+    const { userId, noteId, note, char } = ctx;
 
     const body = req.body as PatchCharacterNotePayload;
     const values: Record<string, unknown> = {};
@@ -276,12 +289,9 @@ export async function characterNoteRoutes(app: FastifyInstance) {
   });
 
   app.delete('/character-notes/:noteId', async (req, reply) => {
-    const userId = await requireUser(req, reply);
-    if (!userId) return;
-    const noteId = Number((req.params as any).noteId);
-    const pair = getNoteForEditor(req, reply, noteId, userId);
-    if (pair === null) return;
-    const { note, char } = pair;
+    const ctx = noteEditorCtx(req, reply);
+    if (ctx === null) return;
+    const { userId, noteId, note, char } = ctx;
 
     getDrizzle().delete(characterNotes).where(eq(characterNotes.id, noteId)).run();
     bus.emitChange({
