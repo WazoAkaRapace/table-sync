@@ -1,5 +1,12 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-27",
+    "title": "un bloc de stats propre",
+    "items": ["Le bloc de stats d'un monstre personnalisé n'affiche plus de « 0 » parasite."]
+  },
+  {
     "version": "2026.12.27-5",
     "sha": "1f533467",
     "date": "2026-12-27",

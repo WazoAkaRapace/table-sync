@@ -341,11 +341,17 @@ function StatBlockBody({
         </div>
       </div>
 
-      {/* Damage modifiers */}
-      {(monster.damageVulnerabilities?.length ||
+      {/* Damage modifiers — `!!` sur la chaîne, jamais un `length ||` nu : un
+          monstre personnalisé sans modificateur porte ses quatre listes
+          PRÉSENTES mais vides (« 0 || 0 || 0 || 0 »), et React rend ce 0-là
+          (contrairement à false / null / undefined) : un « 0 » solitaire
+          s'imprimait au-dessus de Capacités. */}
+      {!!(
+        monster.damageVulnerabilities?.length ||
         monster.damageResistances?.length ||
         monster.damageImmunities?.length ||
-        monster.conditionImmunities?.length) && (
+        monster.conditionImmunities?.length
+      ) && (
         <div className="space-y-1.5 text-sm">
           {monster.damageVulnerabilities && monster.damageVulnerabilities.length > 0 && (
             <div>
