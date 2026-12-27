@@ -5,13 +5,14 @@
 
 import type { CreateStorageLocationPayload } from '@table-sync/shared';
 import { and, eq, sql } from 'drizzle-orm';
+import { requireCharacterAccess } from './lib/access.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { getDb } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { characters, inventory, storageLocations } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { characterVisibleTo, isOwnerOrGM, isPartyMember, requireUser } from './lib/membership.ts';
+import { isOwnerOrGM, requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
 
 /**
@@ -64,16 +65,12 @@ export async function locationRoutes(app: FastifyInstance) {
   app.get(
     '/characters/:id/locations',
     async (req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
+      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
+        access: 'member-visible',
+      });
+      if (!access) return;
+      const { char } = access;
       const drizzle = getDrizzle();
-      const char = getCharacter(drizzle, Number(req.params.id));
-      if (!char) return reply.code(404).send({ error: apiMsg(req, 'character not found') });
-      if (!isPartyMember(char.party_id, userId))
-        return reply.code(403).send({ error: apiMsg(req, 'not a member') });
-      // Hidden character: 404 for everyone but its owner and the GM
-      if (!characterVisibleTo(char, userId))
-        return reply.code(404).send({ error: apiMsg(req, 'character not found') });
 
       // Ensure carried exists
       ensureCarriedLocation(char.id);
@@ -96,15 +93,13 @@ export async function locationRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { id: string }; Body: CreateStorageLocationPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
+      const access = requireCharacterAccess(req, reply, Number(req.params.id), {
+        access: 'owner-or-gm',
+        forbiddenMsg: 'only the owner or GM can edit this inventory',
+      });
+      if (!access) return;
+      const { char, userId } = access;
       const drizzle = getDrizzle();
-      const char = getCharacter(drizzle, Number(req.params.id));
-      if (!char) return reply.code(404).send({ error: apiMsg(req, 'character not found') });
-      if (!isOwnerOrGM(char, userId))
-        return reply
-          .code(403)
-          .send({ error: apiMsg(req, 'only the owner or GM can edit this inventory') });
 
       const body = req.body || ({} as CreateStorageLocationPayload);
       if (!body.name?.trim())
