@@ -30,9 +30,7 @@
     "apps/web/src/pages/GmDashboardPage.tsx": {
       "lines": 1000
     },
-    "apps/web/src/pages/NpcPage.tsx": {
-      "lines": 1995
-    },
+
     "apps/web/src/pages/PartyPage.tsx": {
       "lines": 721
     }
