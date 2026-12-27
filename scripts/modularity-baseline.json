@@ -3,9 +3,6 @@
     "apps/api/src/routes/auth.ts": {
       "lines": 805
     },
-    "apps/web/src/components/CharacterStateBand.tsx": {
-      "lines": 1206
-    },
     "apps/web/src/components/GmaAssistantTab.tsx": {
       "lines": 817
     },
