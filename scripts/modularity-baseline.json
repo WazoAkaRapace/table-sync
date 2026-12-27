@@ -1,8 +1,5 @@
 {
   "files": {
-    "apps/web/src/components/GmaAssistantTab.tsx": {
-      "lines": 817
-    },
     "apps/api/src/routes/auth.ts": {
       "lines": 805
     },
