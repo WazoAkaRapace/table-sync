@@ -20,7 +20,7 @@ import type {
   UnreadMessages,
 } from '@table-sync/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getDrizzle } from '../db/drizzle.ts';
 import { cols } from '../db/projections.ts';
 import { characterMessages, characters, partyMembers, users } from '../db/schema.ts';
@@ -187,16 +187,28 @@ function getThreadCharacter(
   return { char, drizzle };
 }
 
+/** Préambule partagé des routes du fil : requireUser + personnage du fil
+ *  (getThreadCharacter). Renvoie null après réponse envoyée — l'appelant
+ *  fait `return`. */
+function threadCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+): { userId: number; charId: number; char: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const charId = Number((req.params as any).id);
+  const ctx = getThreadCharacter(req, reply, charId);
+  if (!ctx) return null;
+  return { userId, charId, ...ctx };
+}
+
 export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- The thread (owner + GMs) ----------
 
   app.get('/characters/:id/messages', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     const gmSet = new Set(getGMUserIds(drizzle, char.party_id));
     const rows = drizzle
@@ -224,12 +236,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   });
 
   app.post('/characters/:id/messages', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     const body = req.body as CreateMessagePayload;
     const text = body?.body?.trim();
@@ -271,12 +280,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
 
   // ---------- Mark the caller's side as read (idempotent) ----------
   app.post('/characters/:id/messages/read', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const charId = Number((req.params as any).id);
-    const ctx = getThreadCharacter(req, reply, charId);
+    const ctx = threadCtx(req, reply);
     if (!ctx) return;
-    const { char, drizzle } = ctx;
+    const { userId, charId, char, drizzle } = ctx;
 
     // The caller's incoming side only: GM-sent for the owner, owner-sent for a GM
     const senderIsGM = char.owner_id === userId;
