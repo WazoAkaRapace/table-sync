@@ -118,6 +118,33 @@ function getLinkWithCharacter(linkId: number): { link: any; char: any } | null {
   return { link, char };
 }
 
+/** Préambule « lien sort par id » (PATCH/DELETE) : requireUser + fetch du
+ *  lien + accès owner/MD (403 « only the owner or GM can modify spells »).
+ *  Renvoie null après réponse envoyée — l'appelant fait `return`. */
+function spellLinkCtx(
+  req: FastifyRequest<{ Params: { linkId: string } }>,
+  reply: FastifyReply,
+): { userId: number; link: any; char: any; drizzle: ReturnType<typeof getDrizzle> } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const drizzle = getDrizzle();
+  const resolved = getLinkWithCharacter(Number(req.params.linkId));
+  if (!resolved) {
+    reply.code(404).send({ error: apiMsg(req, 'character spell not found') });
+    return null;
+  }
+  const { link, char } = resolved;
+  if (
+    !checkCharacterAccess(req, reply, char, userId, {
+      access: 'owner-or-gm',
+      requireMember: true,
+      forbiddenMsg: 'only the owner or GM can modify spells',
+    })
+  )
+    return null;
+  return { userId, link, char, drizzle };
+}
+
 export async function characterSpellRoutes(app: FastifyInstance) {
   // ---------- List a character's spells ----------
   app.get(
@@ -267,21 +294,9 @@ export async function characterSpellRoutes(app: FastifyInstance) {
       req: FastifyRequest<{ Params: { linkId: string }; Body: PatchCharacterSpellPayload }>,
       reply: FastifyReply,
     ) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const resolved = getLinkWithCharacter(Number(req.params.linkId));
-      if (!resolved)
-        return reply.code(404).send({ error: apiMsg(req, 'character spell not found') });
-      const { link, char } = resolved;
-      if (
-        !checkCharacterAccess(req, reply, char, userId, {
-          access: 'owner-or-gm',
-          requireMember: true,
-          forbiddenMsg: 'only the owner or GM can modify spells',
-        })
-      )
-        return;
+      const ctxS = spellLinkCtx(req, reply);
+      if (ctxS === null) return;
+      const { userId, link, char, drizzle } = ctxS;
 
       const body = req.body || {};
       const values: Record<string, unknown> = {};
@@ -317,21 +332,9 @@ export async function characterSpellRoutes(app: FastifyInstance) {
   app.delete(
     '/character-spells/:linkId',
     async (req: FastifyRequest<{ Params: { linkId: string } }>, reply: FastifyReply) => {
-      const userId = requireUser(req, reply);
-      if (userId === null) return;
-      const drizzle = getDrizzle();
-      const resolved = getLinkWithCharacter(Number(req.params.linkId));
-      if (!resolved)
-        return reply.code(404).send({ error: apiMsg(req, 'character spell not found') });
-      const { link, char } = resolved;
-      if (
-        !checkCharacterAccess(req, reply, char, userId, {
-          access: 'owner-or-gm',
-          requireMember: true,
-          forbiddenMsg: 'only the owner or GM can modify spells',
-        })
-      )
-        return;
+      const ctxS = spellLinkCtx(req, reply);
+      if (ctxS === null) return;
+      const { userId, link, char, drizzle } = ctxS;
 
       drizzle.delete(characterSpells).where(eq(characterSpells.id, link.id)).run();
       bus.emitChange({
