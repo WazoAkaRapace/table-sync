@@ -2,6 +2,18 @@
   {
     "version": null,
     "sha": null,
+    "date": "2026-12-27",
+    "title": "zéro fichier géant, zéro copié-collé",
+    "items": [
+      "Les 15 plus gros fichiers de l'application sont désormais tous sous 700 lignes.",
+      "Le registre de modularité est vide : plus aucun fichier n'y est toléré.",
+      "La duplication résiduelle du code est divisée par quinze.",
+      "Le bloc de stats, la visionneuse d'images et l'onglet combat gardent exactement le même comportement."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
     "date": "2026-12-26",
     "title": "fenêtres d'un même tenant",
     "items": [
