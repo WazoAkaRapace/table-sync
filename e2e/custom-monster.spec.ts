@@ -412,10 +412,10 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
       // rend le nombre 0, contrairement à false / null / undefined). L'aperçu du
       // formulaire ne le montrait pas : lui vide ces listes en null.
       const BARE_NAME = 'Sentinelle de pierre muette';
-      const json = { 'content-type': 'application/json' };
+      const auth = { authorization: `Bearer ${seed().gm.token}` };
       const create = await fetch(`${API_BASE}/api/parties/${seed().partyId}/monsters`, {
         method: 'POST',
-        headers: { ...json, authorization: `Bearer ${seed().gm.token}` },
+        headers: { 'content-type': 'application/json', ...auth },
         body: JSON.stringify({
           nameFr: BARE_NAME,
           armorClass: 16,
@@ -425,21 +425,31 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
         signal: AbortSignal.timeout(5000),
       });
       if (!create.ok) throw new Error(`création « ${BARE_NAME} » → ${create.status}`);
-      const bare = await fetchCustomMonster(BARE_NAME, seed().gm.token);
-      // État servi : la condition du bug — quatre listes vides, jamais null.
-      expect(bare.damageVulnerabilities).toEqual([]);
-      expect(bare.damageResistances).toEqual([]);
-      expect(bare.damageImmunities).toEqual([]);
-      expect(bare.conditionImmunities).toEqual([]);
-
-      // Sa propre rencontre (jamais la seedée), le monstre seul sur le banc.
-      const encId = await createEncounter('Sanctuaire muet', seed().gm.token);
+      const slug = ((await create.json()) as { monster: { slug: string } }).monster.slug;
+      // Le monstre existe : TOUT ce qui suit vit sous le nettoyage — une reprise
+      // (retries) ne laisse jamais de doublon derrière elle, et le slug vient de
+      // la réponse plutôt que d'une recherche par nom.
+      let encId: number | undefined;
       let deleted: Response | undefined;
       try {
+        // État servi : la condition du bug — quatre listes vides, jamais null.
+        const served = await fetch(`${API_BASE}/api/monsters/${slug}`, {
+          headers: auth,
+          signal: AbortSignal.timeout(5000),
+        });
+        expect(served.ok).toBe(true);
+        const bare = (await served.json()).monster;
+        expect(bare.damageVulnerabilities).toEqual([]);
+        expect(bare.damageResistances).toEqual([]);
+        expect(bare.damageImmunities).toEqual([]);
+        expect(bare.conditionImmunities).toEqual([]);
+
+        // Sa propre rencontre (jamais la seedée), le monstre seul sur le banc.
+        encId = await createEncounter('Sanctuaire muet', seed().gm.token);
         const add = await fetch(`${API_BASE}/api/encounters/${encId}/combatants/monster`, {
           method: 'POST',
-          headers: { ...json, authorization: `Bearer ${seed().gm.token}` },
-          body: JSON.stringify({ monsterSlug: bare.slug, count: 1 }),
+          headers: { 'content-type': 'application/json', ...auth },
+          body: JSON.stringify({ monsterSlug: slug, count: 1 }),
           signal: AbortSignal.timeout(5000),
         });
         if (!add.ok) throw new Error(`ajout en rencontre → ${add.status}`);
@@ -467,13 +477,19 @@ gmTest.describe('Monstre personnalisé (MD)', () => {
           });
         expect(bareText).toBe(false);
       } finally {
-        // La spec relâche ce qu'elle a dressé : rencontre close, monstre retiré.
-        await patchEncounter(encId, { status: 'ended' }, seed().gm.token);
-        deleted = await fetch(`${API_BASE}/api/monsters/${bare.slug}`, {
-          method: 'DELETE',
-          headers: { authorization: `Bearer ${seed().gm.token}` },
-          signal: AbortSignal.timeout(5000),
-        });
+        // La spec relâche ce qu'elle a dressé : rencontre close (si elle a pu
+        // naître), monstre retiré — chacun tenté quoi qu'il arrive de l'autre.
+        try {
+          if (encId !== undefined) {
+            await patchEncounter(encId, { status: 'ended' }, seed().gm.token);
+          }
+        } finally {
+          deleted = await fetch(`${API_BASE}/api/monsters/${slug}`, {
+            method: 'DELETE',
+            headers: auth,
+            signal: AbortSignal.timeout(5000),
+          });
+        }
       }
       if (!deleted?.ok) throw new Error(`suppression « ${BARE_NAME} » → ${deleted?.status}`);
     },

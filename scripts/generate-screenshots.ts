@@ -1157,7 +1157,8 @@ async function ensureCustomContent(c: ShotCtx): Promise<void> {
         // Chaîne, comme le formulaire (monsterDraft) — le schéma TypeBox de la
         // route n'accepte qu'une string nullable (un tableau → 400 masqué en
         // « nom du monstre requis ») ; validateMonsterFields la découpe.
-        languages: 'commun',
+        // Localisée : le bloc de stats l'affiche tel quel (EN : « Common »).
+        languages: S('commun', 'Common'),
       },
     );
     monster = created;
