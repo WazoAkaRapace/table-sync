@@ -7,12 +7,9 @@ import type { Character, CharacterNote } from '@table-sync/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
-import { NoteCard } from '../components/NoteCard';
 import { NoteEditorModal } from '../components/NoteEditorModal';
-import { SortableGrid } from '../components/SortableGrid';
-import { EmptyState } from '../components/ui';
+import { NoteGrid } from '../components/NoteGrid';
 import { useOwnEchoGuard, useResyncOnReconnect, useSyncEvent } from '../sync';
-import { Glyph } from '../components/Glyph';
 
 interface Props {
   character: Character;
@@ -157,32 +154,15 @@ export default function CharacterNotesTab({
         </button>
       </div>
 
-      {notes.length === 0 ? (
-        <div className="card p-8">
-          <EmptyState
-            icon={<Glyph name="note" />}
-            title={t('notes.aucune.note')}
-            hint={t('notes.cree.des.notes')}
-          />
-        </div>
-      ) : (
-        <SortableGrid
-          ids={notes.map((n) => n.id)}
-          onReorder={reorder}
-          labelOf={(id) => notes.find((n) => n.id === Number(id))?.title ?? ''}
-          className="grid gap-3 sm:grid-cols-2"
-        >
-          {notes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              showHandle={notes.length > 1}
-              onEdit={() => openEdit(note)}
-              onRemove={() => remove(note.id)}
-            />
-          ))}
-        </SortableGrid>
-      )}
+      <NoteGrid
+        notes={notes}
+        onReorder={reorder}
+        onEdit={openEdit}
+        onRemove={remove}
+        emptyTitle={t('notes.aucune.note')}
+        emptyHint={t('notes.cree.des.notes')}
+        showHandle={notes.length > 1}
+      />
 
       {/* Add/Edit modal */}
       <NoteEditorModal

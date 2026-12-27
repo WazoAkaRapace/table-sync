@@ -160,19 +160,14 @@ export default function CombatPage() {
   const loadSeq = useRef(0);
   const encounterSeq = useRef(0);
 
-  const load = useCallback(
-    async (silent = false) => {
+  const seqLoad = useCallback(
+    async (silent: boolean, run: (seq: number) => Promise<void>) => {
       if (!partyId) return;
       const seq = ++loadSeq.current;
       if (!silent) setLoading(true);
       try {
-        const [partyRes, encRes] = await Promise.all([
-          api.get(`/api/parties/${partyId}`),
-          api.get(`/api/parties/${partyId}/encounters`),
-        ]);
+        await run(seq);
         if (seq !== loadSeq.current) return;
-        setParty(partyRes.data);
-        setEncounters(encRes.data.encounters || []);
         setError('');
       } catch (err: any) {
         if (seq !== loadSeq.current) return;
@@ -184,27 +179,31 @@ export default function CombatPage() {
     [partyId, t],
   );
 
+  const load = useCallback(
+    async (silent = false) =>
+      seqLoad(silent, async (seq) => {
+        const [partyRes, encRes] = await Promise.all([
+          api.get(`/api/parties/${partyId}`),
+          api.get(`/api/parties/${partyId}/encounters`),
+        ]);
+        if (seq !== loadSeq.current) return;
+        setParty(partyRes.data);
+        setEncounters(encRes.data.encounters || []);
+      }),
+    [partyId, seqLoad],
+  );
+
   // Rencontres SEULES : un tour de combat, une initiative ou des PV ne
   // bougent NI le roster ni les membres — le détail de groupe (~150 Ko) ne
   // doit pas redescendre à CHAQUE combat:change du tracker.
   const loadEncounters = useCallback(
-    async (silent = false) => {
-      if (!partyId) return;
-      const seq = ++loadSeq.current;
-      if (!silent) setLoading(true);
-      try {
+    async (silent = false) =>
+      seqLoad(silent, async (seq) => {
         const encRes = await api.get(`/api/parties/${partyId}/encounters`);
         if (seq !== loadSeq.current) return;
         setEncounters(encRes.data.encounters || []);
-        setError('');
-      } catch (err: any) {
-        if (seq !== loadSeq.current) return;
-        setError(err.response?.data?.error || t('combat.erreur'));
-      } finally {
-        if (seq === loadSeq.current) setLoading(false);
-      }
-    },
-    [partyId, t],
+      }),
+    [partyId, seqLoad],
   );
 
   useEffect(() => {

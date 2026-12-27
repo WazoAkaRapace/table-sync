@@ -47,6 +47,44 @@ interface InventoryRowProps {
   onMoveLocation: (locationId: number, quantity: number) => void;
 }
 
+/** Le champ quantité des deux steppers de la rangée (desktop et mobile) —
+ *  même valeur draft, même sémantique Enter = valider ; seule la taille
+ *  change (compact = la rangée mobile). */
+function QtyInput({
+  itemName,
+  value,
+  onValueChange,
+  onCommit,
+  busy,
+  compact = false,
+}: {
+  itemName: string;
+  value: string;
+  onValueChange: (v: string) => void;
+  onCommit: () => void;
+  busy: boolean;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <input
+      type="number"
+      min={1}
+      className={`text-center text-sm bg-raised border border-parchment-300 rounded-md focus:outline-none focus:border-blood-500 ${
+        compact ? 'w-8 h-7' : 'w-10 h-8'
+      }`}
+      value={value}
+      disabled={busy}
+      onChange={(e) => onValueChange(e.target.value)}
+      onBlur={onCommit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+      }}
+      aria-label={t('rangee.quantite.de.itemname', { itemName })}
+    />
+  );
+}
+
 export function InventoryRow({
   entry,
   character,
@@ -274,18 +312,12 @@ export function InventoryRow({
                   >
                     −
                   </button>
-                  <input
-                    type="number"
-                    min={1}
-                    className="w-10 h-8 text-center text-sm bg-raised border border-parchment-300 rounded-md focus:outline-none focus:border-blood-500"
+                  <QtyInput
+                    itemName={itemName}
                     value={draftQty}
-                    disabled={busy}
-                    onChange={(e) => setDraftQty(e.target.value)}
-                    onBlur={commitDraft}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    }}
-                    aria-label={t('rangee.quantite.de.itemname', { itemName: itemName })}
+                    onValueChange={setDraftQty}
+                    onCommit={commitDraft}
+                    busy={busy}
                   />
                   <button
                     type="button"
@@ -332,18 +364,13 @@ export function InventoryRow({
                   >
                     −
                   </StepButton>
-                  <input
-                    type="number"
-                    min={1}
-                    className="w-8 h-7 text-center text-sm bg-raised border border-parchment-300 rounded-md focus:outline-none focus:border-blood-500"
+                  <QtyInput
+                    itemName={itemName}
                     value={draftQty}
-                    disabled={busy}
-                    onChange={(e) => setDraftQty(e.target.value)}
-                    onBlur={commitDraft}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    }}
-                    aria-label={t('rangee.quantite.de.itemname', { itemName: itemName })}
+                    onValueChange={setDraftQty}
+                    onCommit={commitDraft}
+                    busy={busy}
+                    compact
                   />
                   <StepButton
                     onClick={() => onStep(1)}
