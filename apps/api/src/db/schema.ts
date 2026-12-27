@@ -625,6 +625,24 @@ export const characterSpellEffects = sqliteTable(
 
 // ---------- Character notes (free-form with simple formatting) ----------
 
+/**
+ * Colonnes communes aux deux blocs-notes (fiche personnage & carnet MD).
+ * Data pure, aucune logique : une fabrique (pas un objet partagé) car drizzle
+ * écrit uniqueName dans la config du builder au build de chaque table ;
+ * des builders neufs par table garantissent le SQL strictement identique.
+ */
+const noteColumns = () => ({
+  title: text('title').notNull(),
+  content: text('content'), // Markdown-like plain text
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedAt: text('updated_at')
+    .notNull()
+    .default(sql`(datetime('now'))`),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(datetime('now'))`),
+});
+
 export const characterNotes = sqliteTable(
   'character_notes',
   {
@@ -632,15 +650,7 @@ export const characterNotes = sqliteTable(
     characterId: integer('character_id')
       .notNull()
       .references(() => characters.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    content: text('content'), // Markdown-like plain text
-    sortOrder: integer('sort_order').notNull().default(0),
-    updatedAt: text('updated_at')
-      .notNull()
-      .default(sql`(datetime('now'))`),
-    createdAt: text('created_at')
-      .notNull()
-      .default(sql`(datetime('now'))`),
+    ...noteColumns(),
   },
   (t) => [index('idx_character_notes_char').on(t.characterId)],
 );
@@ -915,15 +925,7 @@ export const dmNotes = sqliteTable(
     partyId: integer('party_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    content: text('content'),
-    sortOrder: integer('sort_order').notNull().default(0),
-    updatedAt: text('updated_at')
-      .notNull()
-      .default(sql`(datetime('now'))`),
-    createdAt: text('created_at')
-      .notNull()
-      .default(sql`(datetime('now'))`),
+    ...noteColumns(),
   },
   (t) => [index('idx_dm_notes_party').on(t.partyId)],
 );

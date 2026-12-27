@@ -27,8 +27,8 @@
 import {
   type Character,
   type CharacterClassEntry,
+  type CharacterClassSource,
   classesOf,
-  type FightingStyle,
 } from './index.ts';
 import { findArtificerInfusion } from './artificerInfusions.ts';
 import { findWarlockInvocation } from './warlockInvocations.ts';
@@ -2869,32 +2869,26 @@ export interface FeaturesByClass {
   catalog: ClassFeatureDef[];
 }
 
+/** Catalogue complet (base + sous-classe) d'une ligne de classe — la liste
+ * brute du catalogue pour lecture (tri/filtrage laissés à l'appelant). */
+function classCatalogFor(entry: CharacterClassEntry): ClassFeatureDef[] {
+  const base = CLASS_FEATURES[entry.classKey] ?? [];
+  const sub =
+    entry.subclassKey && CLASS_SUBCLASSES[entry.classKey]
+      ? (CLASS_SUBCLASSES[entry.classKey].find((s) => s.key === entry.subclassKey)?.features ?? [])
+      : [];
+  return [...base, ...sub];
+}
+
 /**
  * Capacités par ligne de classe (multiclassage SRD) : chaque classe est
  * évaluée à SON niveau — une capacité de Guerrier 4 n'est pas acquise par un
  * Guerrier 3/Magicien 17. `catalog` reste complet pour la navigation.
  */
-export function featuresByClassFor(character: {
-  classes?: CharacterClassEntry[] | null;
-  characterClass?: string | null;
-  level?: number | null;
-  subclass?: string | null;
-  druidCircle?: string | null;
-  divineDomain?: string | null;
-  landCircle?: string | null;
-  sacredOath?: string | null;
-  fightingStyle?: FightingStyle | null;
-  hitDiceUsed?: number | null;
-}): FeaturesByClass[] {
+export function featuresByClassFor(character: CharacterClassSource): FeaturesByClass[] {
   const entries = classesOf(character);
   return entries.map((entry) => {
-    const base = CLASS_FEATURES[entry.classKey] ?? [];
-    const sub =
-      entry.subclassKey && CLASS_SUBCLASSES[entry.classKey]
-        ? (CLASS_SUBCLASSES[entry.classKey].find((s) => s.key === entry.subclassKey)?.features ??
-          [])
-        : [];
-    const all = [...base, ...sub];
+    const all = classCatalogFor(entry);
     return {
       classKey: entry.classKey,
       classLevel: entry.level,
@@ -3052,13 +3046,7 @@ export function nextClassFeatureGains(character: {
 }): NextClassFeatureGain[] {
   const out: NextClassFeatureGain[] = [];
   for (const entry of classesOf(character)) {
-    const base = CLASS_FEATURES[entry.classKey] ?? [];
-    const sub =
-      entry.subclassKey && CLASS_SUBCLASSES[entry.classKey]
-        ? (CLASS_SUBCLASSES[entry.classKey].find((s) => s.key === entry.subclassKey)?.features ??
-          [])
-        : [];
-    const all = [...base, ...sub];
+    const all = classCatalogFor(entry);
     for (let l = entry.level + 1; l <= 20; l++) {
       const features = all.filter((f) => f.level === l);
       if (features.length > 0) {

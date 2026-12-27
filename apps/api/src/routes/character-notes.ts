@@ -16,7 +16,8 @@ import { getDb } from '../db/index.ts';
 import { cols } from '../db/projections.ts';
 import { characterNotes, characters } from '../db/schema.ts';
 import { bus } from '../sync/bus.ts';
-import { characterVisibleTo, isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
+import { checkCharacterAccess } from './lib/access.ts';
+import { isPartyGM, isPartyMember, requireUser } from './lib/membership.ts';
 import { apiMsg } from './messages.ts';
 
 function mapNote(row: any): CharacterNote {
@@ -98,13 +99,15 @@ function noteCharCtx(
     return null;
   }
   if (mode === 'read') {
-    // Hidden character: 404 for everyone but its owner and the GM
-    if (!isPartyMember(char.party_id, userId)) {
-      reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
-      return null;
-    }
-    if (!characterVisibleTo(char, userId)) {
-      reply.code(404).send({ error: apiMsg(req, 'Character not found') });
+    // Membre + fiche visible — garde commune lib/access.ts (libellés « Not a
+    // party member » / « Character not found », épinglés par les tests).
+    if (
+      !checkCharacterAccess(req, reply, char, userId, {
+        access: 'member-visible',
+        notMemberMsg: 'Not a party member',
+        notFoundMsg: 'Character not found',
+      })
+    ) {
       return null;
     }
   } else if (!guardNoteEditor(req, reply, char, userId)) {

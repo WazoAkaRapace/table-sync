@@ -52,7 +52,7 @@ const EXEMPT: Record<string, string> = {
     'visionneuse plein écran (famille viewer, verrou de scroll partagé)',
   'apps/web/src/components/CombatWidget.tsx':
     'portale dans le slot #header-combat-slot de Nav (bandeau, pas un overlay)',
-  'apps/web/src/pages/CharacterInventoryPage.tsx':
+  'apps/web/src/pages/CharacterInventoryPage-dock.tsx':
     'scrim du dial du dock mobile (vv-anchor, famille locale du dock)',
 };
 
