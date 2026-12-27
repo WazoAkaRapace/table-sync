@@ -74,6 +74,17 @@ interface AuthBody {
   email?: string;
 }
 
+/** L'utilisateur authentifié chargé (projection cols) — 404 « utilisateur
+ *  introuvable » sinon. Renvoie null après réponse envoyée. */
+function getUserRowOr404(req: FastifyRequest, reply: FastifyReply, userId: number): any | null {
+  const row = getDrizzle().select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
+  if (!row) {
+    reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+    return null;
+  }
+  return row;
+}
+
 export async function authRoutes(app: FastifyInstance) {
   // ---------- Register ----------
   app.post(
@@ -208,8 +219,8 @@ export async function authRoutes(app: FastifyInstance) {
       const body = req.body || {};
 
       const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       const values: {
         displayName?: string;
@@ -389,8 +400,8 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       if (!bcrypt.compareSync(currentPassword, row.password_hash)) {
         return reply.code(400).send({ error: apiMsg(req, 'mot de passe actuel incorrect') });
@@ -689,8 +700,8 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       const drizzle = getDrizzle();
-      const row = drizzle.select(cols(users)).from(users).where(eq(users.id, userId)).get() as any;
-      if (!row) return reply.code(404).send({ error: apiMsg(req, 'utilisateur introuvable') });
+      const row = getUserRowOr404(req, reply, userId);
+      if (!row) return;
 
       const target = row.pending_email ?? row.email;
       if (!target || (row.email_verified_at && !row.pending_email)) {

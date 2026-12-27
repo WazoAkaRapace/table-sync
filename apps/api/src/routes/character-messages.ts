@@ -190,6 +190,23 @@ function getThreadCharacter(
 /** Préambule partagé des routes du fil : requireUser + personnage du fil
  *  (getThreadCharacter). Renvoie null après réponse envoyée — l'appelant
  *  fait `return`. */
+/** Préambule « boîte de réception MD » : requireUser + garde membre
+ *  (« Not a party member », libellé propre à ce fichier). Renvoie null
+ *  après réponse envoyée — l'appelant fait `return`. */
+function inboxPartyCtx(
+  req: FastifyRequest,
+  reply: FastifyReply,
+): { userId: number; partyId: number } | null {
+  const userId = requireUser(req, reply);
+  if (userId === null) return null;
+  const partyId = Number((req.params as any).id);
+  if (!isPartyMember(partyId, userId)) {
+    reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    return null;
+  }
+  return { userId, partyId };
+}
+
 function threadCtx(
   req: FastifyRequest,
   reply: FastifyReply,
@@ -334,11 +351,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- GM inbox: one register entry per character thread ----------
 
   app.get('/parties/:id/message-threads', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const partyId = Number((req.params as any).id);
-    if (!isPartyMember(partyId, userId))
-      return reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    const ctxI = inboxPartyCtx(req, reply);
+    if (ctxI === null) return;
+    const { userId, partyId } = ctxI;
     if (!isPartyGM(partyId, userId)) return reply.code(403).send({ error: apiMsg(req, 'GM only') });
 
     const drizzle = getDrizzle();
@@ -401,11 +416,9 @@ export async function characterMessageRoutes(app: FastifyInstance) {
   // ---------- Caller-side unread counts (badges) ----------
 
   app.get('/parties/:id/messages/unread', async (req, reply) => {
-    const userId = requireUser(req, reply);
-    if (!userId) return;
-    const partyId = Number((req.params as any).id);
-    if (!isPartyMember(partyId, userId))
-      return reply.code(403).send({ error: apiMsg(req, 'Not a party member') });
+    const ctxI = inboxPartyCtx(req, reply);
+    if (ctxI === null) return;
+    const { userId, partyId } = ctxI;
 
     const drizzle = getDrizzle();
     const isGM = isPartyGM(partyId, userId);
