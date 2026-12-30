@@ -2,8 +2,8 @@
  * Le journal des envois d'un webhook — les dernières livraisons, la plus
  * récente en tête, et ce qu'il en faut dire : statut HTTP et latence, ou la
  * RAISON d'un échec en clair (délai, hôte injoignable, redirection non
- * suivie). Se charge à l'ouverture ; la page passe une clé de rafraîchissement
- * après un « Tester ».
+ * suivie, destination révoquée). Se charge à l'ouverture ; la page passe une
+ * clé de rafraîchissement après un « Tester ».
  */
 import type { WebhookDeliveryView, WebhookError } from '@table-sync/shared';
 import type { TFunction } from 'i18next';
@@ -15,7 +15,11 @@ import { apiError, fetchDeliveries } from './webhookApi';
 import { outcomeOf } from './webhookFormat';
 
 /** La raison d'un échec, en clair — le journal et le toast de « Tester » la partagent. */
-export function reasonLabel(t: TFunction, error: WebhookError, status: number | null): string {
+export function reasonLabel(
+  t: TFunction,
+  error: WebhookError | null,
+  status: number | null,
+): string {
   switch (error) {
     case 'timeout':
       return t('webhooks.erreur.timeout');
@@ -27,6 +31,11 @@ export function reasonLabel(t: TFunction, error: WebhookError, status: number | 
         : t('webhooks.erreur.redirect');
     case 'http':
       return t('webhooks.erreur.http', { status: status ?? '?' });
+    case 'revoked':
+      return t('webhooks.erreur.revoked');
+    default:
+      // Un échec sans raison connue : la base a refusé le règlement de ses envois.
+      return t('webhooks.erreur.inconnue');
   }
 }
 

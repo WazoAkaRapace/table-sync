@@ -16,6 +16,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   COMBAT_WEBHOOK_EVENTS,
+  WEBHOOK_ERRORS,
   WEBHOOK_TEST_EVENT,
   type WebhookError,
 } from '../packages/shared/src/index.ts';
@@ -357,31 +358,34 @@ check('le catalogue : clés uniques, préfixe combat., la livraison de test hors
   assert.ok(LOG_KEEP >= 10 && MAX_ATTEMPTS >= 1 && RETRY_DELAYS_MS.length === MAX_ATTEMPTS - 1);
 });
 
+const LOCALES = ['fr', 'en'] as const;
+const localeFile = (locale: (typeof LOCALES)[number]): Record<string, unknown> =>
+  JSON.parse(readFileSync(resolve(HERE, `../apps/web/src/i18n/locales/${locale}.json`), 'utf8'));
+
+/** La clé existe, en texte non vide, dans CHAQUE langue. */
+function assertLabel(key: string): void {
+  for (const locale of LOCALES) {
+    const label = localeFile(locale)[key];
+    assert.ok(
+      typeof label === 'string' && label.length > 0,
+      `${locale} : libellé manquant pour ${key}`,
+    );
+  }
+}
+
 check('chaque événement a son libellé et sa description dans fr.json ET en.json', () => {
-  const fr = JSON.parse(
-    readFileSync(resolve(HERE, '../apps/web/src/i18n/locales/fr.json'), 'utf8'),
-  );
-  const en = JSON.parse(
-    readFileSync(resolve(HERE, '../apps/web/src/i18n/locales/en.json'), 'utf8'),
-  );
-  const keys = [...COMBAT_WEBHOOK_EVENTS, WEBHOOK_TEST_EVENT];
-  for (const key of keys) {
-    for (const [locale, file] of [
-      ['fr', fr],
-      ['en', en],
-    ] as const) {
-      const label = file[`webhooks.events.${key}`];
-      const desc = file[`webhooks.events.${key}.desc`];
-      assert.ok(
-        typeof label === 'string' && label.length > 0,
-        `${locale} : libellé manquant pour ${key}`,
-      );
-      assert.ok(
-        typeof desc === 'string' && desc.length > 0,
-        `${locale} : description manquante pour ${key}`,
-      );
-    }
+  for (const key of [...COMBAT_WEBHOOK_EVENTS, WEBHOOK_TEST_EVENT]) {
+    assertLabel(`webhooks.events.${key}`);
+    assertLabel(`webhooks.events.${key}.desc`);
   }
 });
+
+check(
+  'chaque raison d’échec a son libellé dans fr.json ET en.json — l’issue inconnue aussi',
+  () => {
+    assert.ok(WEBHOOK_ERRORS.includes('revoked'));
+    for (const error of [...WEBHOOK_ERRORS, 'inconnue']) assertLabel(`webhooks.erreur.${error}`);
+  },
+);
 
 console.log('Tous les tests passent.');

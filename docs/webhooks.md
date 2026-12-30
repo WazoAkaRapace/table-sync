@@ -101,6 +101,27 @@ Module `apps/api/src/webhooks/` (frère de `push/` et `email/`) :
 - une livraison de **test** ne se relance jamais : « Tester » rend compte de la
   première tentative.
 
+**La pompe** (en processus) : huit places de vol, **une par webhook** — l'ordre
+d'arrivée d'un webhook est l'ordre de ses événements, un coup avant une chute —
+et chaque place se libère **seule** : une destination lente ne retient jamais
+les livraisons des autres. Les webhooks en vol sont exclus **dans la requête**
+qui prend la prochaine livraison : une file d'attente ne peut pas en cacher
+une autre. Quatre règles, que les tests épinglent :
+
+- **l'origine est revue à chaque livraison** — événement ou « Tester » — contre
+  la liste serveur : un webhook créé sous une liste plus large ne survit pas à
+  un redémarrage qui la resserre. Sa livraison échoue **sans un seul appel**
+  (`revoked`, « destination révoquée par l'administrateur du serveur »),
+  jusqu'à ce que le MD le repointe sur une origine autorisée ;
+- **le compteur de tentatives s'écrit AVANT l'envoi** — un envoi compte, même
+  si son règlement échoue ensuite, et une livraison au compteur épuisé n'est
+  jamais renvoyée ;
+- **un règlement refusé reporte** — la base refuse d'écrire le sort d'une
+  livraison : elle reste `pending` et revient cinq secondes plus tard, jamais
+  dans une boucle serrée qui renverrait l'effet à chaque tour de pompe ;
+- **chaque tour rend la main** à la boucle d'événements : une file qui n'en
+  finit pas ne bloque jamais l'API.
+
 Au boot, les livraisons restées `pending` (process coupé en plein vol)
 expirent. Chaque webhook garde les **30 dernières** livraisons (le journal se
 lit sur la carte). La santé ne **désactive jamais** un webhook : des lumières
@@ -312,13 +333,13 @@ chiffres, jamais de prose de fiche. Un monstre masqué passe par
 
 | Menace | Parade |
 |---|---|
-| **SSRF** (le LAN, la box, les panneaux d'admin, les métadonnées du cloud) | liste serveur `WEBHOOK_ALLOWED_ORIGINS`, absente = tout éteint ; l'URL du MD n'est acceptée que si son origine WHATWG y figure — pas de « tout sauf le privé » |
+| **SSRF** (le LAN, la box, les panneaux d'admin, les métadonnées du cloud) | liste serveur `WEBHOOK_ALLOWED_ORIGINS`, absente = tout éteint ; l'URL du MD n'est acceptée que si son origine WHATWG y figure — pas de « tout sauf le privé » — et **revérifiée à chaque livraison** : une origine retirée de la liste n'est plus jamais appelée |
 | **Contournement par redirection** | `redirect: 'manual'` : un 3xx est un échec (`redirect`), jamais suivi ; `credentials: 'omit'` |
 | **Événements forgés ou rejoués** | clef secrète de 256 bits par webhook ; HMAC-SHA256 sur `"<timestamp>.<corps>"`, horloge et identifiant de livraison pour le récepteur |
 | **Le MD d'un groupe A touche au groupe B** | chaque route passe par `partyGMParamOr403` (403 « Réservé au MD ») ; les lectures/écritures sur `:id` sont scopées `id AND party_id` → 404 « Webhook introuvable » : un MD d'ailleurs n'apprend rien |
 | **Fuite de la clef ou de l'URL** | la clef ne sort QUE des réponses de création et de rotation (les lectures servent 4 caractères d'indice) ; ni l'URL ni la clef n'entrent dans les logs (identifiants seuls) ni dans les lignes de livraison ; le corps de la réponse est gardé en extrait ≤ 256 caractères |
 | **Trop de données** | charge minimale ; monstres masqués rédigés « Créature inconnue » + `hidden: true` |
-| **Emballement** | 5 webhooks par groupe · délai par tentative (`WEBHOOK_TIMEOUT_MS`) · TTL 10 s puis `expired` · 3 tentatives au plus · journal borné à 30 par webhook · « Tester » espacé de 2 s · le MD ne règle ni la méthode, ni les en-têtes, ni le type de contenu |
+| **Emballement** | 5 webhooks par groupe · délai par tentative (`WEBHOOK_TIMEOUT_MS`) · TTL 10 s puis `expired` · 3 tentatives au plus, le compteur écrit **avant** chaque envoi · journal borné à 30 par webhook · « Tester » espacé de 2 s · le MD ne règle ni la méthode, ni les en-têtes, ni le type de contenu |
 
 Compromis assumé : la clef est stockée **en clair** dans SQLite (un HMAC a
 besoin de la clef elle-même, contrairement aux jetons de session qu'on ne
@@ -342,6 +363,16 @@ la table `EN` de `routes/messages.ts`.
 | `GET /parties/:partyId/webhooks/:id/deliveries` | `{ deliveries }` — les 30 dernières |
 | `DELETE /parties/:partyId/webhooks/:id` | 204 |
 
+`error` — dans le résultat d'un test comme dans une ligne du journal — vaut
+`timeout` (délai dépassé), `network` (hôte injoignable), `redirect`
+(redirection, jamais suivie), `http` (le statut est dans `status`), `revoked`
+(origine retirée de la liste serveur : aucun appel n'est parti) ou `null`
+(réussite, ou échec sans raison connue : la base a refusé le règlement de
+tous ses envois). La liste en fait foi dans `WEBHOOK_ERRORS`
+(`packages/shared/src/webhooks.ts`) : une raison nouvelle a son libellé
+`webhooks.erreur.<raison>` dans `fr.json` **et** `en.json` — `npm run
+test-webhooks` refuse une raison sans libellé.
+
 Fonctionnalité éteinte : toutes les écritures (créer, modifier, tester,
 supprimer comprise) répondent **503** « Les webhooks sont désactivés sur ce
 serveur ». Chaque écriture de **configuration** (créer, modifier, rotation,
@@ -355,7 +386,7 @@ porte du groupe et la page se rafraîchissent sur les autres écrans du MD.
   (`0x7f.1`, `2130706433`, `[::1]`, identifiants, fragment, schéma…), un vecteur
   HMAC, l'enveloppe, les décisions de file à horloge injectée, la sélection
   des abonnés, et **chaque clé du catalogue a son libellé dans `fr.json` ET
-  `en.json`**.
+  `en.json`** — chaque raison d'échec aussi ;
 - **`npm run test-api`** (module `webhooks de table`) : cycle complet sur un
   vrai serveur, la destination étant un récepteur en processus
   (`scripts/api-tests/mock-webhook.ts`) — gardes (joueur, extérieur, MD
@@ -365,7 +396,15 @@ porte du groupe et la page se rafraîchissent sur les autres écrans du MD.
   manche → fin → rouvert), abonnement filtré, webhook en pause muet, un 500
   suivi d'un 200 **relancé**, redirection **non suivie**, délai dépassé, santé,
   journal borné, cascades (`PRAGMA foreign_key_list`), second boot sans
-  `WEBHOOK_ALLOWED_ORIGINS` (`enabled: false` + 503).
+  `WEBHOOK_ALLOWED_ORIGINS` (`enabled: false` + 503). Et les règles de la
+  pompe, chacune pour de vrai : **une destination lente n'en retient pas
+  d'autre** (trois muets en vol alignent plus de pendues que la borne de
+  lecture — le quatrième est livré pendant qu'ils attendent), **une origine
+  révoquée n'est plus jamais appelée** (événement et « Tester » : `revoked`,
+  sans un seul appel), **le compteur est écrit avant l'envoi** (épuisé sans
+  règlement : clôturé, jamais renvoyé) et **un règlement refusé reporte** (un
+  déclencheur SQLite refuse l'écriture : un seul envoi, la livraison revient
+  une fois la base réconciliée).
 - **`e2e/webhooks.spec.ts`** : la page de bout en bout au navigateur — la
   porte du groupe (« Aucun » → « 1 actif »), destination refusée dans la
   feuille, clef montrée une fois, « Tester » vers un récepteur que LA SPEC
@@ -410,3 +449,6 @@ porte du groupe et la page se rafraîchissent sur les autres écrans du MD.
   quelle que soit la sélection et l'état — c'est le seul envoi qu'il connaît
   en pause. Un test ne se relance jamais, et deux tests à moins de 2 s
   répondent 429.
+- **Un déclencheur SQLite ne prend pas de paramètre lié** (`trigger cannot use
+  variables`) : le test du règlement refusé insère l'identifiant du webhook en
+  clair dans son `CREATE TRIGGER`, après avoir contrôlé qu'il est entier.

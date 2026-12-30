@@ -95,7 +95,7 @@ export default function WebhooksPage() {
         toast(
           'error',
           t('webhooks.toe.test.ko', {
-            raison: reasonLabel(t, result.error ?? 'network', result.status),
+            raison: reasonLabel(t, result.error, result.status),
           }),
         );
       }

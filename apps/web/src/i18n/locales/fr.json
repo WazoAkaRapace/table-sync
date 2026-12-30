@@ -2582,6 +2582,8 @@
   "webhooks.erreur.network": "destination injoignable",
   "webhooks.erreur.redirect": "redirection non suivie",
   "webhooks.erreur.http": "HTTP {{status}}",
+  "webhooks.erreur.revoked": "destination révoquée par l’administrateur du serveur",
+  "webhooks.erreur.inconnue": "issue inconnue",
   "webhooks.journal.erreur": "Impossible de charger le journal.",
   "webhooks.journal.chargement": "Chargement du journal…",
   "webhooks.journal.vide": "Aucun envoi.",

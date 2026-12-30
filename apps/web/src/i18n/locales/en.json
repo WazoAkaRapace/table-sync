@@ -2583,6 +2583,8 @@
   "webhooks.erreur.network": "destination unreachable",
   "webhooks.erreur.redirect": "redirect not followed",
   "webhooks.erreur.http": "HTTP {{status}}",
+  "webhooks.erreur.revoked": "destination revoked by the server administrator",
+  "webhooks.erreur.inconnue": "unknown outcome",
   "webhooks.journal.erreur": "Could not load the log.",
   "webhooks.journal.chargement": "Loading log…",
   "webhooks.journal.vide": "No delivery yet.",

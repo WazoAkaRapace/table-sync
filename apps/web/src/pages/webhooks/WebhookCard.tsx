@@ -64,7 +64,7 @@ export function WebhookCard({
     ? t('webhooks.card.jamais')
     : last.ok
       ? `${t('webhooks.card.dernier.succes')} · ${formatMessageTime(last.at)}`
-      : `${t('webhooks.card.dernier.echec')} · ${formatMessageTime(last.at)} — ${reasonLabel(t, hook.lastError ?? 'network', hook.lastStatus)}`;
+      : `${t('webhooks.card.dernier.echec')} · ${formatMessageTime(last.at)} — ${reasonLabel(t, hook.lastError, hook.lastStatus)}`;
 
   return (
     <li className="card p-4 sm:p-5">

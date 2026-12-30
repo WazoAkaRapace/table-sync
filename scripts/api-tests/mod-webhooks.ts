@@ -1,14 +1,17 @@
 /**
  * Webhooks de table — configuration GM-only, politique de destination (SSRF),
  * livraisons RÉELLES vers le récepteur en processus (mock-webhook.ts) avec
- * signature HMAC revérifiée, chaque déclencheur de combat dans l’ordre, file
- * (relance, redirection jamais suivie, délai, 4xx définitif), santé, journal
- * borné, cascade et chemin « fonctionnalité éteinte ». Couvre apps/api/src/
+ * signature HMAC revérifiée, chaque déclencheur de combat dans l'ordre, file
+ * (relance, redirection jamais suivie, délai, 4xx définitif, une destination
+ * lente n'en retient pas d'autre, le compteur écrit avant l'envoi, un règlement
+ * refusé reporte), origine révoquée jamais rappelée, santé, journal borné,
+ * cascade et chemin « fonctionnalité éteinte ». Couvre apps/api/src/
  * webhooks/* et routes/webhooks.ts ; les règles PURES sont épinglées par
  * scripts/test-webhooks.ts (horloge injectée).
  */
 import { createHmac } from 'node:crypto';
 import { COMBAT_WEBHOOK_EVENTS, WEBHOOK_MAX_PER_PARTY } from '@table-sync/shared';
+import { MAX_ATTEMPTS } from '../../apps/api/src/webhooks/schedule.ts';
 import {
   api,
   createParty,
@@ -650,6 +653,159 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   eq(view.lastError, null);
   ok(view.lastSuccessAt !== null);
 
+  const hpOfGob = (): number =>
+    srv.query('SELECT hit_points AS hp FROM combatants WHERE id = ?', gob.id).hp as number;
+  /** Une écriture de PV qui CHANGE la valeur — un `combat.hp.changed`, jamais un écrit muet. */
+  const nudgeGob = async () => hitGob(hpOfGob() === 8 ? 7 : 8);
+  // Leur histoire est lue : quatre places se libèrent (plafond de 5 par groupe).
+  for (const id of [hookFlaky, hookRedirect, hookTeapot, hookHang]) {
+    r = await api(base, 'DELETE', `${hooksPath}/${id}`, gm);
+    eq(r.status, 204, 'ménage instable / déménagé / théière / muet');
+  }
+
+  // ---------- une destination lente ne retient pas les autres ----------
+  // Huit places de vol, UNE par webhook, et chacune se libère SEULE : pendant
+  // que « Lent » attend sa réponse (le muet : délai de 800 ms sur ce boot),
+  // « Vif » reçoit SON événement aussitôt — pas quand le plus lent a fini.
+  // Et pas seulement à profondeur 1 : trois muets alignent PLUS de livraisons
+  // en attente que la borne de lecture de la pompe (64 lignes) — les webhooks
+  // en vol sont exclus DANS la requête, sinon la livraison du vif se cachait
+  // derrière une pile qu'on saute en JS.
+  const hookSlow = await create('Lent', '/hang');
+  const hookFast = await create('Vif', '/log', ['combat.downed']);
+  const hookMute2 = await create('Muet 2', '/hang');
+  const hookMute3 = await create('Muet 3', '/hang');
+  const hung = [hookSlow, hookMute2, hookMute3];
+  M.state.reset();
+  await nudgeGob();
+  await waitFor(() => to('/hang').length >= 3, 'les trois muets sont en vol');
+  // 23 événements × 3 muets = 69 pendues : sous la borne du journal (30 par
+  // webhook), au-delà de celle de la pompe.
+  for (let i = 0; i < 22; i++) await nudgeGob();
+  ok(
+    srv.query(
+      `SELECT COUNT(*) AS n FROM webhook_deliveries WHERE status = 'pending' AND webhook_id IN (${hung.map(() => '?').join(', ')})`,
+      ...hung,
+    ).n >= 64,
+    'les muets alignent plus de pendues que la borne de lecture',
+  );
+  r = await api(base, 'PATCH', `/api/combatants/${gob.id}`, {
+    token: fx.gm.token,
+    body: { hitPoints: 0 },
+  });
+  eq(r.status, 200, 'le gobelin tombe pendant que les muets attendent');
+  await waitFor(() => to('/log').length >= 1, 'le vif est livré PENDANT que les muets attendent');
+  const fast = to('/log')[0];
+  const fastLag = fast.receivedAt - Date.parse(fast.body.createdAt);
+  ok(fastLag < 400, `livré en ${fastLag} ms, sans attendre les muets (délai de ce boot : 800 ms)`);
+  eq(
+    srv.query('SELECT status AS s FROM webhook_deliveries WHERE webhook_id = ?', hookSlow).s,
+    'pending',
+    'le lent attendait TOUJOURS sa réponse',
+  );
+  for (const id of [...hung, hookFast]) {
+    r = await api(base, 'DELETE', `${hooksPath}/${id}`, gm);
+    eq(r.status, 204, 'ménage lent / vif / muets');
+  }
+
+  // ---------- une origine révoquée n’est plus jamais appelée ----------
+  // L’hébergeur retire une origine de WEBHOOK_ALLOWED_ORIGINS puis redémarre :
+  // les webhooks qui la pointaient gardent l’URL d’alors en base. La liste ne
+  // se lit pas qu’à la création — chaque livraison la revérifie, « Tester »
+  // compris. Ici l’URL passe hors allowlist directement en base (la liste du
+  // boot est fixe).
+  const hookRevoked = await create('Révoqué', '/ok');
+  srv.exec('UPDATE party_webhooks SET url = ? WHERE id = ?', [
+    'http://127.0.0.1:1/revoked',
+    hookRevoked,
+  ]);
+  r = await api(base, 'POST', `${hooksPath}/${hookRevoked}/test`, gm);
+  eq(r.status, 200, '« Tester » une destination révoquée répond');
+  eq(r.data.result.ok, false, '…un échec');
+  eq(
+    r.data.result.error,
+    'revoked',
+    '…dit pour ce qu’il est : origine révoquée, pas hôte injoignable',
+  );
+  await nudgeGob();
+  await waitFor(
+    () =>
+      srv.query(
+        "SELECT COUNT(*) AS n FROM webhook_deliveries WHERE webhook_id = ? AND event = 'combat.hp.changed' AND status = 'failed' AND error = 'revoked'",
+        hookRevoked,
+      ).n === 1,
+    'l’événement est clôturé sans partir',
+  );
+  view = hookView(await api(base, 'GET', hooksPath, gm), hookRevoked);
+  eq(view.lastError, 'revoked', 'la santé le dit');
+  eq(view.enabled, true, 'jamais d’auto-disable : le MD décide');
+  r = await api(base, 'DELETE', `${hooksPath}/${hookRevoked}`, gm);
+  eq(r.status, 204, 'ménage révoqué');
+
+  // ---------- le compteur de tentatives est écrit AVANT l’envoi ----------
+  // Épuisé sans règlement (la base a refusé chaque écriture) : on clôt sans
+  // renvoyer. La ligne est mise dans cet état à la main.
+  const hookCount = await create('Compteur', '/log');
+  r = await api(base, 'POST', `${hooksPath}/${hookCount}/test`, gm);
+  eq(r.data.result.ok, true, 'un premier envoi, réglé');
+  srv.exec(
+    "UPDATE webhook_deliveries SET status = 'pending', attempts = ?, next_attempt_at = ?, finished_at = NULL WHERE webhook_id = ?",
+    [MAX_ATTEMPTS, new Date().toISOString(), hookCount],
+  );
+  M.state.reset();
+  await nudgeGob();
+  await waitFor(() => to('/log').length >= 1, 'le nouvel événement part');
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  eq(
+    to('/log').length,
+    1,
+    'la ligne épuisée n’est PAS renvoyée : un seul envoi, celui du nouvel événement',
+  );
+  row = srv.query(
+    "SELECT attempts, status, error FROM webhook_deliveries WHERE webhook_id = ? AND event = 'webhook.test'",
+    hookCount,
+  );
+  eq(
+    JSON.stringify([row.attempts, row.status, row.error]),
+    JSON.stringify([MAX_ATTEMPTS, 'failed', null]),
+    'clôturée sans renvoyer, sans inventer de raison',
+  );
+  // Règlement refusé par la base — pour de vrai : un déclencheur SQLite rejette
+  // l’écriture du statut de CE webhook. L’envoi compte (il est écrit avant de
+  // partir), et la livraison est REPORTÉE, jamais renvoyée aussitôt. (Le corps
+  // d’un déclencheur ne prend pas de paramètre lié : l’identifiant, entier,
+  // y est inséré en clair.)
+  ok(Number.isInteger(hookCount), 'l’identifiant du webhook est un entier');
+  srv.exec(
+    `CREATE TRIGGER webhook_refuse_settlement BEFORE UPDATE OF status ON webhook_deliveries WHEN NEW.webhook_id = ${hookCount} BEGIN SELECT RAISE(ABORT, 'règlement refusé'); END`,
+  );
+  M.state.reset();
+  await nudgeGob();
+  await waitFor(() => to('/log').length >= 1, 'l’envoi part');
+  await new Promise((resolve) => setTimeout(resolve, 1_200));
+  eq(to('/log').length, 1, 'un envoi, pas deux : un règlement refusé ne le renvoie pas');
+  const lastOfCount = () =>
+    srv.query(
+      "SELECT attempts, status FROM webhook_deliveries WHERE webhook_id = ? AND event = 'combat.hp.changed' ORDER BY rowid DESC LIMIT 1",
+      hookCount,
+    );
+  row = lastOfCount();
+  eq(
+    JSON.stringify([row.attempts, row.status]),
+    JSON.stringify([1, 'pending']),
+    'sa tentative COMPTE déjà — écrite avant l’envoi',
+  );
+  srv.exec('DROP TRIGGER webhook_refuse_settlement');
+  await waitFor(
+    () => lastOfCount().status === 'sent',
+    'après son report, la livraison reprend et se règle',
+    9_000,
+  );
+  eq(lastOfCount().attempts, 2, 'la reprise est une DEUXIÈME tentative, comptée');
+  eq(to('/log').length, 2, 'deux envois en tout');
+  r = await api(base, 'DELETE', `${hooksPath}/${hookCount}`, gm);
+  eq(r.status, 204, 'ménage compteur');
+
   // ---------- rotation de la clef : l’ancienne ne signe plus ----------
   r = await api(base, 'POST', `${hooksPath}/${hookA.id}/secret`, gm);
   eq(r.status, 200, 'rotation');
@@ -664,10 +820,6 @@ export async function run(base: string, fx: Fixtures, srv: ServerHandle): Promis
   ok(!signedBy(to('/ok')[0], secretA), 'plus par l’ancienne');
 
   // ---------- journal borné : LOG_KEEP lignes par webhook, la plus récente en tête ----------
-  for (const id of [hookFlaky, hookRedirect, hookTeapot, hookHang]) {
-    r = await api(base, 'DELETE', `${hooksPath}/${id}`, gm);
-    eq(r.status, 204, 'ménage des échecs');
-  }
   const hookLog = await create('Journal', '/log');
   M.state.reset();
   for (let i = 0; i < 32; i++) await hitGob(i % 2 === 0 ? 9 : 8);

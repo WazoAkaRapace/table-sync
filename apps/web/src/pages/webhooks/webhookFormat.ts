@@ -32,7 +32,8 @@ export function lastOutcomeOf(hook: WebhookView): { ok: boolean; at: string } | 
 
 export type Outcome =
   | { kind: 'ok'; status: number; latencyMs: number | null }
-  | { kind: 'error'; error: WebhookError; status: number | null }
+  /** `error` null : un échec sans raison connue (la base a refusé le règlement de ses envois). */
+  | { kind: 'error'; error: WebhookError | null; status: number | null }
   | { kind: 'expired' }
   | { kind: 'pending' };
 
@@ -43,5 +44,5 @@ export function outcomeOf(delivery: WebhookDeliveryView): Outcome {
   if (delivery.status === 'sent') {
     return { kind: 'ok', status: delivery.responseStatus ?? 0, latencyMs: delivery.latencyMs };
   }
-  return { kind: 'error', error: delivery.error ?? 'network', status: delivery.responseStatus };
+  return { kind: 'error', error: delivery.error, status: delivery.responseStatus };
 }

@@ -16,6 +16,7 @@
  * éteinte (`enabled:false` — la page du MD dit pourquoi) ; les écritures prennent 503.
  */
 import {
+  WEBHOOK_ERRORS,
   WEBHOOK_MAX_PER_PARTY,
   WEBHOOK_NAME_MAX_LENGTH,
   isCombatWebhookEvent,
@@ -46,7 +47,7 @@ type HookRow = typeof partyWebhooks.$inferSelect;
 type DeliveryRow = typeof webhookDeliveries.$inferSelect;
 type WebhookParams = { partyId: string; id: string };
 
-const ERROR_CODES: ReadonlySet<string> = new Set(['timeout', 'network', 'redirect', 'http']);
+const ERROR_CODES: ReadonlySet<string> = new Set<string>(WEBHOOK_ERRORS);
 
 function errorOf(value: string | null): WebhookError | null {
   return value !== null && ERROR_CODES.has(value) ? (value as WebhookError) : null;

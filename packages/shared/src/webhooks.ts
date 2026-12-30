@@ -84,11 +84,14 @@ export interface WebhookEnvelope<T = unknown> {
 }
 
 /**
- * Échec de transport d'une livraison. Un échec HTTP porte `http` et son
- * statut à côté ; `timeout` (délai dépassé), `network` (hote injoignable,
- * connexion refusée, TLS), `redirect` (une redirection n'est JAMAIS suivie).
+ * Échec d'une livraison. Un échec HTTP porte `http` et son statut à côté ;
+ * `timeout` (délai dépassé), `network` (hote injoignable, connexion refusée,
+ * TLS), `redirect` (une redirection n'est JAMAIS suivie), `revoked` (l'hôte a
+ * retiré cette origine de sa liste : elle n'est plus jamais appelée).
  */
-export type WebhookError = 'timeout' | 'network' | 'redirect' | 'http';
+export const WEBHOOK_ERRORS = ['timeout', 'network', 'redirect', 'http', 'revoked'] as const;
+
+export type WebhookError = (typeof WEBHOOK_ERRORS)[number];
 
 export type WebhookDeliveryStatus = 'pending' | 'sent' | 'failed' | 'expired';
 

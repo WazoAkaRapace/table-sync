@@ -8,10 +8,17 @@
  * perd pas, et ce journal est ce que le MD lit.
  *
  * La pompe vit dans le processus : déclenchée à l'insertion (setImmediate),
- * réarmée par un minuteur pour les relances. Au plus CONCURRENCY livraisons
- * en vol, UNE par webhook — l'ordre d'arrivée d'un webhook est l'ordre de ses
- * événements (un coup avant une chute). Une livraison plus vieille que
- * MAX_DELAY_MS expire : un effet joué en retard est un effet faux.
+ * réarmée par un minuteur pour les relances. HUIT places de vol, UNE par
+ * webhook — l'ordre d'arrivée d'un webhook est l'ordre de ses événements (un
+ * coup avant une chute) — et chaque place se libère SEULE : une destination
+ * lente ne retient jamais les livraisons des autres groupes. Une livraison
+ * plus vieille que MAX_DELAY_MS expire : un effet joué en retard est un
+ * effet faux.
+ *
+ * Robustesse : le compteur de tentatives est écrit AVANT l'envoi (un envoi
+ * compte, même si son règlement échoue ensuite) ; un règlement que la base
+ * refuse REPORTE la livraison au lieu de la rendre éligible aussitôt ; chaque
+ * tour de pompe rend la main à la boucle d'événements.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -22,14 +29,16 @@ import {
   type WebhookEventKey,
   type WebhookTestResult,
 } from '@table-sync/shared';
-import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import { getDrizzle } from '../db/drizzle.ts';
 import { encounters, parties, partyWebhooks, webhookDeliveries } from '../db/schema.ts';
-import { webhooksEnabled, webhookTimeoutMs } from './config.ts';
+import { webhookAllowedOrigins, webhooksEnabled, webhookTimeoutMs } from './config.ts';
 import { deliverWebhook, type DeliveryOutcome } from './deliver.ts';
+import { checkWebhookUrl } from './policy.ts';
 import {
   CONCURRENCY,
   LOG_KEEP,
+  MAX_ATTEMPTS,
   buildEnvelope,
   decideAfterAttempt,
   isStale,
@@ -58,10 +67,19 @@ interface DueDelivery {
 
 /** « Tester » : une livraison toutes les TEST_THROTTLE_MS par webhook. */
 export const TEST_THROTTLE_MS = 2_000;
+/**
+ * Un règlement que la base a refusé : la livraison redevient éligible après
+ * ce délai — jamais aussitôt (elle serait renvoyée sans compter).
+ */
+const SETTLEMENT_RETRY_MS = 5_000;
 
 const inflightHooks = new Set<number>();
 let pumping = false;
+/** Réveil de la pompe en attente : un coup de pied pendant qu'elle tourne. */
+let wake: (() => void) | null = null;
 let retryTimer: NodeJS.Timeout | null = null;
+/** Livraisons dont le règlement a été refusé : échéance de leur retour en file. */
+const settlementRetryAt = new Map<string, number>();
 const testWaiters = new Map<
   string,
   { resolve: (result: WebhookTestResult) => void; timer: NodeJS.Timeout }
@@ -181,18 +199,28 @@ function enqueue(webhookId: number, envelope: WebhookEnvelope): string {
   return envelope.id;
 }
 
-/** Réveille la pompe — les appels se fondent tant qu'elle tourne. */
+/**
+ * Réveille la pompe. En marche, un coup de pied la sort de son attente si
+ * elle attend : une livraison vient d'entrer et une place est peut-être libre.
+ */
 function kick(): void {
-  if (!webhooksEnabled || pumping) return;
+  if (!webhooksEnabled) return;
+  if (pumping) {
+    wake?.();
+    return;
+  }
   pumping = true;
-  setImmediate(runPump);
+  setImmediate(() => void runPump());
 }
 
 // ---------- Pompe ----------
 
-/** Les livraisons échues dont le webhook est libre, la plus ancienne d'abord. */
-function takeDue(): DueDelivery[] {
-  const now = new Date().toISOString();
+/**
+ * La plus ancienne livraison échue dont le webhook est libre — et qu'on
+ * PREND : son webhook entre en vol. Null : rien à jouer pour l'instant.
+ */
+function takeOne(): DueDelivery | null {
+  const nowMs = Date.now();
   const rows = getDrizzle()
     .select({
       id: webhookDeliveries.id,
@@ -206,20 +234,43 @@ function takeDue(): DueDelivery[] {
     .where(
       and(
         eq(webhookDeliveries.status, 'pending'),
-        or(isNull(webhookDeliveries.nextAttemptAt), lte(webhookDeliveries.nextAttemptAt, now)),
+        or(
+          isNull(webhookDeliveries.nextAttemptAt),
+          lte(webhookDeliveries.nextAttemptAt, new Date(nowMs).toISOString()),
+        ),
+        // Les webhooks en vol sont exclus dans la requête même : la borne de
+        // lecture (64 lignes) ne peut pas cacher, derrière la file d'un webhook
+        // lent, la livraison d'un webhook libre.
+        inflightHooks.size > 0
+          ? notInArray(webhookDeliveries.webhookId, [...inflightHooks])
+          : undefined,
       ),
     )
     .orderBy(asc(webhookDeliveries.createdAt))
     .limit(64)
     .all();
-  const due: DueDelivery[] = [];
   for (const row of rows) {
-    if (due.length >= CONCURRENCY) break;
-    if (inflightHooks.has(row.webhookId)) continue;
+    // Règlement refusé tout à l'heure : pas avant son échéance.
+    if ((settlementRetryAt.get(row.id) ?? 0) > nowMs) continue;
+    settlementRetryAt.delete(row.id);
     inflightHooks.add(row.webhookId);
-    due.push(row);
+    return row;
   }
-  return due;
+  return null;
+}
+
+/**
+ * Prend une livraison à sa charge : le compteur de tentatives est PERSISTÉ
+ * avant l'envoi — un envoi compte, même si son règlement échoue ensuite, et
+ * la limite de MAX_ATTEMPTS tient dans la base. Faux : plus rien à prendre.
+ */
+function claim(delivery: DueDelivery): boolean {
+  const changed = getDrizzle()
+    .update(webhookDeliveries)
+    .set({ attempts: delivery.attempts + 1 })
+    .where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.status, 'pending')))
+    .run();
+  return Number(changed.changes) === 1;
 }
 
 function hookOf(webhookId: number): HookTarget | null {
@@ -238,17 +289,35 @@ function hookOf(webhookId: number): HookTarget | null {
 
 async function runPump(): Promise<void> {
   try {
+    const inFlight = new Set<Promise<void>>();
     for (;;) {
-      const batch = takeDue();
-      if (batch.length === 0) break;
-      await Promise.all(batch.map(attempt));
+      // Chaque place libre prend la plus ancienne livraison dont le webhook est libre.
+      while (inFlight.size < CONCURRENCY) {
+        const next = takeOne();
+        if (!next) break;
+        const flight: Promise<void> = attempt(next).finally(() => {
+          inFlight.delete(flight);
+        });
+        inFlight.add(flight);
+      }
+      if (inFlight.size === 0) break;
+      // Une place se libère — ou un coup de pied annonce une nouvelle livraison.
+      await new Promise<void>((release) => {
+        wake = release;
+        Promise.race(inFlight).then(release, release);
+      });
+      wake = null;
+      // La pompe rend la main à la boucle d'événements entre deux tours :
+      // même un règlement que la base refuse en boucle ne la prive jamais.
+      await new Promise<void>((release) => setImmediate(release));
     }
   } catch (err) {
     console.warn('[webhooks] pompe :', (err as Error).message);
   } finally {
-    // Aucun await entre la dernière lecture vide et ce drapeau : une
-    // insertion survenue depuis a forcément trouvé la pompe en marche et sera
-    // relue au prochain coup de pied — ou par le minuteur des relances.
+    wake = null;
+    // Aucun await entre la dernière lecture vide et ce drapeau : une insertion
+    // survenue depuis a forcément trouvé la pompe en marche et l'a réveillée —
+    // ou elle sera relue au prochain coup de pied, ou par le minuteur des relances.
     pumping = false;
     armRetryTimer();
   }
@@ -259,10 +328,35 @@ async function attempt(delivery: DueDelivery): Promise<void> {
     const hook = hookOf(delivery.webhookId);
     if (!hook) return;
     const now = Date.now();
+
+    // L'hébergeur a retiré cette origine de sa liste : elle n'est plus jamais
+    // appelée — ni par les événements, ni par « Tester » — quand bien même une
+    // autre origine tiendrait la fonctionnalité ouverte.
+    if (!checkWebhookUrl(hook.url, webhookAllowedOrigins).ok) {
+      const revoked: DeliveryOutcome = {
+        ok: false,
+        status: null,
+        latencyMs: null,
+        error: 'revoked',
+        excerpt: null,
+      };
+      finish(delivery, { status: 'failed', attempts: delivery.attempts, error: 'revoked' });
+      recordFailure(getDrizzle(), hook.id, revoked);
+      resolveTest(delivery.id, revoked);
+      return;
+    }
     if (isStale(delivery.createdAt, now)) {
       finish(delivery, { status: 'expired', attempts: delivery.attempts });
       return;
     }
+    // Tous ses envois partis, jamais réglés (la base a refusé chaque écriture) :
+    // on clôt sans renvoyer. L'issue des envois reste inconnue — erreur nulle.
+    if (delivery.attempts >= MAX_ATTEMPTS) {
+      finish(delivery, { status: 'failed', attempts: delivery.attempts });
+      return;
+    }
+    if (!claim(delivery)) return;
+    const attempts = delivery.attempts + 1;
     const outcome = await deliverWebhook(
       hook.url,
       deliveryHeaders({
@@ -275,7 +369,6 @@ async function attempt(delivery: DueDelivery): Promise<void> {
       delivery.payload,
       webhookTimeoutMs,
     );
-    const attempts = delivery.attempts + 1;
     const decision = decideAfterAttempt({
       event: delivery.event as WebhookEventKey,
       createdAt: delivery.createdAt,
@@ -317,6 +410,9 @@ async function attempt(delivery: DueDelivery): Promise<void> {
     }
     resolveTest(delivery.id, outcome);
   } catch (err) {
+    // La base a refusé une écriture (règlement, santé, relance) : la livraison
+    // NE redevient pas éligible aussitôt — on la reporte.
+    settlementRetryAt.set(delivery.id, Date.now() + SETTLEMENT_RETRY_MS);
     console.warn(
       `[webhooks] livraison ${delivery.id} (webhook ${delivery.webhookId}) :`,
       (err as Error).message,
@@ -352,7 +448,7 @@ function finish(delivery: DueDelivery, result: Settlement): void {
     .run();
 }
 
-function recordSuccess(drizzle: Drizzle, hookId: number, status: number | null): void {
+function recordSuccess(drizzle: Drizzle, hook: number, status: number | null): void {
   drizzle
     .update(partyWebhooks)
     .set({
@@ -361,11 +457,11 @@ function recordSuccess(drizzle: Drizzle, hookId: number, status: number | null):
       lastStatus: status,
       lastSuccessAt: new Date().toISOString(),
     })
-    .where(eq(partyWebhooks.id, hookId))
+    .where(eq(partyWebhooks.id, hook))
     .run();
 }
 
-function recordFailure(drizzle: Drizzle, hookId: number, outcome: DeliveryOutcome): void {
+function recordFailure(drizzle: Drizzle, hook: number, outcome: DeliveryOutcome): void {
   drizzle
     .update(partyWebhooks)
     .set({
@@ -374,36 +470,45 @@ function recordFailure(drizzle: Drizzle, hookId: number, outcome: DeliveryOutcom
       ...(outcome.status !== null ? { lastStatus: outcome.status } : {}),
       lastFailureAt: new Date().toISOString(),
     })
-    .where(eq(partyWebhooks.id, hookId))
+    .where(eq(partyWebhooks.id, hook))
     .run();
 }
 
-/** Relances : un minuteur (détaché) pour la prochaine échéance, rien sinon. */
+/** Relances et reports : un minuteur (détaché) pour la prochaine échéance, rien sinon. */
 function armRetryTimer(): void {
   if (retryTimer) {
     clearTimeout(retryTimer);
     retryTimer = null;
   }
   if (!webhooksEnabled) return;
-  const next = getDrizzle()
-    .select({ nextAttemptAt: webhookDeliveries.nextAttemptAt })
+  // L'échéance de chaque pendue : sa relance en base, OU son report en mémoire
+  // si la base a refusé son règlement — la PLUS TARDIVE des deux fait foi.
+  let earliest = Infinity;
+  for (const row of getDrizzle()
+    .select({ id: webhookDeliveries.id, nextAttemptAt: webhookDeliveries.nextAttemptAt })
     .from(webhookDeliveries)
     .where(eq(webhookDeliveries.status, 'pending'))
-    .orderBy(asc(webhookDeliveries.nextAttemptAt))
-    .limit(1)
-    .get();
-  if (!next?.nextAttemptAt) return;
-  const wait = Math.max(0, Date.parse(next.nextAttemptAt) - Date.now());
-  retryTimer = setTimeout(() => {
-    retryTimer = null;
-    kick();
-  }, wait);
+    .all()) {
+    const at = Math.max(
+      row.nextAttemptAt ? Date.parse(row.nextAttemptAt) : 0,
+      settlementRetryAt.get(row.id) ?? 0,
+    );
+    earliest = Math.min(earliest, at);
+  }
+  if (!Number.isFinite(earliest)) return;
+  retryTimer = setTimeout(
+    () => {
+      retryTimer = null;
+      kick();
+    },
+    Math.max(0, earliest - Date.now()),
+  );
   retryTimer.unref();
 }
 
 /**
  * Au boot : les pendues d'un arrêt précédent ont vieilli — trop tard pour un
- * effet, elles expirient ; puis la pompe passe (il ne reste rien à jouer).
+ * effet, elles expirent ; puis la pompe passe (il ne reste rien à jouer).
  */
 export function startWebhooks(): void {
   if (!webhooksEnabled) return;
