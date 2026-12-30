@@ -37,6 +37,8 @@ import {
   mapCombatant,
   mapEncounter,
   mapEncounterSummary,
+  notifyCombatWebhook,
+  notifyTurnWebhook,
   redactCombatantForView,
 } from './shared.ts';
 
@@ -348,6 +350,23 @@ export async function encounterRoutes(app: FastifyInstance) {
         action: 'turn',
         actorUserId: userId,
       });
+      // Webhooks de table — les TRANSITIONS seules (une retouche d'issue sur
+      // un combat déjà clos ne rejoue rien) ; un tour placé à la main par le
+      // MD est un changement de tour comme un autre — sauf quand la même
+      // requête démarre le combat : le premier tour est déjà parti.
+      const justStarted = nextStatus === 'active' && enc.status === 'setup';
+      if (justStarted) {
+        notifyCombatWebhook(enc, 'combat.started');
+        notifyTurnWebhook(row);
+      }
+      if (nextStatus === 'ended' && enc.status !== 'ended') {
+        notifyCombatWebhook(enc, 'combat.ended', { outcome: row.outcome ?? null });
+      }
+      if (nextStatus !== 'ended' && enc.status === 'ended') {
+        notifyCombatWebhook(enc, 'combat.reopened', { status: nextStatus });
+      }
+      if (body.turnIndex !== undefined && nextStatus === 'active' && !justStarted)
+        notifyTurnWebhook(row);
       return reply.send({ encounter: mapEncounter(row) });
     },
   );

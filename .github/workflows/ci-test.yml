@@ -108,6 +108,11 @@ jobs:
       - name: Rules suite - creation data
         run: npm run test-creation-data
 
+      # ---- Webhooks de table : politique de destination (SSRF), signature,
+      #      décisions de la file à horloge injectée, libellés du catalogue.
+      - name: Webhooks - destination policy, signature, queue rules
+        run: npm run test-webhooks
+
       # ---- Contraste WCAG sur les paires réelles des deux modes (index.css) ----
       - name: Theme contrast gate
         run: npm run test-theme-contrast

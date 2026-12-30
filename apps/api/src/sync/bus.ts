@@ -84,6 +84,8 @@ export interface SyncEvent {
     | 'rename'
     // CA de combatant resynchronisée depuis la fiche (character-spell-effects)
     | 'ac'
+    // Webhooks de table — écriture sur la configuration du MD (routes/webhooks.ts)
+    | 'webhooks'
     | 'delete';
   itemName?: string;
   actorUserId?: number;

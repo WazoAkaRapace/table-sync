@@ -1126,6 +1126,85 @@ export const pushSubscriptions = sqliteTable(
   (t) => [index('idx_push_subscriptions_user').on(t.userId)],
 );
 
+// ---------- Webhooks de table ----------
+
+/**
+ * Un webhook par destination que le MD d'un groupe veut prévenir : l'API lui
+ * POSTe une enveloppe JSON signée à chaque événement de son `events` (le
+ * combat, pour piloter dehors de l'app lumières, son, scènes —
+ * docs/webhooks.md). `url` n'est acceptée que si son origine figure dans
+ * WEBHOOK_ALLOWED_ORIGINS (politique serveur, webhooks/policy.ts). `secret`
+ * reste en clair : la signature HMAC a besoin de la clef elle-même — il
+ * n'est JAMAIS servi au GET (indice seul). Les compteurs de santé ne coupent
+ * rien : un webhook en échec reste actif, le MD le met en pause lui-même.
+ * Horodatages en ISO 8601 UTC (posés en JS) : le moteur compare les échéances.
+ */
+export const partyWebhooks = sqliteTable(
+  'party_webhooks',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    partyId: integer('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    url: text('url').notNull(),
+    secret: text('secret').notNull(),
+    // JSON : la liste des clés de COMBAT_WEBHOOK_EVENTS.
+    events: text('events').notNull(),
+    enabled: integer('enabled').notNull().default(1),
+    createdBy: integer('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+    // Code WebhookError du dernier échec, null tant que rien n'a échoué.
+    lastError: text('last_error'),
+    // Dernier statut HTTP reçu, quelle que soit l'issue.
+    lastStatus: integer('last_status'),
+    lastSuccessAt: text('last_success_at'),
+    lastFailureAt: text('last_failure_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('idx_party_webhooks_party').on(t.partyId)],
+);
+
+/**
+ * La file des livraisons — une ligne par (webhook × événement). La pompe en
+ * processus (webhooks/outbox.ts) prend les `pending` échues, les envoie et
+ * les solde : `sent`, `failed` (définitif), `expired` (trop tard : un effet
+ * joué en retard est un effet faux). `payload` garde les octets EXACTS
+ * envoyés — la signature les couvre, une relance renvoie le même corps.
+ * Journal borné : les 30 dernières lignes par webhook.
+ */
+export const webhookDeliveries = sqliteTable(
+  'webhook_deliveries',
+  {
+    // UUID de livraison : l'identité idempotente vue du récepteur.
+    id: text('id').primaryKey(),
+    webhookId: integer('webhook_id')
+      .notNull()
+      .references(() => partyWebhooks.id, { onDelete: 'cascade' }),
+    event: text('event').notNull(),
+    payload: text('payload').notNull(),
+    status: text('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    // Null hors `pending`.
+    nextAttemptAt: text('next_attempt_at'),
+    createdAt: text('created_at').notNull(),
+    finishedAt: text('finished_at'),
+    responseStatus: integer('response_status'),
+    latencyMs: integer('latency_ms'),
+    error: text('error'),
+    // Extrait du corps de la réponse (≤ 256 caractères) — diagnostic seul.
+    responseExcerpt: text('response_excerpt'),
+  },
+  (t) => [
+    check('webhook_deliveries_status_check', sql`status IN ('pending','sent','failed','expired')`),
+    index('idx_webhook_deliveries_webhook').on(t.webhookId),
+    index('idx_webhook_deliveries_due').on(t.status, t.nextAttemptAt),
+  ],
+);
+
 // ---------- Emails transactionnels (réinitialisation de mot de passe) ----------
 
 /**

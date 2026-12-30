@@ -29,7 +29,13 @@ import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { isPartyGM, requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
 import { settleTurn, sortCombatants, type TurnPointer, type TurnSnapshot } from '../lib/turn.ts';
-import { mapCombatant, mapEncounter, notifyTurnPush } from './shared.ts';
+import {
+  mapCombatant,
+  mapEncounter,
+  notifyCombatWebhook,
+  notifyTurnPush,
+  notifyTurnWebhook,
+} from './shared.ts';
 
 /** Préambule MD des routes de tour (next/prev) : rencontre chargée + garde
  *  MD (« Réservé au MD »). Renvoie null après réponse envoyée — l'appelant
@@ -101,6 +107,10 @@ export async function turnRoutes(app: FastifyInstance) {
         });
         // Le premier combattant agissant peut être un PJ : préviens son joueur.
         notifyTurnPush(started);
+        // Webhooks de table : le combat s'ouvre, puis son premier tour — un
+        // monstre en tête de file a droit à ses lumières, lui aussi.
+        notifyCombatWebhook(started, 'combat.started');
+        notifyTurnWebhook(started);
         return reply.send({ encounter: mapEncounter(started) });
       }
 
@@ -252,6 +262,9 @@ export async function turnRoutes(app: FastifyInstance) {
         action: 'turn',
         actorUserId: userId,
       });
+      // Un retour en arrière déplace le tour : les lumières suivent (le push,
+      // lui, se tait — le joueur a déjà reçu son « à toi de jouer »).
+      notifyTurnWebhook(row);
       return reply.send({ encounter: mapEncounter(row) });
     },
   );
@@ -471,11 +484,12 @@ function loadSortedCombatants(
 /**
  * Queue commune next-turn / end-my-turn : relecture de la rencontre après
  * advanceTurnTx, combat:change 'turn', push « À toi de jouer » au nouveau
- * courant, réponse { encounter }. (prev-turn ne passe PAS ici : un undo ne
- * pousse pas de notification.)
+ * courant, webhooks de table (la manche d'abord quand elle a tourné, le tour
+ * ensuite — un abonné aux deux reçoit dans cet ordre), réponse { encounter }.
+ * (prev-turn ne passe PAS ici : un undo ne pousse pas de notification.)
  */
 function finishTurn(
-  enc: { id: number; partyId: number },
+  enc: { id: number; partyId: number; round: number },
   drizzle: ReturnType<typeof getDrizzle>,
   userId: number,
   reply: FastifyReply,
@@ -489,5 +503,7 @@ function finishTurn(
     actorUserId: userId,
   });
   notifyTurnPush(row);
+  if (row && row.round > enc.round) notifyCombatWebhook(row, 'combat.round.started');
+  notifyTurnWebhook(row);
   return reply.send({ encounter: mapEncounter(row) });
 }

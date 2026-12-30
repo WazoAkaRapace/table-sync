@@ -427,6 +427,31 @@ export const UpdateCharacterFeatureBody = Type.Object({
   poolOwnerId: Type.Optional(Type.Unknown()),
 });
 
+// ---------- Webhooks de table ----------
+
+/**
+ * POST /api/parties/:partyId/webhooks — structure seule : la longueur du
+ * nom, la validité de l'URL (politique de destination comprise) et les clés
+ * d'événements restent des 400 de la route, messages à l'appui.
+ */
+export const CreateWebhookBody = Type.Object({
+  name: Type.String(),
+  url: Type.String(),
+  events: Type.Array(Type.String()),
+});
+
+/**
+ * PATCH /api/parties/:partyId/webhooks/:id — tout est optionnel. `enabled`
+ * reste Type.Unknown() : un booléen typé coercerait la chaîne « false » en
+ * vrai, la route exige un vrai booléen.
+ */
+export const UpdateWebhookBody = Type.Object({
+  name: Type.Optional(Type.String()),
+  url: Type.Optional(Type.String()),
+  events: Type.Optional(Type.Array(Type.String())),
+  enabled: Type.Optional(Type.Unknown()),
+});
+
 // ---------- Mapping erreur de validation → message métier i18n ----------
 
 /**
@@ -512,6 +537,20 @@ const VALIDATION_MESSAGES: Record<string, string | Record<string, string>> = {
     description: 'requête invalide',
     catalogId: 'requête invalide',
     resetType: 'requête invalide',
+  },
+  // webhooks de table
+  'POST /api/parties/:partyId/webhooks': {
+    '': 'nom, URL et événements requis',
+    name: 'nom de webhook invalide',
+    url: 'URL de webhook invalide',
+    events: 'sélectionnez au moins un événement',
+  },
+  'PATCH /api/parties/:partyId/webhooks/:id': {
+    '': 'requête invalide',
+    name: 'nom de webhook invalide',
+    url: 'URL de webhook invalide',
+    events: 'sélectionnez au moins un événement',
+    enabled: 'requête invalide',
   },
 };
 

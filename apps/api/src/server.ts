@@ -45,10 +45,13 @@ import { partyRoutes } from './routes/parties.ts';
 import { pushRoutes } from './routes/push.ts';
 import { restRoutes } from './routes/rest.ts';
 import { spellRoutes } from './routes/spells.ts';
+import { webhookRoutes } from './routes/webhooks.ts';
 import { wildShapeRoutes } from './routes/wildshape.ts';
 import { apiMsg } from './routes/messages.ts';
 import { registerWsRoutes } from './sync/ws.ts';
 import { validationMessage } from './validation.ts';
+import { webhooksEnabled } from './webhooks/config.ts';
+import { startWebhooks, stopWebhooks } from './webhooks/outbox.ts';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me-in-production';
@@ -216,9 +219,14 @@ async function buildServer() {
   await app.register(campaignRoutes, { prefix: '/api' });
   await app.register(gmaRoutes, { prefix: '/api' });
   await app.register(pushRoutes, { prefix: '/api' });
+  await app.register(webhookRoutes, { prefix: '/api' });
 
   // WebSocket (real-time sync)
   await registerWsRoutes(app);
+
+  // La pompe des webhooks ne retient pas l'arrêt : ses minuteurs se détachent,
+  // ses envois en vol meurent avec le processus (les lignes restent, le boot les expire).
+  app.addHook('onClose', async () => stopWebhooks());
 
   return app;
 }
@@ -271,6 +279,10 @@ async function start() {
     app.log.warn(`[server] healing potion dedup skipped: ${(err as Error).message}`);
   }
 
+  // Webhooks de table : les livraisons pendues d'un arrêt précédent expirent,
+  // la pompe passe — après les migrations (les tables existent).
+  startWebhooks();
+
   try {
     await app.listen({ port: PORT, host: '0.0.0.0' });
     app.log.info(`🚀 API running at http://localhost:${PORT}`);
@@ -284,6 +296,11 @@ async function start() {
       emailEnabled
         ? '📧 Emails transactionnels: activé (mailjet)'
         : '📭 Emails transactionnels: désactivés (MAILJET absent)',
+    );
+    app.log.info(
+      webhooksEnabled
+        ? '🔗 Webhooks de table: activé (destinations autorisées)'
+        : '🔗 Webhooks de table: désactivés (WEBHOOK_ALLOWED_ORIGINS absent)',
     );
   } catch (err) {
     app.log.error(err);

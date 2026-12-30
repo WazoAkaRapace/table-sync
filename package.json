@@ -31,6 +31,7 @@
     "test-creation-data": "tsx scripts/test-creation-data.ts",
     "test-theme-contrast": "tsx scripts/test-theme-contrast.ts",
     "test-combat-labels": "tsx scripts/test-combat-labels.ts",
+    "test-webhooks": "tsx scripts/test-webhooks.ts",
     "test-e2e-scope": "tsx scripts/test-e2e-scope.ts",
     "test-api": "tsx scripts/test-api.ts",
     "test:e2e": "tsx scripts/run-e2e.ts",

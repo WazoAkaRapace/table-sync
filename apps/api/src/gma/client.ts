@@ -1,5 +1,6 @@
 /**
- * GM Assistant API client — the ONLY outbound HTTP in the app.
+ * GM Assistant API client — one of the app's few outbound HTTP clients (with
+ * email/providers/mailjet.ts and webhooks/deliver.ts).
  *
  * Auth: personal API key (`Authorization: Bearer gma_…`), server-side only.
  * Our writes over there are exactly two (init + character resync); everything
