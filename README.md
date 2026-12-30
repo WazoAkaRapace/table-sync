@@ -33,6 +33,7 @@ Et quand la salle est tamisée, le même grimoire s'ouvre **à la lueur de la bo
 - **Contenus personnalisés** — objets et armes créés par la table (dégâts et attaque calculés par le moteur), sorts et monstres du MD, armures des joueurs
 - **Traqueur de combat (MD)** — 1061 monstres, initiative saisie par les joueurs depuis leur écran, états qui expirent en fin de tour, PV synchronisés dans les deux sens entre traqueur et fiche
 - **Correspondance secrète MD ↔ joueur** — un fil par personnage, notifications Web Push hors app
+- **Webhooks de table (MD)** — chaque événement du combat prévient un système extérieur (lumières, son, Home Assistant…) par un POST JSON signé ; seules les destinations autorisées par l'hébergeur sont appelées
 - **PWA** — installable, mises à jour versionnées avec bandeau de rechargement
 - **Visite guidée intégrée** — chaque onglet s'explique au premier passage, rejouable à volonté
 
@@ -78,9 +79,11 @@ Toutes les variables sont dans [.env.example](.env.example). En production, seul
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Notifications Web Push (les trois ensemble, sinon désactivées) — générer une fois avec `npm run vapid-keys`, ne jamais les régénérer |
 | `MAILJET_API_KEY` / `MAILJET_API_SECRET` / `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` | E-mails transactionnels (réinitialisation de mot de passe, vérification d'adresse) — sinon désactivés |
 | `APP_URL` | Origine publique pour les liens des e-mails (défaut : en-tête `Origin`) |
+| `WEBHOOK_ALLOWED_ORIGINS` | Webhooks de table : les origines (`http(s)://hôte[:port]`, séparées par des virgules) que l'API peut appeler pour prévenir lumières et son à chaque événement du combat — absentes, la page Webhooks du MD reste fermée |
+| `WEBHOOK_TIMEOUT_MS` | Délai d'un envoi de webhook (défaut : 5000) |
 | `TRUST_PROXY` | Clés du rate limiter sur `X-Real-IP` — seulement derrière un proxy de confiance |
 
-Détails : [docs/push-notifications.md](docs/push-notifications.md), [docs/transactional-emails.md](docs/transactional-emails.md).
+Détails : [docs/push-notifications.md](docs/push-notifications.md), [docs/transactional-emails.md](docs/transactional-emails.md), [docs/webhooks.md](docs/webhooks.md).
 
 ## Architecture
 
@@ -101,6 +104,7 @@ Qualité : [oxlint](https://oxc.rs) + [oxfmt](https://oxc.rs) assurent lint et f
 | `npm run test-weapon-stats` / `test-armor-stats` / `test-skill-stats` / `test-class-features` / `test-multiclass-rules` / `test-coin-rules` / `test-creation-data` | Suites de règles du moteur SRD |
 | `npm run test-api` | Intégration API complète (serveur jetable + base neuve) avec un garde-fou « zéro SQL brut » |
 | `npm run test-theme-contrast` | Contraste WCAG des paires réelles des deux thèmes |
+| `npm run test-webhooks` | Webhooks de table : destinations autorisées (SSRF), signature HMAC, règles de file, libellés des événements |
 | `npm run typecheck:api` · `cd apps/web && npx tsc -b` | Typage (0 erreur des deux côtés) |
 | `npm run check:modularity` / `check:duplication` / `check:validation` / `i18n:ratchet` | Gardes-fous « ratchet » : la référence ne peut que s'améliorer |
 | `npm run test:e2e` | Parcours navigateur Playwright — seules les specs dont le périmètre contient un fichier changé (`npm run test:e2e:all` pour toute la suite ; stack jetable dédiée ; `npx playwright install chromium webkit` une fois par machine) |
