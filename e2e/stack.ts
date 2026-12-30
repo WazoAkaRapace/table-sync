@@ -14,7 +14,7 @@
  */
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { API_BASE, E2E_API_PORT, E2E_WEB_PORT, WEB_BASE } from './env';
+import { API_BASE, E2E_API_PORT, E2E_WEB_PORT, WEB_BASE, WEBHOOK_ORIGIN } from './env';
 
 /** La spec de l'écran de table — un tiers du temps de la suite, groupe dédié. */
 export const TABLE_SCREEN_SPEC = /table-screen\.spec\.ts$/;
@@ -76,6 +76,11 @@ export const E2E_SERVERS: readonly StackServer[] = [
       // rate limiter pour éviter les flakes sur les asserts 4xx.
       RATE_LIMIT_ERROR_MAX: '500',
       RATE_LIMIT_AUTH_FAIL_MAX: '100',
+      // Webhooks de table : la SEULE destination autorisée est le récepteur
+      // que e2e/webhooks.spec.ts démarre elle-même (port fixe, voir env.ts) ;
+      // délai court — un « Tester » qui échoue ne retient pas la spec.
+      WEBHOOK_ALLOWED_ORIGINS: WEBHOOK_ORIGIN,
+      WEBHOOK_TIMEOUT_MS: '2000',
     },
   },
   {

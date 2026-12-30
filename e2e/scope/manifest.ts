@@ -358,6 +358,12 @@ export const MANIFEST: Manifest = {
       api: ['character-messages.ts', 'parties.ts', 'characters/sheet.ts'],
     },
 
+    // — Webhooks de table : la page de réglage du MD et sa porte du groupe —
+    'webhooks.spec.ts': {
+      web: ['pages/WebhooksPage.tsx', 'pages/PartyPage.tsx'],
+      api: ['webhooks.ts', 'parties.ts'],
+    },
+
     // — Pupitre du MD —
     'gm-long-names.spec.ts': {
       gm: ['pages/GmDashboardPage.tsx'],
