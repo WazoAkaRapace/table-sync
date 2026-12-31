@@ -46,8 +46,16 @@ gmTest.describe('PNJ sans bloc & camps', () => {
     // La scène porte la pastille de camp (contrôle du MD) : tape = bascule
     const pill = page.getByRole('button', { name: 'Camp : Allié' });
     await expect(pill).toBeVisible();
+    // La pastille bascule d'abord CÔTÉ CLIENT (état optimiste) : son libellé ne
+    // dit rien du serveur, et la lecture qui suit courait contre le PATCH —
+    // qui répondait encore « ally » sur une machine rapide. On attend sa
+    // réponse avant de lire.
+    const flipped = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().includes('/api/combatants/'),
+    );
     await pill.click();
     await expect(page.getByRole('button', { name: 'Camp : Ennemi' })).toBeVisible();
+    expect((await flipped).status()).toBe(200);
 
     // Le serveur a bien écrit le camp
     const detail = await page.request.get(`/api/encounters/${encounter.id}`, { headers: auth });

@@ -1,5 +1,18 @@
 [
   {
+    "version": null,
+    "sha": null,
+    "date": "2026-12-31",
+    "title": "webhooks dans les réglages",
+    "items": [
+      "Les webhooks se règlent dans la Table du MD, onglet Réglages, et n'ont plus de porte sur le groupe.",
+      "Le registre dit d'un coup si une destination est saine, jamais éprouvée, en échec ou en pause.",
+      "Le guide des webhooks est lié depuis le registre et depuis la feuille de la clef secrète.",
+      "La feuille de réglage garde « Enregistrer » en vue et explique un refus au-dessus des boutons.",
+      "La feuille de la clef secrète ne se referme plus par accident."
+    ]
+  },
+  {
     "version": "2026.12.31-2",
     "sha": "d54725c2",
     "date": "2026-12-30",

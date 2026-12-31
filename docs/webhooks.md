@@ -59,7 +59,7 @@ routes/combat/* ──(après l'écriture, à côté de notifyTurnPush)──▶
 
 routes/webhooks.ts (GM-only : liste · créer · modifier · rotation de clef · test · journal · supprimer)
                                                                        ▼
-                        party_webhooks  ◀──  apps/web/src/pages/WebhooksPage.tsx  (/party/:id/webhooks)
+                        party_webhooks  ◀──  apps/web/src/pages/gm/WebhooksSection.tsx  (Table du MD › Réglages)
 ```
 
 Module `apps/api/src/webhooks/` (frère de `push/` et `email/`) :
@@ -171,22 +171,43 @@ Les deux fichiers compose passent `WEBHOOK_ALLOWED_ORIGINS` et
 
 ### Côté MD
 
-1. Groupe → annexes → **Webhooks** (la porte porte une queue : « Aucun »,
-   « 2 actifs », ou « Désactivés sur ce serveur » quand l'hébergeur n'a rien
-   autorisé — la page l'explique sans porter de blâme).
+Les webhooks se règlent dans la **Table du MD** (`/party/:id/gm`), onglet
+**Réglages**, section « Webhooks de table », entre le renommage du groupe et la
+zone de danger (l'ancienne adresse `/party/:id/webhooks` y redirige ; le groupe
+n'a plus de porte). C'est un registre calme : une ligne par destination, l'encre
+seule quand tout va bien — la couleur et les verbes n'entrent qu'avec l'état
+qui demande le MD.
+
+1. **Ouvrir Réglages** : la section dit combien de destinations sont actives
+   (« 2 actifs sur 5 », « Aucun webhook ») ; quand l'hébergeur n'a rien
+   autorisé, elle l'explique sans porter de blâme. Un lien en pied de registre
+   ouvre ce guide.
 2. **Ajouter un webhook** : un nom, l'URL de destination (son hôte doit être
-   autorisé — sinon le refus s'affiche DANS la feuille), les événements à
-   envoyer (par défaut : démarrage, chaque tour, fin).
+   autorisé — sinon le refus s'affiche dans la feuille, juste au-dessus des
+   boutons), les événements à envoyer, rangés par moment du combat (la scène
+   s'ouvre, le tour tourne, les coups, la scène se ferme ; par défaut :
+   démarrage, chaque tour, fin). « Enregistrer » reste en vue pendant que la
+   feuille défile.
 3. **La clef secrète s'affiche une seule fois** — copiée tout de suite dans le
-   récepteur, elle ne se montre plus (la carte n'en garde qu'un indice de
-   quatre caractères). « Regénérer la clef » en pose une neuve : l'ancienne
-   cesse de signer à l'instant.
-4. **Tester** : une livraison `webhook.test` part tout de suite — même webhook
+   récepteur, elle ne se montre plus (la ligne n'en garde qu'un indice de
+   quatre caractères). La feuille ne se referme que par « J'ai conservé la
+   clef » : ni la croix, ni Échap, ni un clic à côté ne la font disparaître.
+   Elle porte le lien vers les recettes de vérification (Node, Python, Home
+   Assistant). « Regénérer la clef » en pose une neuve : l'ancienne cesse de
+   signer à l'instant.
+4. **Une ligne, au repos** : nom, destination, état. Une destination **jamais
+   éprouvée**, **en échec** (sa raison en clair : délai dépassé, destination
+   injoignable, redirection non suivie, HTTP 418, destination révoquée…) ou
+   **révoquée** par l'hébergeur s'ouvre toute seule, son remède en tête de ses
+   verbes ; une destination saine se lit en encre (« Dernier succès · il y a
+   5 min ») et donne ses verbes au clic : Tester, Modifier, Mettre en pause,
+   Regénérer la clef, Supprimer, Journal des envois. Une ligne sur laquelle le
+   MD agit reste ouverte.
+5. **Tester** : une livraison `webhook.test` part tout de suite — même webhook
    en pause, quelle que soit la sélection — et le toast dit le résultat
-   (`200 · 84 ms`, ou la raison de l'échec en clair : délai dépassé,
-   destination injoignable, redirection non suivie, HTTP 418…). Deux tests à
-   moins de 2 s d'intervalle : « Test en cours, réessayez dans un instant ».
-5. **Journal des envois** : les 30 dernières livraisons de ce webhook et ce
+   (`200 · 84 ms`, ou la raison de l'échec en clair). Deux tests à moins de 2 s
+   d'intervalle : « Test en cours, réessayez dans un instant ».
+6. **Journal des envois** : les 30 dernières livraisons de ce webhook et ce
    qu'il en faut dire.
 
 Plafond : **5 webhooks par groupe**. Nom ≤ 60 caractères, URL ≤ 2 048.
@@ -355,7 +376,7 @@ la table `EN` de `routes/messages.ts`.
 
 | Route | Rôle |
 |---|---|
-| `GET /parties/:partyId/webhooks` | `{ enabled, hooks }` — servie fonctionnalité éteinte (`enabled: false` : la page dit pourquoi) |
+| `GET /parties/:partyId/webhooks` | `{ enabled, hooks }` — servie fonctionnalité éteinte (`enabled: false` : la section dit pourquoi) |
 | `POST /parties/:partyId/webhooks` | `{ name, url, events }` → 201 `{ hook, secret }` — la clef, une seule fois |
 | `PATCH /parties/:partyId/webhooks/:id` | `{ name?, url?, events?, enabled? }` → `{ hook }` |
 | `POST /parties/:partyId/webhooks/:id/secret` | → `{ hook, secret }` — rotation de la clef |
@@ -377,7 +398,7 @@ Fonctionnalité éteinte : toutes les écritures (créer, modifier, tester,
 supprimer comprise) répondent **503** « Les webhooks sont désactivés sur ce
 serveur ». Chaque écriture de **configuration** (créer, modifier, rotation,
 supprimer — pas le test) émet `party:change` avec l'action `'webhooks'` : la
-porte du groupe et la page se rafraîchissent sur les autres écrans du MD.
+section se rafraîchit sur les autres écrans du MD.
 
 ## Tests
 
@@ -405,16 +426,20 @@ porte du groupe et la page se rafraîchissent sur les autres écrans du MD.
   règlement : clôturé, jamais renvoyé) et **un règlement refusé reporte** (un
   déclencheur SQLite refuse l'écriture : un seul envoi, la livraison revient
   une fois la base réconciliée).
-- **`e2e/webhooks.spec.ts`** : la page de bout en bout au navigateur — la
-  porte du groupe (« Aucun » → « 1 actif »), destination refusée dans la
-  feuille, clef montrée une fois, « Tester » vers un récepteur que LA SPEC
+- **`e2e/webhooks.spec.ts`** : la section de bout en bout au navigateur —
+  l'ancienne adresse `/webhooks` redirige vers **Table du MD › Réglages**, la
+  section y vit entre le renommage et la zone de danger et le groupe n'a plus
+  de porte ; destination refusée dans la feuille, clef montrée une fois (avec
+  le lien vers ce guide, comme le pied du registre), une destination jamais
+  éprouvée s'ouvre toute seule, « Tester » vers un récepteur que LA SPEC
   démarre elle-même (port fixe `E2E_WEBHOOK_PORT`, 4741 — la seule origine que
   l'API de la stack est autorisée à appeler : `e2e/stack.ts` pose
   `WEBHOOK_ALLOWED_ORIGINS` à son démarrage) et **signature revérifiée avec la
   clef lue dans la feuille**, journal, pause/reprise, suppression en deux
-  clics, et l'état calme « réservé au MD » d'un joueur. `e2e/env.ts` garde le
-  port ; `e2e/scope/manifest.ts` rattache la spec à `pages/WebhooksPage.tsx`,
-  `pages/PartyPage.tsx` et `routes/webhooks.ts`.
+  clics, et un joueur sans l'onglet Réglages ni la section. `e2e/env.ts` garde
+  le port ; `e2e/scope/manifest.ts` rattache la spec à
+  `pages/gm/WebhooksSection.tsx` (montée par le pupitre, hors de son chrome) et
+  `routes/webhooks.ts`.
 - **Manuel** (dev) : `WEBHOOK_ALLOWED_ORIGINS=http://127.0.0.1:9999 npm run dev`,
   un récepteur jetable sur le 9999, créer un webhook dans l'interface,
   « Tester », puis démarrer / avancer / blesser / terminer un combat et lire

@@ -1,7 +1,7 @@
 import type { PartyDetail } from '@table-sync/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth';
 import { GmaAssistantTab } from '../components/GmaAssistantTab';
@@ -14,26 +14,69 @@ import { CharactersTab } from './gm/CharactersTab';
 import { MembersTab } from './gm/MembersTab';
 import { DisbandPartySection, RenamePartySection } from './gm/PartySettingsSections';
 import { TransactionsTab } from './gm/TransactionsTab';
+import { WebhooksSection } from './gm/WebhooksSection';
+
+type GmTab =
+  | 'characters'
+  | 'transactions'
+  | 'custom'
+  | 'customSpells'
+  | 'customMonsters'
+  | 'members'
+  | 'assistant'
+  | 'settings';
+
+/**
+ * Les onglets nommés dans l'URL (`/party/:id/gm?tab=settings`) — un lien profond
+ * ne peut ouvrir qu'un onglet connu. Slugs en anglais, comme les ids d'onglets
+ * du carnet : le ratchet i18n compte tout mot français écrit en dur.
+ */
+const TAB_BY_SLUG: Record<string, GmTab> = {
+  characters: 'characters',
+  journal: 'transactions',
+  items: 'custom',
+  spells: 'customSpells',
+  monsters: 'customMonsters',
+  members: 'members',
+  assistant: 'assistant',
+  settings: 'settings',
+};
+
+/** Le slug à écrire dans l'URL pour un onglet (la table inverse : huit slugs, huit onglets). */
+const SLUG_BY_TAB = Object.fromEntries(
+  Object.entries(TAB_BY_SLUG).map(([slug, tab]) => [tab, slug]),
+) as Record<GmTab, string>;
 
 export default function GmDashboardPage() {
   const { t } = useTranslation();
   const { partyId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [party, setParty] = useState<PartyDetail | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<
-    | 'characters'
-    | 'transactions'
-    | 'custom'
-    | 'customSpells'
-    | 'customMonsters'
-    | 'members'
-    | 'assistant'
-    | 'settings'
-  >('characters');
+  // L'onglet vit dans l'URL et en dérive : un lien profond (`?tab=settings`,
+  // l'ancienne page Webhooks) l'ouvre, et chaque clic y écrit — un rechargement
+  // ou une adresse partagée rouvre l'onglet AFFICHÉ, pas celui de l'arrivée.
+  const tabSlug = searchParams.get('tab');
+  // hasOwn, pas la vérité de la valeur : `?tab=constructor` ne doit rien ouvrir.
+  const tab: GmTab =
+    tabSlug && Object.prototype.hasOwnProperty.call(TAB_BY_SLUG, tabSlug)
+      ? TAB_BY_SLUG[tabSlug]
+      : 'characters';
+  const selectTab = (next: GmTab) => {
+    // `replace` : un onglet n'ajoute pas d'entrée d'historique, comme avant.
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set('tab', SLUG_BY_TAB[next]);
+        return params;
+      },
+      { replace: true },
+    );
+  };
 
   const load = useCallback(
     async (silent = false) => {
@@ -46,8 +89,15 @@ export default function GmDashboardPage() {
         ]);
         setParty(partyRes.data);
         setTransactions(txRes.data.transactions);
+        // Un chargement réussi efface l'erreur du précédent : sans cela
+        // « Réessayer » retrouvait l'écran d'erreur.
+        setError('');
       } catch (err: any) {
-        setError(err.response?.data?.error || t('md.erreur'));
+        // Un rafraîchissement SILENCIEUX garde ce que la page montre déjà :
+        // une liaison qui trébuche pendant qu'un MD tient la clef d'un webhook
+        // (affichée une seule fois) ou une saisie ouverte ne doit pas démonter
+        // la section. Seul un chargement demandé dit son erreur.
+        if (!silent) setError(err.response?.data?.error || t('md.erreur'));
       } finally {
         setLoading(false);
       }
@@ -154,29 +204,29 @@ export default function GmDashboardPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto no-scrollbar border-b border-parchment-200">
-        <TabButton active={tab === 'characters'} onClick={() => setTab('characters')}>
+        <TabButton active={tab === 'characters'} onClick={() => selectTab('characters')}>
           {t('md.personnages.n', { count: party.characters.length })}
         </TabButton>
-        <TabButton active={tab === 'transactions'} onClick={() => setTab('transactions')}>
+        <TabButton active={tab === 'transactions'} onClick={() => selectTab('transactions')}>
           {t('md.journal.n', { count: transactions.length })}
         </TabButton>
-        <TabButton active={tab === 'custom'} onClick={() => setTab('custom')}>
+        <TabButton active={tab === 'custom'} onClick={() => selectTab('custom')}>
           {t('md.objets.custom')}
         </TabButton>
-        <TabButton active={tab === 'customSpells'} onClick={() => setTab('customSpells')}>
+        <TabButton active={tab === 'customSpells'} onClick={() => selectTab('customSpells')}>
           {t('md.sorts.custom')}
         </TabButton>
-        <TabButton active={tab === 'customMonsters'} onClick={() => setTab('customMonsters')}>
+        <TabButton active={tab === 'customMonsters'} onClick={() => selectTab('customMonsters')}>
           {t('md.monstres.custom')}
         </TabButton>
-        <TabButton active={tab === 'members'} onClick={() => setTab('members')}>
+        <TabButton active={tab === 'members'} onClick={() => selectTab('members')}>
           {t('md.joueurs.n', { count: party.members.length })}
         </TabButton>
-        <TabButton active={tab === 'assistant'} onClick={() => setTab('assistant')}>
+        <TabButton active={tab === 'assistant'} onClick={() => selectTab('assistant')}>
           GM Assistant
         </TabButton>
         {isGm && (
-          <TabButton active={tab === 'settings'} onClick={() => setTab('settings')}>
+          <TabButton active={tab === 'settings'} onClick={() => selectTab('settings')}>
             {t('md.reglages')}
           </TabButton>
         )}
@@ -225,6 +275,8 @@ export default function GmDashboardPage() {
             name={party.party.name}
             onRenamed={() => load(true)}
           />
+          {/* Les effets de la table se règlent ICI, avant la porte qui ne se rouvre pas. */}
+          <WebhooksSection partyId={partyId!} />
           <DisbandPartySection
             partyId={partyId!}
             name={party.party.name}

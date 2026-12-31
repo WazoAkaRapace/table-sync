@@ -19,7 +19,10 @@ import { useBodyScrollLock } from './useBodyScrollLock';
 //   · Échap, scroll-lock, FOCUS TRAP et RESTORE DU FOCUS — le contrat complet
 //     partout : toute fenêtre ouverte se comporte comme les autres ;
 //   · bouton ✕ 44 px porté par le kit (l'en-tête riche via `header` ne
-//     réinvente jamais la croix) ; reduced-motion géré en CSS (index.css).
+//     réinvente jamais la croix) ; reduced-motion géré en CSS (index.css) ;
+//   · `lockClose` : la croix, le scrim et Échap se taisent — la fenêtre ne se
+//     referme que par son propre verbe (un secret qui ne se montre qu'une
+//     fois ne se perd pas d'un clic à côté). Le focus trap reste.
 // Modal et BottomSheet sont les DEUX variantes publiques — une nouvelle
 // surface d'overlay passe par l'une d'elles, jamais par un portal fait main
 // (gate `npm run check:ui-overlays`).
@@ -29,10 +32,13 @@ function useDialogContract(
   open: boolean,
   onClose: () => void,
   panelRef: React.RefObject<HTMLDivElement | null>,
+  lockClose: boolean,
 ) {
   const previousFocus = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const lockCloseRef = useRef(lockClose);
+  lockCloseRef.current = lockClose;
   useBodyScrollLock(open);
 
   // Focus enters the dialog ONLY when it opens (not on every re-render)
@@ -56,7 +62,7 @@ function useDialogContract(
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onCloseRef.current();
+        if (!lockCloseRef.current) onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && panelRef.current) {
@@ -98,6 +104,10 @@ interface OverlayProps {
   panelClassName: string;
   /** Classes de la rangée d'en-tête (titre + croix) de la variante. */
   headRowClassName: string;
+  /** Verrouille la fermeture : ni croix, ni scrim, ni Échap — la fenêtre ne se
+   *  referme que par son propre verbe (un secret qui ne se montre qu'une fois
+   *  ne se perd pas d'un clic à côté). Le focus trap reste. */
+  lockClose?: boolean;
 }
 
 function Overlay({
@@ -110,10 +120,11 @@ function Overlay({
   mobileOnly = false,
   panelClassName,
   headRowClassName,
+  lockClose = false,
 }: OverlayProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
-  useDialogContract(open, onClose, panelRef);
+  useDialogContract(open, onClose, panelRef, lockClose);
 
   if (!open) return null;
   return createPortal(
@@ -122,7 +133,7 @@ function Overlay({
         placement === 'center' ? ' sm:items-center' : ''
       }${mobileOnly ? ' lg:hidden' : ''}`}
       role="presentation"
-      onClick={onClose}
+      onClick={lockClose ? undefined : onClose}
     >
       <div
         ref={panelRef}
@@ -138,14 +149,16 @@ function Overlay({
           {/* Le titre se replie, il ne se coupe pas : « Nouveau monstre
               personnalisé » finissait en points de suspension sur un téléphone. */}
           {/* 44 px de cible : le glyphe seul avec son remplissage faisait 40. */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-ghost shrink-0 text-ink-500 p-1 min-h-11 min-w-11"
-            aria-label={t('common.close')}
-          >
-            <Glyph name="close" />
-          </button>
+          {!lockClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-ghost shrink-0 text-ink-500 p-1 min-h-11 min-w-11"
+              aria-label={t('common.close')}
+            >
+              <Glyph name="close" />
+            </button>
+          )}
         </div>
         {children}
       </div>
@@ -163,6 +176,7 @@ export function Modal({
   onClose,
   title,
   header,
+  lockClose = false,
   children,
 }: {
   open: boolean;
@@ -170,6 +184,8 @@ export function Modal({
   title: string;
   /** En-tête riche à la place du h2 (glyphe, méta…) — la croix reste celle du kit. */
   header?: React.ReactNode;
+  /** Verrouille la fermeture (croix, scrim, Échap) : voir le contrat d'Overlay. */
+  lockClose?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -178,6 +194,7 @@ export function Modal({
       onClose={onClose}
       title={title}
       header={header}
+      lockClose={lockClose}
       placement="center"
       panelClassName="modal-enter card overlay-sheet w-full break-words sm:max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-b-none sm:rounded-b-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
       headRowClassName="mb-4 flex items-center justify-between gap-2"

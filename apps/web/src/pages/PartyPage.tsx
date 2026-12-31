@@ -58,9 +58,6 @@ export default function PartyPage() {
   // ETag-cached list the CombatWidget polls every 30 s; null = not loaded yet.
   const [combatQueue, setCombatQueue] = useState<{ total: number; active: number } | null>(null);
   const isGmMember = !!party && party.members.some((m) => m.userId === user?.id && m.role === 'gm');
-  // Webhooks door state — GM only : « 2 actifs » / « désactivés sur ce
-  // serveur », pour lire sans entrer si la table pilote des effets dehors.
-  const [webhooksQueue, setWebhooksQueue] = useState<string | null>(null);
 
   const loadCarnetClock = useCallback(async () => {
     if (!partyId || !isGmMember) return;
@@ -81,28 +78,6 @@ export default function PartyPage() {
   useEffect(() => {
     if (isGmMember) loadCarnetClock();
   }, [isGmMember, loadCarnetClock]);
-
-  const loadWebhooksQueue = useCallback(async () => {
-    if (!partyId || !isGmMember) return;
-    try {
-      const res = await api.get(`/api/parties/${partyId}/webhooks`);
-      const hooks = (res.data?.hooks ?? []) as Array<{ enabled: boolean }>;
-      const active = hooks.filter((h) => h.enabled).length;
-      setWebhooksQueue(
-        !res.data?.enabled
-          ? t('party.toc.webhooks.off')
-          : active === 0
-            ? t('party.toc.webhooks.aucun')
-            : t('party.toc.webhooks.queue', { count: active }),
-      );
-    } catch {
-      setWebhooksQueue(null);
-    }
-  }, [partyId, isGmMember, t]);
-
-  useEffect(() => {
-    if (isGmMember) loadWebhooksQueue();
-  }, [isGmMember, loadWebhooksQueue]);
 
   const loadCombatQueue = useCallback(async () => {
     if (!partyId) return;
@@ -172,7 +147,6 @@ export default function PartyPage() {
     loadGmaLink();
     loadCarnetClock();
     loadCombatQueue();
-    loadWebhooksQueue();
   });
   // Pastille de l'annexe « Correspondance » (MD) — non-lus côté MD du groupe
   const messagesUnreadQuery = useMessagesUnread(
@@ -195,11 +169,6 @@ export default function PartyPage() {
       if (event.type === 'campaign:change') {
         // The DM moved the clock or edited the carnet — refresh the door's queue.
         loadCarnetClock();
-        return;
-      }
-      if (event.type === 'party:change' && event.action === 'webhooks') {
-        // The DM tuned the webhooks from another screen — the door's queue follows.
-        loadWebhooksQueue();
         return;
       }
       if (event.type === 'combat:change') {
@@ -492,12 +461,6 @@ export default function PartyPage() {
               />
             </ul>
             <ul className="mt-3 list-none">
-              <TocLink
-                to={`/party/${partyId}/webhooks`}
-                label={t('party.toc.webhooks')}
-                glyph={<Glyph name="signal" />}
-                queue={webhooksQueue ?? undefined}
-              />
               {gmaLinked && (
                 <TocLink
                   to={`/party/${partyId}/chronique`}

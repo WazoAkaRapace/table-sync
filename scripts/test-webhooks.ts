@@ -26,6 +26,7 @@ import {
   parseOrigin,
 } from '../apps/api/src/webhooks/policy.ts';
 import { deliveryHeaders, signDelivery } from '../apps/api/src/webhooks/sign.ts';
+import { EVENT_MOMENTS } from '../apps/web/src/pages/webhooks/webhookFormat.ts';
 import {
   LOG_KEEP,
   MAX_ATTEMPTS,
@@ -357,6 +358,18 @@ check('le catalogue : clés uniques, préfixe combat., la livraison de test hors
   assert.ok(!(COMBAT_WEBHOOK_EVENTS as readonly string[]).includes(WEBHOOK_TEST_EVENT));
   assert.ok(LOG_KEEP >= 10 && MAX_ATTEMPTS >= 1 && RETRY_DELAYS_MS.length === MAX_ATTEMPTS - 1);
 });
+
+check(
+  'la feuille de réglage range chaque événement sous un moment du combat — aucun perdu, aucun deux fois',
+  () => {
+    // Les moments vivent côté web (pur, sans JSX) : une clé du catalogue qui
+    // n'y trouverait pas sa place disparaîtrait de la feuille sans un mot.
+    const flat = EVENT_MOMENTS.flatMap((moment) => [...moment.events]);
+    assert.deepEqual([...flat].sort(), [...COMBAT_WEBHOOK_EVENTS].sort());
+    assert.equal(new Set(flat).size, flat.length);
+    assert.equal(new Set(EVENT_MOMENTS.map((moment) => moment.key)).size, EVENT_MOMENTS.length);
+  },
+);
 
 const LOCALES = ['fr', 'en'] as const;
 const localeFile = (locale: (typeof LOCALES)[number]): Record<string, unknown> =>
