@@ -14,6 +14,8 @@
  * est un lien au pied du registre et dans la feuille de clef, une destination
  * jamais éprouvée s'ouvre toute seule et se referme en revenant saine, pause
  * et reprise se lisent sur la ligne, la suppression demande son second clic.
+ * L'onglet suit l'URL dans les deux sens, et un rafraîchissement silencieux
+ * du pupitre qui échoue ne démonte pas la clef affichée une seule fois.
  * Un joueur n'a ni l'onglet Réglages ni la section.
  */
 import { createHmac } from 'node:crypto';
@@ -122,6 +124,18 @@ gmTest(
       'href',
       docHref,
     );
+    // 1b. L'onglet vit dans l'URL dans les DEUX sens : un clic y écrit, un
+    //     rechargement rouvre l'onglet affiché — l'adresse ne reste pas sur
+    //     « Réglages » une fois le MD passé ailleurs.
+    const charactersTab = page.getByRole('button', { name: /^Personnages \(\d+\)$/ });
+    await charactersTab.click();
+    await expect(page).toHaveURL(new RegExp(`/party/${s.partyId}/gm\\?tab=characters$`));
+    await page.reload();
+    await expect(charactersTab).toHaveClass(/border-blood-500/);
+    await expect(section).toHaveCount(0);
+    await page.getByRole('button', { name: 'Réglages', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/gm\\?tab=settings$`));
+    await expect(section.getByRole('heading', { name: 'Webhooks de table' })).toBeVisible();
     // Le groupe n'a plus de porte : les webhooks se règlent dans la Table du MD.
     await page.goto(`/party/${s.partyId}`);
     await expect(page.getByRole('link', { name: /Combat/ }).first()).toBeVisible();
@@ -158,6 +172,41 @@ gmTest(
     );
     const secret = ((await secretBox.textContent()) ?? '').trim();
     expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    // 3b. Un rafraîchissement SILENCIEUX du pupitre qui échoue — la liaison
+    //     trébuche pendant qu'un joueur écrit sa fiche — ne démonte pas la
+    //     section : la clef, affichée une seule fois, reste sous les yeux.
+    let refused = false;
+    const partyDetail = `**/api/parties/${s.partyId}`;
+    await page.route(partyDetail, async (route) => {
+      if (route.request().method() === 'GET' && !refused) {
+        refused = true;
+        await route.abort();
+      } else {
+        await route.fallback();
+      }
+    });
+    const gmAuth = { authorization: `Bearer ${gmSession.token}` };
+    const guerrierRes = await fetch(`${API_BASE}/api/characters/${s.guerrier.id}`, {
+      headers: gmAuth,
+    });
+    const before = ((await guerrierRes.json()) as { character: { currentHp: number } }).character
+      .currentHp;
+    // Une écriture de fiche par l'API : le pupitre rafraîchit en silence — et
+    // ce rafraîchissement-là n'arrive pas.
+    const touched = await fetch(`${API_BASE}/api/characters/${s.guerrier.id}`, {
+      method: 'PATCH',
+      headers: { ...gmAuth, 'content-type': 'application/json' },
+      body: JSON.stringify({ currentHp: before > 0 ? before - 1 : 1 }),
+    });
+    expect(touched.ok).toBe(true);
+    await expect.poll(() => refused).toBe(true);
+    await page.unroute(partyDetail);
+    // L'échec remonte au composant sans rien changer à l'écran.
+    await page.waitForTimeout(400);
+    await expect(secretBox).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
     await dialog.getByRole('button', { name: 'J’ai conservé la clef' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(secret, { exact: true })).toHaveCount(0);

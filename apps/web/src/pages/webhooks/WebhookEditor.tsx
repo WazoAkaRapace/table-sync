@@ -74,6 +74,9 @@ export function WebhookEditor({
       setClientError(t('webhooks.editeur.selection.requise'));
       return;
     }
+    // Une saisie corrigée efface le refus du formulaire : sinon il masquait
+    // celui du serveur dans la barre.
+    setClientError('');
     onSubmit({ name: name.trim(), url: url.trim(), events: chosen });
   }
 

@@ -3,7 +3,7 @@
     "version": null,
     "sha": null,
     "date": "2026-12-31",
-    "title": "webhooks dans la table du md",
+    "title": "webhooks dans les réglages",
     "items": [
       "Les webhooks se règlent dans la Table du MD, onglet Réglages, et n'ont plus de porte sur le groupe.",
       "Le registre dit d'un coup si une destination est saine, jamais éprouvée, en échec ou en pause.",
