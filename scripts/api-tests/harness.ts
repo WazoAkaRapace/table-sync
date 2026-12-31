@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { type MockGmaHandle, startMockGma } from './mock-gma.ts';
 import { type MockMailjetHandle, startMockMailjet } from './mock-mailjet.ts';
 import { type MockPushHandle, startMockPush } from './mock-push.ts';
+import { type MockWebhookHandle, startMockWebhook } from './mock-webhook.ts';
 
 const require = createRequire(import.meta.url);
 const Database = require('better-sqlite3');
@@ -164,6 +165,8 @@ export interface ServerHandle {
   push: MockPushHandle;
   /** The mock Mailjet API the transactional emails go to (MAILJET_API_URL). */
   mailjet: MockMailjetHandle;
+  /** The mock webhook receiver the API is allowed to call (WEBHOOK_ALLOWED_ORIGINS). */
+  webhooks: MockWebhookHandle;
   /** Read-only query against the live test DB (WAL allows concurrent readers). */
   query: (sql: string, ...params: unknown[]) => any;
   queryAll: (sql: string, ...params: unknown[]) => any[];
@@ -177,6 +180,8 @@ export interface StartServerOptions {
   withoutVapid?: boolean;
   /** Boot WITHOUT the Mailjet env vars — the email-disabled code path. */
   withoutEmail?: boolean;
+  /** Boot WITHOUT WEBHOOK_ALLOWED_ORIGINS — the webhooks-disabled code path. */
+  withoutWebhooks?: boolean;
   /** Extra env for this boot (wins over process.env) — e.g. WS_HEARTBEAT_MS. */
   extraEnv?: Record<string, string>;
 }
@@ -188,6 +193,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
   const gmaMock = await startMockGma();
   const pushMock = await startMockPush();
   const mailjetMock = await startMockMailjet();
+  const webhookMock = await startMockWebhook();
   // Real VAPID keypair per run: the signing + encryption code paths only
   // engage with valid key material.
   const vapid = webpush.generateVAPIDKeys();
@@ -233,6 +239,15 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
             MAILJET_API_SECRET: 'test-mailjet-secret',
             EMAIL_FROM_ADDRESS: 'no-reply@test-table-sync.fr',
             EMAIL_FROM_NAME: 'Table Sync Test',
+          }),
+      // Webhooks de table : on par défaut — SEULE l'origine du récepteur en
+      // processus est autorisée ; `withoutWebhooks` boote le chemin désactivé.
+      // Délai raccourci : les cas « délai dépassé » ne retiennent pas la suite.
+      ...(opts.withoutWebhooks
+        ? {}
+        : {
+            WEBHOOK_ALLOWED_ORIGINS: webhookMock.origin,
+            WEBHOOK_TIMEOUT_MS: '800',
           }),
       ...(opts.extraEnv ?? {}),
     },
@@ -314,6 +329,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     await gmaMock.stop();
     await pushMock.stop();
     await mailjetMock.stop();
+    await webhookMock.stop();
     rmSync(dir, { recursive: true, force: true });
   };
 
@@ -327,6 +343,7 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Server
     gma: gmaMock,
     push: pushMock,
     mailjet: mailjetMock,
+    webhooks: webhookMock,
     query,
     queryAll,
     exec,

@@ -25,7 +25,14 @@ import { breakConcentrationEffectsOnTracker } from '../character-spell-effects.t
 import { mirrorConditionsToCharacter } from '../lib/conditions.ts';
 import { apiMsg } from '../messages.ts';
 import { settleTurn } from '../lib/turn.ts';
-import { getCombatant, getCombatantForGM, mapCombatant, parseConditions } from './shared.ts';
+import {
+  getCombatant,
+  getCombatantForGM,
+  mapCombatant,
+  notifyCombatWebhook,
+  parseConditions,
+  webhookCombatant,
+} from './shared.ts';
 
 /**
  * PV réels après un coup : dégâts + amortissement PV temporaires (hors forme
@@ -408,6 +415,34 @@ export async function combatantUpdateRoutes(app: FastifyInstance) {
       // Le coup fait bouger l'ordre (un monstre à 0 part en fin de liste, un
       // soigné y revient, le vaincu manuel aussi) : le tour suit son combattant.
       settleTurn(drizzle, enc.id);
+
+      // Webhooks de table — lus sur la ligne RELUE contre celle d'avant la
+      // requête : l'absorption des PV temporaires et le revert de forme
+      // sauvage posent une autre valeur que celle que le MD a envoyée.
+      const before = mapCombatant(combatant);
+      const after = mapCombatant(row);
+      // Le mapper ne rend jamais null (un PV inconnu vaut 1) — le type, si.
+      const beforeHp = before.hitPoints ?? 0;
+      const afterHp = after.hitPoints ?? 0;
+      if (body.hitPoints !== undefined && afterHp !== beforeHp) {
+        notifyCombatWebhook(enc, 'combat.hp.changed', {
+          combatant: webhookCombatant(after),
+          hp: {
+            previous: beforeHp,
+            current: afterHp,
+            max: after.maxHitPoints ?? 0,
+            delta: afterHp - beforeHp,
+          },
+        });
+      }
+      // « À terre » : debout (PV > 0, pas vaincu) → à terre (0 PV ou vaincu).
+      if (beforeHp > 0 && !before.defeated && (afterHp <= 0 || after.defeated)) {
+        notifyCombatWebhook(enc, 'combat.downed', {
+          combatant: webhookCombatant(after),
+          hp: { current: afterHp, max: after.maxHitPoints ?? 0 },
+          defeated: after.defeated,
+        });
+      }
 
       bus.emitChange({
         type: 'combat:change',

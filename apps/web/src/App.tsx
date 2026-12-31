@@ -41,6 +41,7 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const TableCombatScreen = lazy(() => import('./pages/table/TableCombatScreen'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const WebhooksPage = lazy(() => import('./pages/WebhooksPage'));
 
 function SyncIndicator() {
   const { status, retryAt } = useSync();
@@ -107,6 +108,7 @@ function useRouteTitle(pathname: string): { title: string; backTo?: string } | n
     if (sub === 'npcs') return { title: i18next.t('nav.pnj'), backTo: partyBase };
     if (sub === 'combat') return { title: i18next.t('nav.combat'), backTo: partyBase };
     if (sub === 'carnet') return { title: i18next.t('nav.carnet'), backTo: partyBase };
+    if (sub === 'webhooks') return { title: i18next.t('nav.webhooks'), backTo: partyBase };
     if (sub === 'messages') return { title: i18next.t('nav.correspondance'), backTo: partyBase };
     if (sub === 'create')
       return { title: i18next.t('create.nouveau.personnage'), backTo: partyBase };
@@ -482,6 +484,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <TableCombatScreen />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/party/:partyId/webhooks"
+        element={
+          <ProtectedRoute>
+            <WebhooksPage />
           </ProtectedRoute>
         }
       />

@@ -222,6 +222,7 @@ export function ConfirmButton({
   armedClassName = '',
   title,
   ariaLabel,
+  disabled = false,
 }: {
   onConfirm: () => void;
   children: React.ReactNode;
@@ -230,6 +231,8 @@ export function ConfirmButton({
   armedClassName?: string;
   title?: string;
   ariaLabel?: string;
+  /** Un verbe en attente ne s'arme pas — et un bouton armé qui se grille se désarme. */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const [armed, setArmed] = useState(false);
@@ -248,8 +251,15 @@ export function ConfirmButton({
     setArmed(false);
   };
 
+  // Grillé pendant l'armement : le second clic ne partira pas.
+  useEffect(() => {
+    if (disabled) disarm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- disarm ne touche qu'à des setters
+  }, [disabled]);
+
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (disabled) return;
     if (!armed) {
       setArmed(true);
       timer.current = setTimeout(disarm, 4000);
@@ -263,6 +273,7 @@ export function ConfirmButton({
     <button
       type="button"
       onClick={handleClick}
+      disabled={disabled}
       onBlur={armed ? disarm : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && armed) {

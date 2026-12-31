@@ -142,7 +142,15 @@ test.describe('session par cookies', () => {
     await page.getByLabel('Synchronisé').first().waitFor({ timeout: 10_000 });
 
     // — Déconnexion : le serveur efface les cookies et révoque la ligne —
+    // Le client part sans attendre son POST (la navigation ne dépend pas du
+    // serveur) : l'URL change tout de suite, les cookies ne sont effacés qu'à
+    // l'arrivée de la réponse. On l'attend avant de les lire — sinon la
+    // lecture courait contre elle.
+    const loggedOut = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().includes('/api/auth/logout'),
+    );
     await page.getByRole('button', { name: 'Déconnexion' }).click();
+    await loggedOut;
     await expect(page).toHaveURL(/\/login$/);
     expect(
       await browserCookie(page, 'ts_access'),

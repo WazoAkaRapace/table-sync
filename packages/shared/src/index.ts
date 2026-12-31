@@ -24,6 +24,8 @@ export * from './catalogs.en.ts';
 export * from './labels.en.ts';
 // Moteur de template de dégâts des armes personnalisées (« 4d6+FOR+2 »).
 export * from './damageTemplate.ts';
+// Webhooks de table : contrat léger (catalogue d'événements + types) — aucune donnée.
+export * from './webhooks.ts';
 
 // ---------- Langue des chaînes calculées ----------
 

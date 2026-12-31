@@ -2,6 +2,18 @@
   {
     "version": null,
     "sha": null,
+    "date": "2026-12-30",
+    "title": "webhooks de table",
+    "items": [
+      "Le MD règle des webhooks pour son groupe : chaque événement du combat prévient un système extérieur, lumières ou son.",
+      "La page Webhooks s'ouvre depuis le groupe et reste réservée au MD.",
+      "Chaque webhook se teste, se met en pause et garde le journal de ses envois.",
+      "Une clef secrète signe chaque envoi et ne s'affiche qu'une seule fois."
+    ]
+  },
+  {
+    "version": null,
+    "sha": null,
     "date": "2026-12-27",
     "title": "un bloc de stats propre",
     "items": ["Le bloc de stats d'un monstre personnalisé n'affiche plus de « 0 » parasite."]

@@ -98,6 +98,7 @@ npm run test-multiclass-rules
 npm run test-coin-rules
 npm run test-creation-data
 npm run test-theme-contrast
+npm run test-webhooks
 npm run test-e2e-scope
 (cd apps/web && npx tsc -b)
 npm run typecheck:api

@@ -42,6 +42,11 @@ services:
       - EMAIL_FROM_ADDRESS=${EMAIL_FROM_ADDRESS:-}
       - EMAIL_FROM_NAME=${EMAIL_FROM_NAME:-}
       - APP_URL=${APP_URL:-}
+      # Webhooks de table — les ORIGINES que l'API a le droit d'appeler pour
+      # le compte des MD ; absentes = désactivé. Barrière anti-SSRF, jamais de
+      # joker ; sous Docker, 127.0.0.1 désigne le conteneur (docs/webhooks.md).
+      - WEBHOOK_ALLOWED_ORIGINS=${WEBHOOK_ALLOWED_ORIGINS:-}
+      - WEBHOOK_TIMEOUT_MS=${WEBHOOK_TIMEOUT_MS:-}
     restart: unless-stopped
 
   web:

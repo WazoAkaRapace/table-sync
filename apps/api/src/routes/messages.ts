@@ -305,6 +305,18 @@ const EN: Record<string, string> = {
   'le compteur partagé doit être un autre trait de ce personnage':
     'the shared counter must be another trait of this character',
   'propriétés invalides': 'invalid properties',
+  // Webhooks de table (routes/webhooks.ts + validation.ts)
+  'Webhook introuvable': 'Webhook not found',
+  'URL de webhook invalide': 'Invalid webhook URL',
+  'Cette destination n’est pas autorisée sur ce serveur':
+    'This destination is not allowed on this server',
+  'nom de webhook invalide': 'invalid webhook name',
+  'nom, URL et événements requis': 'name, URL and events required',
+  'sélectionnez au moins un événement': 'select at least one event',
+  'événement inconnu': 'unknown event',
+  'Plafond atteint : 5 webhooks par groupe': 'Limit reached: 5 webhooks per party',
+  'Les webhooks sont désactivés sur ce serveur': 'Webhooks are disabled on this server',
+  'Test en cours, réessayez dans un instant': 'A test is already running, try again shortly',
 };
 
 export function apiMsg(req: FastifyRequest | undefined, msg: string): string {

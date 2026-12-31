@@ -10,9 +10,11 @@ import type {
   Combatant,
   CombatantCondition,
   CombatantType,
+  CombatWebhookEvent,
   Encounter,
   EncounterRosterEntry,
   EncounterSummary,
+  WebhookCombatant,
 } from '@table-sync/shared';
 import { HIDDEN_COMBATANT_NAME } from '@table-sync/shared';
 import { eq, inArray } from 'drizzle-orm';
@@ -25,6 +27,8 @@ import {
   encounters as encountersTable,
 } from '../../db/schema.ts';
 import { type PushPayload, type PushSendOptions, sendPushToUser } from '../../push/send.ts';
+import { webhooksEnabled } from '../../webhooks/config.ts';
+import { emitWebhookEvent } from '../../webhooks/outbox.ts';
 import { settleTurn, sortCombatants } from '../lib/turn.ts';
 import { isPartyGM, isPartyMember, requireUser } from '../lib/membership.ts';
 import { apiMsg } from '../messages.ts';
@@ -239,13 +243,11 @@ export function pushSafe(userId: number, payload: PushPayload, options?: PushSen
 }
 
 /**
- * Notification « À toi de jouer » : poussée au propriétaire du combattant qui
- * tient le tour après un démarrage ou une avance (next-turn MD comme fin de
- * tour joueur). Monstres et vaincus n'ont pas de destinataire — aucun envoi.
- * ttl 0 : livrer maintenant ou jeter, un tour dépassé ne vaut rien.
+ * Le combattant qui tient le tour, ressourcé sur l'ordre canonique — le rang
+ * seul glisse quand l'ordre bouge, le tour se ressource sur SON combattant.
+ * Partagé par le push « À toi de jouer » et le webhook de tour.
  */
-export function notifyTurnPush(enc: any): void {
-  if (enc?.status !== 'active') return;
+function currentTurnCombatant(enc: { id: number }): Combatant | undefined {
   const drizzle = getDrizzle();
   const sorted = sortCombatants(
     drizzle
@@ -255,10 +257,20 @@ export function notifyTurnPush(enc: any): void {
       .all()
       .map(mapCombatant),
   );
-  // Le rang seul glisse quand l'ordre bouge : le tour se ressource sur SON combattant.
-  const current = sorted[settleTurn(drizzle, enc.id, sorted).turnIndex];
+  return sorted[settleTurn(drizzle, enc.id, sorted).turnIndex];
+}
+
+/**
+ * Notification « À toi de jouer » : poussée au propriétaire du combattant qui
+ * tient le tour après un démarrage ou une avance (next-turn MD comme fin de
+ * tour joueur). Monstres et vaincus n'ont pas de destinataire — aucun envoi.
+ * ttl 0 : livrer maintenant ou jeter, un tour dépassé ne vaut rien.
+ */
+export function notifyTurnPush(enc: any): void {
+  if (enc?.status !== 'active') return;
+  const current = currentTurnCombatant(enc);
   if (!current || current.defeated || current.type !== 'player' || !current.characterId) return;
-  const owner = drizzle
+  const owner = getDrizzle()
     .select({ owner_id: charactersTable.ownerId })
     .from(charactersTable)
     .where(eq(charactersTable.id, current.characterId))
@@ -278,6 +290,52 @@ export function notifyTurnPush(enc: any): void {
     },
     { ttl: 0, urgency: 'high' },
   );
+}
+
+// ---------- Déclencheurs webhooks de table (fire-and-forget, docs/webhooks.md) ----------
+
+/** Une rencontre vue des deux styles de lignes du domaine (snake `cols()`, camel `select()`). */
+type EncounterRef = { id: number; party_id?: number; partyId?: number };
+
+/** L'identité d'un combattant telle qu'un webhook la reçoit : un nom masqué part masqué. */
+export function webhookCombatant(c: Combatant): WebhookCombatant {
+  return {
+    id: c.id,
+    type: c.type,
+    side: c.side,
+    name: c.nameHidden ? HIDDEN_COMBATANT_NAME : c.name,
+    hidden: c.nameHidden,
+    characterId: c.characterId,
+  };
+}
+
+/**
+ * Un événement de combat part vers les webhooks du groupe — APRÈS l'écriture,
+ * jamais awaité, jamais levant. Un événement = UN appel ici, à côté du
+ * `bus.emitChange` et du push : la liste des clés vit dans
+ * @table-sync/shared (COMBAT_WEBHOOK_EVENTS). Fonctionnalité éteinte : rien.
+ */
+export function notifyCombatWebhook(
+  enc: EncounterRef | null | undefined,
+  event: CombatWebhookEvent,
+  data: Record<string, unknown> = {},
+): void {
+  if (!enc) return;
+  const partyId = enc.party_id ?? enc.partyId;
+  if (partyId === undefined || !webhooksEnabled) return;
+  emitWebhookEvent({ partyId, event, data, encounterId: enc.id });
+}
+
+/**
+ * Le tour vient de changer : `combat.turn.started` pour QUI CONQUE le tient
+ * — un monstre aussi, là où le push n'a de destinataire que pour un PJ
+ * (lumières rouges au tour de l'adversaire). Rien à annoncer sans combattant.
+ */
+export function notifyTurnWebhook(enc: EncounterRef | null | undefined): void {
+  if (!enc || !webhooksEnabled) return;
+  const current = currentTurnCombatant(enc);
+  if (!current) return;
+  notifyCombatWebhook(enc, 'combat.turn.started', { combatant: webhookCombatant(current) });
 }
 
 /**

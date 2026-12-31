@@ -46,6 +46,7 @@ import {
   getEncounterForGM,
   getEncounterForUser,
   mapCombatant,
+  notifyCombatWebhook,
   pushSafe,
 } from './shared.ts';
 
@@ -425,6 +426,11 @@ export async function combatantRoutes(app: FastifyInstance) {
           { ttl: 600, urgency: 'high' },
         );
       }
+      // Webhooks de table : UN événement pour l'ajout (pas un par
+      // propriétaire) — « l'ambuscade se prépare », côté lumières.
+      notifyCombatWebhook(enc, 'combat.initiative.requested', {
+        characters: chars.map((char) => ({ id: char.id, name: char.name })),
+      });
       return replyAdded(reply, rows);
     },
   );
