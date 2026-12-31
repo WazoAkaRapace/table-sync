@@ -1,7 +1,7 @@
 import type { ConcentrationCheck } from '@table-sync/shared';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import api from './api';
 import { useAuth } from './auth';
 import CampaignDayChip from './CampaignDayChip';
@@ -41,7 +41,6 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const TableCombatScreen = lazy(() => import('./pages/table/TableCombatScreen'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
-const WebhooksPage = lazy(() => import('./pages/WebhooksPage'));
 
 function SyncIndicator() {
   const { status, retryAt } = useSync();
@@ -98,6 +97,12 @@ function SyncIndicator() {
   );
 }
 
+/** Les webhooks se règlent dans la Table du MD, onglet Réglages — l'ancienne adresse y mène. */
+function WebhooksRedirect() {
+  const { partyId } = useParams();
+  return <Navigate to={`/party/${partyId}/gm?tab=settings`} replace />;
+}
+
 /** Derive the module title + back link from the current route. */
 function useRouteTitle(pathname: string): { title: string; backTo?: string } | null {
   const partyMatch = pathname.match(/^\/party\/(\d+)\/(.*)$/);
@@ -108,7 +113,6 @@ function useRouteTitle(pathname: string): { title: string; backTo?: string } | n
     if (sub === 'npcs') return { title: i18next.t('nav.pnj'), backTo: partyBase };
     if (sub === 'combat') return { title: i18next.t('nav.combat'), backTo: partyBase };
     if (sub === 'carnet') return { title: i18next.t('nav.carnet'), backTo: partyBase };
-    if (sub === 'webhooks') return { title: i18next.t('nav.webhooks'), backTo: partyBase };
     if (sub === 'messages') return { title: i18next.t('nav.correspondance'), backTo: partyBase };
     if (sub === 'create')
       return { title: i18next.t('create.nouveau.personnage'), backTo: partyBase };
@@ -487,14 +491,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/party/:partyId/webhooks"
-        element={
-          <ProtectedRoute>
-            <WebhooksPage />
-          </ProtectedRoute>
-        }
-      />
+      {/* Les webhooks se règlent dans la Table du MD (onglet Réglages) — l'ancienne adresse suit. */}
+      <Route path="/party/:partyId/webhooks" element={<WebhooksRedirect />} />
       <Route path="*" element={<Navigate to="/parties" replace />} />
     </Routes>
   );

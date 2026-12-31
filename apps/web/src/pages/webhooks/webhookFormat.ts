@@ -2,16 +2,64 @@
  * Lecture d'un webhook et de ses livraisons — PUR, sans i18n ni navigateur :
  * les composants traduisent ce que ces helpers décident.
  */
-import type { WebhookDeliveryView, WebhookError, WebhookView } from '@table-sync/shared';
+import type {
+  CombatWebhookEvent,
+  WebhookDeliveryView,
+  WebhookError,
+  WebhookView,
+} from '@table-sync/shared';
 
-/** Au-delà de ce nombre d'échecs de suite, la carte le dit en sang. */
+/** Au-delà de ce nombre d'échecs de suite, la santé le crie (pastille rouge). */
 const FAILING_AFTER = 3;
 
-export type HookHealth = 'active' | 'failing' | 'paused';
+/**
+ * Les moments du combat, dans l'ordre où ils arrivent — la feuille de réglage
+ * range les événements par là, jamais par clé (« terminé » avant « tour » ne
+ * se lit pas). Chaque clé du catalogue a son moment : `npm run test-webhooks`
+ * refuse un moment qui en perd une.
+ */
+export const EVENT_MOMENTS: ReadonlyArray<{ key: string; events: readonly CombatWebhookEvent[] }> =
+  [
+    { key: 'ouverture', events: ['combat.started', 'combat.initiative.requested'] },
+    { key: 'tour', events: ['combat.turn.started', 'combat.round.started'] },
+    { key: 'coups', events: ['combat.hp.changed', 'combat.downed'] },
+    { key: 'fermeture', events: ['combat.ended', 'combat.reopened'] },
+  ];
 
-export function healthOf(hook: WebhookView): HookHealth {
+/** La place d'un événement dans l'ordre des moments — l'API range une sélection par clé, l'écran par moment. */
+const MOMENT_RANK = new Map<string, number>(
+  EVENT_MOMENTS.flatMap((moment) => [...moment.events]).map((key, index) => [key, index]),
+);
+
+/** Les événements d'un webhook, dans l'ordre où ils arrivent au combat (le même ordre que la feuille de réglage). */
+export function byMoment(events: readonly CombatWebhookEvent[]): CombatWebhookEvent[] {
+  return [...events].sort((a, b) => (MOMENT_RANK.get(a) ?? 0) - (MOMENT_RANK.get(b) ?? 0));
+}
+
+/**
+ * L'état d'une destination — ce que sa ligne dit au repos. Une destination
+ * saine se lit en encre, sans pastille ; la couleur n'entre qu'avec un état
+ * qui demande le MD.
+ */
+export type LineState = 'healthy' | 'untested' | 'paused' | 'failing' | 'revoked';
+
+/** Un état qui demande le MD : sa ligne s'ouvre TOUTE SEULE, son remède en tête. */
+export function wantsAttention(state: LineState): boolean {
+  return state === 'untested' || state === 'failing' || state === 'revoked';
+}
+
+export function lineStateOf(hook: WebhookView): LineState {
+  // La pause est un choix du MD : elle couvre l'historique, on ne le lui rejoue pas.
   if (!hook.enabled) return 'paused';
-  return hook.consecutiveFailures >= FAILING_AFTER ? 'failing' : 'active';
+  const outcome = lastOutcomeOf(hook);
+  if (outcome === null) return 'untested';
+  if (outcome.ok) return 'healthy';
+  return hook.lastError === 'revoked' ? 'revoked' : 'failing';
+}
+
+/** True quand les échecs de suite ont dépassé le seuil : la pastille le dit. */
+export function failingLoudly(hook: WebhookView): boolean {
+  return hook.consecutiveFailures >= FAILING_AFTER;
 }
 
 /** L'URL sans son schéma — « hôte:port/chemin », ce que le MD reconnaît. */

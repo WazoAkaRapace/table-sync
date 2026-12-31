@@ -66,7 +66,7 @@ jamais par un portal fait main :
 
 | Export | Rôle |
 |---|---|
-| `Modal` | dialogue : carte du bas sur mobile, **centrée sur desktop** ; `header` pour un en-tête riche (la croix reste celle du kit) |
+| `Modal` | dialogue : carte du bas sur mobile, **centrée sur desktop** ; `header` pour un en-tête riche (la croix reste celle du kit) ; `lockClose` verrouille la fermeture (ni croix, ni scrim, ni Échap — la fenêtre ne se referme que par son propre verbe : un secret qui ne se montre qu'une fois, comme la clef d'un webhook) |
 | `BottomSheet` | feuille portaled (`size` md = centrée sur desktop comme `Modal`, lg = feuille de travail ancrée en bas ; `mobileOnly`, `footer`, `bodyClassName`, `header`) |
 | `FloatingBanner` | coquille des bannières sous l'en-tête (portal + `band-rise` + `z`/`role`) — concentration, courrier, PWA |
 | `useBodyScrollLock` | verrou de scroll empilable (restore l'état précédent à la fermeture) |

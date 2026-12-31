@@ -1,7 +1,7 @@
 import type { PartyDetail } from '@table-sync/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth';
 import { GmaAssistantTab } from '../components/GmaAssistantTab';
@@ -14,26 +14,52 @@ import { CharactersTab } from './gm/CharactersTab';
 import { MembersTab } from './gm/MembersTab';
 import { DisbandPartySection, RenamePartySection } from './gm/PartySettingsSections';
 import { TransactionsTab } from './gm/TransactionsTab';
+import { WebhooksSection } from './gm/WebhooksSection';
+
+type GmTab =
+  | 'characters'
+  | 'transactions'
+  | 'custom'
+  | 'customSpells'
+  | 'customMonsters'
+  | 'members'
+  | 'assistant'
+  | 'settings';
+
+/**
+ * Les onglets nommés dans l'URL (`/party/:id/gm?tab=settings`) — un lien profond
+ * ne peut ouvrir qu'un onglet connu. Slugs en anglais, comme les ids d'onglets
+ * du carnet : le ratchet i18n compte tout mot français écrit en dur.
+ */
+const TAB_BY_SLUG: Record<string, GmTab> = {
+  characters: 'characters',
+  journal: 'transactions',
+  items: 'custom',
+  spells: 'customSpells',
+  monsters: 'customMonsters',
+  members: 'members',
+  assistant: 'assistant',
+  settings: 'settings',
+};
 
 export default function GmDashboardPage() {
   const { t } = useTranslation();
   const { partyId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [party, setParty] = useState<PartyDetail | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<
-    | 'characters'
-    | 'transactions'
-    | 'custom'
-    | 'customSpells'
-    | 'customMonsters'
-    | 'members'
-    | 'assistant'
-    | 'settings'
-  >('characters');
+  // L'onglet d'entrée se lit dans l'URL, une fois au montage.
+  const [tab, setTab] = useState<GmTab>(() => {
+    const slug = searchParams.get('tab');
+    // hasOwn, pas la vérité de la valeur : `?tab=constructor` ne doit rien ouvrir.
+    return slug && Object.prototype.hasOwnProperty.call(TAB_BY_SLUG, slug)
+      ? TAB_BY_SLUG[slug]
+      : 'characters';
+  });
 
   const load = useCallback(
     async (silent = false) => {
@@ -225,6 +251,8 @@ export default function GmDashboardPage() {
             name={party.party.name}
             onRenamed={() => load(true)}
           />
+          {/* Les effets de la table se règlent ICI, avant la porte qui ne se rouvre pas. */}
+          <WebhooksSection partyId={partyId!} />
           <DisbandPartySection
             partyId={partyId!}
             name={party.party.name}

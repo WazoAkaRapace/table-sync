@@ -1,11 +1,14 @@
 /*
  * La feuille de réglage d'un webhook — création comme édition : nom, URL de
- * destination, événements à envoyer. Rendu seul : la CRUD reste à la page.
- * Les refus du serveur (destination non autorisée, URL mal formée) s'affichent
- * DANS la feuille, au-dessus du bouton — le MD corrige sans rouvrir.
+ * destination, événements à envoyer (rangés par moment du combat). Rendu
+ * seul : la CRUD reste à la section. La feuille défile d'un bloc (jamais de
+ * défilement propre à la liste : un moment ne se coupe pas sur un pli
+ * intérieur) et sa barre d'action est ÉPINGLÉE au bord du panneau — « Enregistrer »
+ * se trouve en une seconde. Les refus du serveur (destination non autorisée,
+ * URL mal formée) s'affichent DANS cette barre, au-dessus des verbes — le MD
+ * corrige sans rouvrir, et voit le refus là où il vient de taper.
  */
 import {
-  COMBAT_WEBHOOK_EVENTS,
   WEBHOOK_NAME_MAX_LENGTH,
   WEBHOOK_URL_MAX_LENGTH,
   type CombatWebhookEvent,
@@ -13,7 +16,8 @@ import {
 } from '@table-sync/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorMsg, Modal } from '../../components/ui';
+import { Modal } from '../../components/ui';
+import { EVENT_MOMENTS } from './webhookFormat';
 
 export interface WebhookEditorValues {
   name: string;
@@ -80,7 +84,6 @@ export function WebhookEditor({
       title={editing ? t('webhooks.editeur.modifier') : t('webhooks.editeur.creer')}
     >
       <form onSubmit={submit} className="space-y-4">
-        {(clientError || error) && <ErrorMsg message={clientError || error} />}
         <div>
           <label className="label" htmlFor="webhook-editor-name">
             {t('webhooks.editeur.nom')}
@@ -117,40 +120,67 @@ export function WebhookEditor({
         </div>
         <fieldset>
           <legend className="label">{t('webhooks.editeur.evenements')}</legend>
-          <ul className="mt-1 max-h-56 space-y-2 overflow-y-auto">
-            {COMBAT_WEBHOOK_EVENTS.map((key) => (
-              <li key={key}>
-                <label className="flex cursor-pointer select-none items-start gap-2">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-blood-600"
-                    checked={chosen.includes(key)}
-                    onChange={() => toggle(key)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink-800">
-                      {t(`webhooks.events.${key}`)}
-                    </span>
-                    <span className="block text-xs leading-snug text-ink-400">
-                      {t(`webhooks.events.${key}.desc`)}
-                    </span>
-                  </span>
-                </label>
+          {/* Par moment du combat, dans l'ordre où ça arrive — pas par clé. Pas de
+              défilement propre : la feuille défile d'un bloc, un moment ne se
+              coupe pas sur un pli intérieur. */}
+          <ul className="mt-1 space-y-3">
+            {EVENT_MOMENTS.map((moment) => (
+              <li key={moment.key}>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
+                  {t(`webhooks.editeur.moment.${moment.key}`)}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {moment.events.map((key) => (
+                    <li key={key}>
+                      <label className="flex min-h-11 cursor-pointer select-none items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 shrink-0 accent-blood-600"
+                          checked={chosen.includes(key)}
+                          onChange={() => toggle(key)}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-ink-800">
+                            {t(`webhooks.events.${key}`)}
+                          </span>
+                          <span className="block text-xs leading-snug text-ink-400">
+                            {t(`webhooks.events.${key}.desc`)}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
         </fieldset>
-        <div className="flex gap-2 pt-1">
-          <button
-            type="submit"
-            className="btn-primary flex-1 disabled:opacity-50"
-            disabled={saving}
-          >
-            {t('webhooks.editeur.enregistrer')}
-          </button>
-          <button type="button" onClick={onClose} className="btn-ghost text-ink-700">
-            {t('webhooks.editeur.annuler')}
-          </button>
+        {/* La barre épinglée (l'idiome de MonsterFormBar) : « Enregistrer » ne
+            passe jamais sous le pli d'une feuille qui défile d'un bloc, et le
+            refus — du formulaire comme du serveur — se lit au-dessus des
+            verbes, là où le regard du MD revient du tap. `bottom` et `-mb`
+            recouvrent le remplissage bas du panneau : en vol comme au bout du
+            défilement, la barre pose son bord sur le bord du panneau, sans
+            saut, et le contenu défilant ne luit jamais dessous. */}
+        <div className="sticky bottom-[calc(-1.25rem_-_env(safe-area-inset-bottom))] z-10 -mx-5 -mb-[calc(1.25rem_+_env(safe-area-inset-bottom))] space-y-1 border-t border-parchment-200 bg-sheet px-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] pt-3">
+          {(clientError || error) && (
+            <p role="alert" className="text-sm text-red-700">
+              {clientError || error}
+            </p>
+          )}
+          {/* L'ordre des feuilles d'ajout du traqueur : Annuler, l'action primaire à droite. */}
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="btn-ghost text-ink-700">
+              {t('webhooks.editeur.annuler')}
+            </button>
+            <button
+              type="submit"
+              className="btn-primary flex-1 disabled:opacity-50"
+              disabled={saving}
+            >
+              {t('webhooks.editeur.enregistrer')}
+            </button>
+          </div>
         </div>
       </form>
     </Modal>
